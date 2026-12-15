@@ -1,0 +1,22 @@
+# Node.js
+**/node_modules/
+**/dist/
+**/build/
+
+# Environment variables
+**/.env
+**/.env.*
+!**/.env.example
+
+**/node_modules/
+
+# IDE
+**/.vscode/
+**/.idea/
+**/dist/
+# Logs
+**/*.log
+
+# OS
+.DS_Store
+Thumbs.db

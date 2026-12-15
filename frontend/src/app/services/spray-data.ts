@@ -1,0 +1,3251 @@
+import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { ApiService } from './api.service';
+import { FirebaseClient } from './firebase';
+import {
+  SprayJob,
+  TankeyCalcInputs,
+  TankeyCalcResults,
+  QuoteInputs,
+  QuoteBreakdown,
+  WeatherCondition,
+  AgronomistAdvisorResponse,
+  JobStatus,
+  VillageLocation,
+  GrowerFeedback,
+  OrchardSubscriptionPlan,
+  GrowerOrchardRecord,
+  PaymentStatus,
+  GrowerNotification,
+  DailyDateAvailability,
+  AppleTreeType,
+  AppleStage,
+  TreatmentType,
+  AppRole,
+  DriverProfile,
+  DriverSprayLog,
+  RateCard,
+  SprayServiceOption,
+  UserAccount,
+  OrchardBlock,
+  OrchardBlockHistoryEntry,
+  BlockSprayStatus
+} from '../models/spray.models';
+
+const STORAGE_KEY_JOBS = 'agrispray_tractor_tankey_jobs_v3_inr';
+const STORAGE_KEY_FEEDBACKS = 'agrispray_tractor_tankey_feedbacks_v2';
+const STORAGE_KEY_SUBSCRIPTIONS = 'agrispray_tractor_tankey_subscriptions_v3';
+const STORAGE_KEY_NOTIFICATIONS = 'agrispray_tractor_tankey_notifications_v3';
+const STORAGE_KEY_RATE_CARD = 'agrispray_rate_card_inr_v1';
+const STORAGE_KEY_ROLE = 'agrispray_active_user_role_v1';
+const STORAGE_KEY_DRIVER_LOGS = 'agrispray_driver_logs_v3';
+const STORAGE_KEY_USER = 'agrispray_current_user_v2';
+const STORAGE_KEY_REGISTERED_USERS = 'agrispray_registered_users_v2';
+const STORAGE_KEY_DYNAMIC_ROLES = 'agrispray_dynamic_roles_v2';
+const STORAGE_KEY_ORCHARD_BLOCKS = 'agrispray_orchard_blocks_v1';
+
+export const DEFAULT_USERS: UserAccount[] = [
+  {
+    id: 'USR-ADMIN-01',
+    name: 'Haji Mohammad Ashraf (Admin)',
+    email: 'admin@agrispray.in',
+    password: 'admin123',
+    role: 'ADMIN',
+    phone: '+91 94190 88214',
+    villageName: 'Central Depot Base',
+    createdAt: '2026-01-01T00:00:00Z'
+  },
+  {
+    id: 'USR-DRV-01',
+    name: 'Bilal Ahmad Wani',
+    email: 'driver@agrispray.in',
+    password: 'driver123',
+    role: 'DRIVER',
+    phone: '+91 94190 88214',
+    driverId: 'DRV-01',
+    tractorModel: '1,500L Standard Orchard Rig',
+    trolleyNumber: 'JK-03-TR-4421 (1,500L Tankey)',
+    createdAt: '2026-01-01T00:00:00Z'
+  },
+  {
+    id: 'USR-GROWER-01',
+    name: 'Ghulam Mohammad Dar',
+    email: 'grower@orchard.in',
+    password: 'grower123',
+    role: 'GROWER',
+    phone: '+91 94191 55667',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    farmName: 'Dar Heritage Apple Orchards',
+    createdAt: '2026-01-01T00:00:00Z'
+  }
+];
+
+export const MAX_DAILY_BOOKINGS = 4;
+
+export const DEFAULT_RATE_CARD: RateCard = {
+  currency: 'INR',
+  currencySymbol: '₹',
+  ratePerLiterInr: 1.75, // Self Spray: ₹1.75 / Litre
+  ratePer1000LTankeyInr: 1750, // 1,000L × ₹1.75 = ₹1,750
+  ratePer1500LTankeyInr: 2625, // 1,500L × ₹1.75 = ₹2,625
+  ratePer2000LTankeyInr: 3500, // 2,000L × ₹1.75 = ₹3,500
+  operatorRatePerLiterInr: 3.00, // Our Person Spraying: ₹3.00 / Litre
+  operatorRatePer1000LTankeyInr: 3000, // 1,000L × ₹3.00 = ₹3,000
+  operatorRatePer1500LTankeyInr: 4500, // 1,500L × ₹3.00 = ₹4,500
+  operatorRatePer2000LTankeyInr: 6000, // 2,000L × ₹3.00 = ₹6,000
+  ratePerTraditionalTreeInr: 20, // ₹20/tree (large canopy 25-30 ft)
+  ratePerSemiDwarfTreeInr: 14, // ₹14/tree (medium canopy)
+  ratePerHighDensityTreeInr: 9, // ₹9/tree (dense trellis rows)
+  ratePerKanalInr: 2200, // ₹2,200 per kanal full wash
+  pipeLabor200mInr: 150, // ₹150 for 200m hose rollout
+  pipeLabor300mInr: 300, // ₹300 for 300m mountain terraced hose
+  waterAssistanceInr: 250, // ₹250 well/stream pump assistance
+  freeZoneRadiusKm: 4.0, // 4.0 km free tractor transit radius
+  mobilizationPerKmBeyond4Km: 120, // ₹120/km beyond 4km
+  advanceDepositPercent: 30 // 30% advance deposit to lock rig
+};
+
+export const INITIAL_DRIVERS: DriverProfile[] = [
+  {
+    id: 'DRV-01',
+    name: 'Bilal Ahmad Wani',
+    phone: '+91 94190 88214',
+    tractorModel: '1,500L Standard Orchard Rig',
+    trolleyNumber: 'JK-03-TR-4421 (1,500L Tankey)',
+    experienceYears: 8,
+    assignedZone: 'Central Village Belt & Hill Terrace',
+    status: 'AVAILABLE',
+    rating: 4.9,
+    completedJobsCount: 142
+  },
+  {
+    id: 'DRV-02',
+    name: 'Ghulam Hassan Mir',
+    phone: '+91 97970 33190',
+    tractorModel: '1,000L Compact Village Rig',
+    trolleyNumber: 'JK-03-TR-8910 (1000L Narrow Rig)',
+    experienceYears: 11,
+    assignedZone: 'Riverbend Valley Orchard Basin',
+    status: 'ON_SPRAY_RUN',
+    rating: 4.8,
+    completedJobsCount: 198
+  },
+  {
+    id: 'DRV-03',
+    name: 'Mushtaq Ahmad Lone',
+    phone: '+91 99060 11452',
+    tractorModel: '2,000L Heavy Estate Rig',
+    trolleyNumber: 'JK-03-TR-6532 (2000L Heavy Tankey)',
+    experienceYears: 6,
+    assignedZone: 'Upper Terraced Mountain Slopes',
+    status: 'AVAILABLE',
+    rating: 4.9,
+    completedJobsCount: 89
+  }
+];
+
+export const INITIAL_DRIVER_LOGS: DriverSprayLog[] = [
+  {
+    id: 'LOG-001',
+    jobId: 'JOB-301',
+    driverId: 'DRV-01',
+    driverName: 'Bilal Ahmad Wani',
+    actualTankeysPumped: 3,
+    operatingBarPressure: 34.0,
+    hoseLengthDeployedMeters: 250,
+    dieselConsumedLitres: 4.8,
+    chemicalsAppliedSummary: 'Mancozeb 75% WP + Non-ionic sticker spreader',
+    loggedAt: '2026-10-11T16:30:00Z',
+    notes: 'Penetrated 28-ft traditional tree tops without leaf burn. Grower signed digital voucher.'
+  },
+  {
+    id: 'LOG-002',
+    jobId: 'JOB-295',
+    driverId: 'DRV-01',
+    driverName: 'Bilal Ahmad Wani',
+    actualTankeysPumped: 3,
+    operatingBarPressure: 35.0,
+    hoseLengthDeployedMeters: 250,
+    dieselConsumedLitres: 5.1,
+    chemicalsAppliedSummary: 'Horticultural Mineral Oil (2L/100L) Dormant Wash',
+    loggedAt: '2026-03-18T11:15:00Z',
+    notes: 'Full trunk and bark drench completed across 14 kanals before bud swell.'
+  },
+  {
+    id: 'LOG-003',
+    jobId: 'JOB-296',
+    driverId: 'DRV-02',
+    driverName: 'Ghulam Hassan Mir',
+    actualTankeysPumped: 2,
+    operatingBarPressure: 33.5,
+    hoseLengthDeployedMeters: 200,
+    dieselConsumedLitres: 3.4,
+    chemicalsAppliedSummary: 'Solubor Boron (100g/100L) + Pre-Bloom Micronutrient',
+    loggedAt: '2026-04-22T09:40:00Z',
+    notes: 'Zero drift in early morning calm window. Uniform flower cluster coverage.'
+  },
+  {
+    id: 'LOG-004',
+    jobId: 'JOB-297',
+    driverId: 'DRV-01',
+    driverName: 'Bilal Ahmad Wani',
+    actualTankeysPumped: 3,
+    operatingBarPressure: 34.5,
+    hoseLengthDeployedMeters: 250,
+    dieselConsumedLitres: 4.6,
+    chemicalsAppliedSummary: 'Captan 50% WP (200g/100L) + Sticker',
+    loggedAt: '2026-05-19T08:50:00Z',
+    notes: 'Post-rain petal fall protective wash completed within 24 hours.'
+  },
+  {
+    id: 'LOG-005',
+    jobId: 'JOB-298',
+    driverId: 'DRV-03',
+    driverName: 'Mushtaq Ahmad Lone',
+    actualTankeysPumped: 4,
+    operatingBarPressure: 35.0,
+    hoseLengthDeployedMeters: 300,
+    dieselConsumedLitres: 6.2,
+    chemicalsAppliedSummary: 'Intrepid 2F + Abamectin Mite Ovicidal Spray',
+    loggedAt: '2026-07-08T08:15:00Z',
+    notes: '300m terraced hose rollout along upper ridge. Thorough underside leaf coverage.'
+  },
+  {
+    id: 'LOG-006',
+    jobId: 'JOB-299',
+    driverId: 'DRV-02',
+    driverName: 'Ghulam Hassan Mir',
+    actualTankeysPumped: 3,
+    operatingBarPressure: 33.0,
+    hoseLengthDeployedMeters: 200,
+    dieselConsumedLitres: 4.2,
+    chemicalsAppliedSummary: 'Calcium Chloride (300g/100L) + Boron',
+    loggedAt: '2026-09-12T17:45:00Z',
+    notes: 'Pre-harvest fruit skin firmness wash completed cleanly in cool evening air.'
+  }
+];
+
+export const VILLAGE_LOCATIONS: VillageLocation[] = [
+  // Tehsil Keller, District Shopian — Core Zone (0 - 4.0 km Free Tractor Transit)
+  { id: 'VIL-KLR-01', name: 'Keller (Main Town & Tehsil HQ)', distanceKm: 0.5, orchardAreaApprox: '450 Kanals (Direct Tractor Road Access)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-02', name: 'Kathohalan (Kathu Hallan)', distanceKm: 1.2, orchardAreaApprox: '380 Kanals (Terraced Red Delicious Orchards)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-03', name: 'Devpora (Doompora)', distanceKm: 1.8, orchardAreaApprox: '420 Kanals (High-Density & Traditional Apple Belt)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-04', name: 'Barthipora (Berthi Pora)', distanceKm: 2.1, orchardAreaApprox: '310 Kanals (Gentle Slopes, Good Tractor Lane)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-05', name: 'Moshwara (Meshwar)', distanceKm: 2.4, orchardAreaApprox: '360 Kanals (Dense Canopy Valley Block)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-06', name: 'Batmuran Wanpora', distanceKm: 2.7, orchardAreaApprox: '290 Kanals (Requires 200m Hose Pipe)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-07', name: 'Gatipora (Goti Pora)', distanceKm: 3.0, orchardAreaApprox: '340 Kanals (Rich Apple & Walnut Orchards)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-08', name: 'Mastpora (Mast Pora)', distanceKm: 3.3, orchardAreaApprox: '270 Kanals (Mountain Terrace Access)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-09', name: 'Matipora (Mati Pora)', distanceKm: 3.5, orchardAreaApprox: '260 Kanals (High-Volume Spring Water Access)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-10', name: 'Narapora (Nara Pora)', distanceKm: 3.7, orchardAreaApprox: '320 Kanals (Apple Orchard Tract)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-11', name: 'Pehlipora (Pehli Pora)', distanceKm: 3.9, orchardAreaApprox: '300 Kanals (Requires 250m Reinforced Hose)', isWithinCurrentZone: true },
+  { id: 'VIL-KLR-12', name: 'Nasarpore (Nasar Pora)', distanceKm: 4.0, orchardAreaApprox: '280 Kanals (4.0 km Core Zone Perimeter)', isWithinCurrentZone: true },
+
+  // Adjoining Tehsil Keller & Shopian Expansion Hubs (> 4.0 km)
+  { id: 'VIL-KLR-13', name: 'Zampathri (Jampathri)', distanceKm: 4.8, orchardAreaApprox: '410 Kanals (Upper Highland Terraces)', isWithinCurrentZone: false },
+  { id: 'VIL-KLR-14', name: 'Ringward (Ringward Keller)', distanceKm: 5.5, orchardAreaApprox: '350 Kanals (Deep Foothill Orchards)', isWithinCurrentZone: false },
+  { id: 'VIL-KLR-15', name: 'Chowan (Chowan Keller)', distanceKm: 6.2, orchardAreaApprox: '480 Kanals (Steep Terrace Slope Tract)', isWithinCurrentZone: false }
+];
+
+export const INITIAL_FEEDBACKS: GrowerFeedback[] = [
+  {
+    id: 'FB-601',
+    growerName: 'Ghulam Mohammad Dar',
+    villageName: 'Central Village Apple Orchards',
+    distanceKm: 0.8,
+    appleVariety: 'Traditional Red Delicious (Tall Trees)',
+    rating: 5,
+    treatmentDone: 'Apple Scab Protective Fungicide (Pink Bud Stage)',
+    tankeyCount: 3,
+    sprayDate: '2026-09-20',
+    reviewText: 'My 14 kanals have 30-year-old tall trees that manual sprayers can never properly cover. His tractor trolley sprayer parked on the village road and the 250-meter high-pressure hose reached every corner. The HTP gun blast reached right to the topmost branches. Zero apple scab on our crop!',
+    yieldImprovementNotes: '98% clean skin packout; Grade-A box prices at Mandi',
+    verifiedBookingId: 'JOB-301'
+  },
+  {
+    id: 'FB-602',
+    growerName: 'Tariq Ahmad Lone',
+    villageName: 'Upper Hill Apple Terraces',
+    distanceKm: 1.9,
+    appleVariety: 'High-Density Gala & Honeycrisp',
+    rating: 5,
+    treatmentDone: 'Horticultural Mineral Oil (San Jose Scale Wash)',
+    tankeyCount: 2,
+    sprayDate: '2026-09-26',
+    reviewText: 'Terraced orchard with no tractor entry road. Their 200m reinforced pipe roll solved the problem completely. The 1,500-liter tankey did our entire 10 kanals in just 2 loads. Paying the 30% advance locked our slot on the morning before the rain.',
+    yieldImprovementNotes: 'Overwintering scale eggs completely destroyed',
+    verifiedBookingId: 'JOB-302'
+  },
+  {
+    id: 'FB-603',
+    growerName: 'Bashir Ahmad Khan',
+    villageName: 'Riverbend Valley Orchard Basin',
+    distanceKm: 2.8,
+    appleVariety: 'Golden Delicious & Kulu Delicious',
+    rating: 5,
+    treatmentDone: 'Pre-Harvest Calcium & Stop-Drop Wash',
+    tankeyCount: 4,
+    sprayDate: '2026-10-04',
+    reviewText: 'The tractor PTO pump maintains constant 35-bar pressure. Even at the end of the 250m pipe, the spray gun produces a dense, penetrating fog. They gave us an advance booking receipt and an official spray log for the wholesale buyers.',
+    yieldImprovementNotes: 'Zero fruit drop in autumn; bitter pit eliminated',
+    verifiedBookingId: 'JOB-303'
+  }
+];
+
+export const SUBSCRIPTION_PLANS: OrchardSubscriptionPlan[] = [
+  {
+    id: 'PASS-ON-DEMAND',
+    planName: 'Single-Tankey On-Demand',
+    tagline: 'Per-tankey emergency & routine treatment',
+    targetAudience: 'Growers needing single spot sprays or emergency scab protection',
+    pricePerTankeyOrKanal: 1750, // ₹1,750 per 1,000L Self Spray load (₹1.75 / Litre)
+    roundsIncluded: 1,
+    tankeySizeIncluded: '1,000L or 1,500L Tankey',
+    features: [
+      'Tractor & trolley rig dispatch to nearest orchard lane',
+      'High-pressure HTP gun (35 Bar) & up to 200m hose pipe rollout',
+      'Free tractor transit within 4 km village zone',
+      'Digital advance receipt and official spray log'
+    ]
+  },
+  {
+    id: 'PASS-SEASON-7',
+    planName: 'Full Season 7-Round Apple Tankey Pass',
+    tagline: 'Complete 7-stage tree canopy protection program',
+    targetAudience: 'Serious village apple growers seeking maximum Grade-A harvest',
+    pricePerTankeyOrKanal: 8500, // ₹8,500 per kanal for full 7 rounds of tankey spray
+    roundsIncluded: 7,
+    tankeySizeIncluded: 'Full Seasonal Tankey Quota',
+    isPopular: true,
+    features: [
+      'Guaranteed tractor dispatch within 24 hours after rainfall events',
+      'Covers all 7 critical phenological stages (Dormant to Pre-Harvest)',
+      'Over 20% seasonal savings compared to individual per-tankey bookings',
+      'Dedicated pipe-laying crew for terraced hill orchards',
+      'Verified Digital Orchard Spray Ledger for Mandi export buyers',
+      'Pre-spray tree inspection and HTP pressure calibration'
+    ]
+  },
+  {
+    id: 'PASS-ESTATE-LEDGER',
+    planName: 'Orchard Estate Pass',
+    tagline: 'Multi-tankey high-capacity seasonal management',
+    targetAudience: 'Large family orchards (20+ Kanals) & grower co-operatives',
+    pricePerTankeyOrKanal: 14000, // ₹14,000 per estate block
+    roundsIncluded: 9,
+    tankeySizeIncluded: '2,000L High-Capacity Tankey',
+    features: [
+      'Dual spray guns operating simultaneously for rapid coverage',
+      '300-meter reinforced high-pressure hose rollout',
+      'Nutrient, bio-stimulant & stop-drop specialty rounds included',
+      'Export residue compliance and spray history certificate',
+      'Guaranteed same-day emergency outbreak mobilization'
+    ]
+  }
+];
+
+export const INITIAL_GROWER_RECORDS: GrowerOrchardRecord[] = [
+  {
+    id: 'REC-101',
+    growerName: 'Ghulam Mohammad Dar',
+    farmName: 'Dar Heritage Apple Orchards',
+    village: 'Keller (Main Town & Tehsil HQ)',
+    totalKanals: 14,
+    totalTrees: 240,
+    tankeyCapacity: '1,500 Liter Trolley Tankey',
+    subscriptionPlan: 'Full Season 7-Round Apple Tankey Pass',
+    seasonYear: 2026,
+    completedRounds: 5,
+    nextScheduledRound: 'Pre-Harvest Calcium & Stop-Drop (Round 6)',
+    lastChemicalUsed: 'Luna Sensation (Fungicide) + Solubor Boron',
+    scabInfestationScore: 'Clean (0%)'
+  },
+  {
+    id: 'REC-102',
+    growerName: 'Tariq Ahmad Lone',
+    farmName: 'Lone High-Density Gala Orchard',
+    village: 'Kathohalan (Kathu Hallan)',
+    totalKanals: 10,
+    totalTrees: 450,
+    tankeyCapacity: '1,000 Liter Trolley Tankey',
+    subscriptionPlan: 'Full Season 7-Round Apple Tankey Pass',
+    seasonYear: 2026,
+    completedRounds: 6,
+    nextScheduledRound: 'Final Color Enhancer (Round 7)',
+    lastChemicalUsed: 'Foliar Calcium Chloride 300g/100L',
+    scabInfestationScore: 'Clean (0%)'
+  },
+  {
+    id: 'REC-103',
+    growerName: 'Bashir Ahmad Khan',
+    farmName: 'Valley Sun Apple Estate',
+    village: 'Devpora (Doompora)',
+    totalKanals: 20,
+    totalTrees: 360,
+    tankeyCapacity: '2,000 Liter Trolley Tankey',
+    subscriptionPlan: 'Orchard Estate Pass',
+    seasonYear: 2026,
+    completedRounds: 7,
+    nextScheduledRound: 'Post-Harvest Dormant Copper Wash',
+    lastChemicalUsed: 'Captan 200g/100L + Micronutrients',
+    scabInfestationScore: 'Clean (0%)'
+  },
+  {
+    id: 'REC-104',
+    growerName: 'Mushtaq Ahmad Wani',
+    farmName: 'Wani Red Royal Orchard',
+    village: 'Barthipora (Berthi Pora)',
+    totalKanals: 8,
+    totalTrees: 150,
+    tankeyCapacity: '1,500 Liter Trolley Tankey',
+    subscriptionPlan: 'Single-Tankey On-Demand',
+    seasonYear: 2026,
+    completedRounds: 3,
+    nextScheduledRound: 'Apple Scab Protective Fungicide',
+    lastChemicalUsed: 'Captan 50% WP + Non-Ionic Sticker',
+    scabInfestationScore: 'Clean (0%)'
+  },
+  {
+    id: 'REC-105',
+    growerName: 'Farooq Ahmad Mir',
+    farmName: 'Mir Organic Apple Slopes',
+    village: 'Moshwara (Meshwar)',
+    totalKanals: 10,
+    totalTrees: 220,
+    tankeyCapacity: '1,500 Liter Trolley Tankey',
+    subscriptionPlan: 'Full Season 7-Round Apple Tankey Pass',
+    seasonYear: 2026,
+    completedRounds: 4,
+    nextScheduledRound: 'Codling Moth & Mite Protection',
+    lastChemicalUsed: 'Dithane M-45 + Non-Ionic Sticker',
+    scabInfestationScore: 'Clean (0%)'
+  },
+  {
+    id: 'REC-106',
+    growerName: 'Showkat Ali Shah',
+    farmName: 'Shah Family Orchard Block',
+    village: 'Batmuran Wanpora',
+    totalKanals: 14,
+    totalTrees: 250,
+    tankeyCapacity: '1,500 Liter Trolley Tankey',
+    subscriptionPlan: 'Orchard Estate Pass',
+    seasonYear: 2026,
+    completedRounds: 6,
+    nextScheduledRound: 'Pre-Harvest Stop-Drop Spray',
+    lastChemicalUsed: 'Mancozeb 75% WP',
+    scabInfestationScore: 'Clean (0%)'
+  },
+  {
+    id: 'REC-107',
+    growerName: 'Nisar Ahmad Soofi',
+    farmName: 'Soofi Delicious Orchard',
+    village: 'Gatipora (Goti Pora)',
+    totalKanals: 8,
+    totalTrees: 360,
+    tankeyCapacity: '1,000 Liter Trolley Tankey',
+    subscriptionPlan: 'Single-Tankey On-Demand',
+    seasonYear: 2026,
+    completedRounds: 2,
+    nextScheduledRound: 'Foliar Calcium Chloride Wash',
+    lastChemicalUsed: 'Calcium Chloride 300g/100L',
+    scabInfestationScore: 'Clean (0%)'
+  }
+];
+
+const SEED_APPLE_JOBS: SprayJob[] = [
+  {
+    id: 'JOB-301',
+    clientName: 'Ghulam Mohammad Dar',
+    farmName: 'Dar Heritage Apple Orchards',
+    phone: '+91 94191 55667',
+    email: 'ghulam.dar@appleorchard.in',
+    villageName: 'Central Village Apple Orchards',
+    distanceKm: 0.8,
+    location: 'Central Village Orchard Road',
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Fruit Development (Pea to Walnut Size)',
+    appleVariety: 'Red Delicious & Kulu Delicious',
+    kanals: 14,
+    acreage: 1.75,
+    treeCount: 240,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 3,
+    hosePipeLengthMeters: 250,
+    treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-15',
+    preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+    slotNumber: 1,
+    status: 'Advance Paid & Scheduled',
+    estimatedCost: 4800, // ₹1,550 * 3 + ₹150 hose pipe rollout = ₹4,800
+    currency: 'INR',
+    paymentStatus: 'Advance Deposit Paid (30%)',
+    advanceAmountPaid: 1500,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-99120',
+    paymentTimestamp: '2026-10-11T18:00:00Z',
+    assignedDriverId: 'DRV-01',
+    assignedDriverName: 'Bilal Ahmad Wani',
+    assignedDriverPhone: '+91 94190 88214',
+    tractorModel: '1,500L Standard Orchard Rig',
+    trolleyNumber: 'JK-03-TR-4421 (1,500L Tankey)',
+    chemicalProduct: 'Mancozeb 75% WP (250g per 100L water)',
+    dosagePer100Liters: '250 grams / 100 Liters',
+    sprayGunType: 'Dual Ceramic High-Pressure Orchard Gun (35 Bar)',
+    weatherSnapshot: {
+      windSpeedMph: 4.5,
+      windDirection: 'NW',
+      temperatureF: 66,
+      humidityPercent: 62,
+      deltaT: 4.0,
+      driftRisk: 'Optimal',
+      advisory: 'Calm morning conditions. Optimal for high-pressure tree canopy misting.'
+    },
+    notes: 'Tractor stays on village road. 250m hose pipe reaches upper terraced rows.',
+    createdAt: '2026-10-11T12:00:00Z',
+    applicatorLicenseId: 'VIL-COMM-APPL-77',
+    notificationSent: true,
+    notificationMessage: 'Confirmed Slot #1 of 4 for 2026-10-15'
+  },
+  {
+    id: 'JOB-304',
+    clientName: 'Mushtaq Ahmad Wani',
+    farmName: 'Wani Red Royal Orchard',
+    phone: '+91 94190 43288',
+    email: 'mushtaq.wani@appleorchard.in',
+    villageName: 'Central Village Apple Orchards',
+    distanceKm: 0.8,
+    location: 'Central Village Main Road',
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Fruit Development (Pea to Walnut Size)',
+    appleVariety: 'Red Delicious',
+    kanals: 8,
+    acreage: 1.0,
+    treeCount: 150,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 2,
+    hosePipeLengthMeters: 200,
+    treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-15',
+    preferredTimeSlot: 'Mid Morning (09:00 - 12:00)',
+    slotNumber: 2,
+    status: 'Advance Paid & Scheduled',
+    estimatedCost: 3250, // ₹1,550 * 2 + ₹150 hose = ₹3,250
+    currency: 'INR',
+    paymentStatus: 'Advance Deposit Paid (30%)',
+    advanceAmountPaid: 1000,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-99124',
+    assignedDriverId: 'DRV-01',
+    assignedDriverName: 'Bilal Ahmad Wani',
+    assignedDriverPhone: '+91 94190 88214',
+    tractorModel: '1,500L Standard Orchard Rig',
+    trolleyNumber: 'JK-03-TR-4421 (1,500L Tankey)',
+    chemicalProduct: 'Captan 50% WP + Non-Ionic Sticker',
+    dosagePer100Liters: '200 grams / 100 Liters',
+    sprayGunType: 'Dual High-Pressure Orchard Guns',
+    notes: 'Neighboring Dar orchard. Quick tractor turnaround.',
+    createdAt: '2026-10-11T13:00:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-305',
+    clientName: 'Abdul Rashid Bhat',
+    farmName: 'Bhat Terraced Hill Orchard',
+    phone: '+91 97971 67199',
+    email: '',
+    villageName: 'Upper Hill Apple Terraces',
+    distanceKm: 1.9,
+    appleTreeType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+    appleStage: 'Fruit Development (Pea to Walnut Size)',
+    appleVariety: 'Gala & Golden Delicious',
+    kanals: 12,
+    acreage: 1.5,
+    treeCount: 280,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 2,
+    hosePipeLengthMeters: 200,
+    treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-15',
+    preferredTimeSlot: 'Afternoon (13:00 - 16:00)',
+    slotNumber: 3,
+    status: 'Booking Requested & Confirmed',
+    estimatedCost: 3250,
+    currency: 'INR',
+    paymentStatus: 'Unpaid',
+    advanceAmountPaid: 0,
+    assignedDriverId: 'DRV-02',
+    assignedDriverName: 'Ghulam Hassan Mir',
+    assignedDriverPhone: '+91 97970 33190',
+    chemicalProduct: 'Calcium Chloride (300g/100L)',
+    dosagePer100Liters: '300 grams / 100 Liters',
+    sprayGunType: 'Dual Ceramic Spray Gun',
+    notes: 'Slot 3 of 4 on Oct 15. Only 1 slot left for this date!',
+    createdAt: '2026-10-11T13:30:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-302',
+    clientName: 'Tariq Ahmad Lone',
+    farmName: 'Lone High-Density Gala Orchard',
+    phone: '+91 97970 84390',
+    email: 'tariq.lone@appleorchard.in',
+    villageName: 'Upper Hill Apple Terraces',
+    distanceKm: 1.9,
+    location: 'Upper Hill Terrace Path',
+    appleTreeType: 'High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)',
+    appleStage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+    appleVariety: 'Gala & Honeycrisp',
+    kanals: 10,
+    acreage: 1.25,
+    treeCount: 450,
+    tankeySizeLiters: 1000,
+    tankeysRequired: 2,
+    hosePipeLengthMeters: 200,
+    treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-16',
+    preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+    slotNumber: 1,
+    status: 'Tankey Filling & En Route',
+    estimatedCost: 2350, // ₹1,100 * 2 + ₹150 hose = ₹2,350
+    currency: 'INR',
+    paymentStatus: 'Fully Paid in Advance (100%)',
+    advanceAmountPaid: 2350,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-99121',
+    paymentTimestamp: '2026-10-11T20:30:00Z',
+    assignedDriverId: 'DRV-02',
+    assignedDriverName: 'Ghulam Hassan Mir',
+    assignedDriverPhone: '+91 97970 33190',
+    tractorModel: '1,000L Compact Village Rig',
+    trolleyNumber: 'JK-03-TR-8910 (1000L Narrow Rig)',
+    chemicalProduct: 'Calcium Chloride (300g/100L) + Stop-Drop',
+    dosagePer100Liters: '300 grams / 100 Liters',
+    sprayGunType: 'Fine Atomizing High-Pressure Spray Gun',
+    weatherSnapshot: {
+      windSpeedMph: 5.0,
+      windDirection: 'W',
+      temperatureF: 65,
+      humidityPercent: 65,
+      deltaT: 3.8,
+      driftRisk: 'Optimal',
+      advisory: 'High-pressure mist covers outer apple skin completely.'
+    },
+    notes: 'Hose pipe rolled across 4 terraces. Water tender filled from mountain stream canal.',
+    createdAt: '2026-10-11T14:00:00Z',
+    applicatorLicenseId: 'VIL-COMM-APPL-77',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-306',
+    clientName: 'Farooq Ahmad Mir',
+    farmName: 'Mir Organic Apple Slopes',
+    phone: '+91 99061 77211',
+    email: '',
+    villageName: 'Riverbend Valley Orchard Basin',
+    distanceKm: 2.8,
+    appleTreeType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+    appleStage: 'Fruit Development (Pea to Walnut Size)',
+    appleVariety: 'Honeycrisp',
+    kanals: 10,
+    acreage: 1.25,
+    treeCount: 220,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 2,
+    hosePipeLengthMeters: 200,
+    treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-16',
+    preferredTimeSlot: 'Mid Morning (09:00 - 12:00)',
+    slotNumber: 2,
+    status: 'Advance Paid & Scheduled',
+    estimatedCost: 3250,
+    currency: 'INR',
+    paymentStatus: 'Advance Deposit Paid (50%)',
+    advanceAmountPaid: 1600,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-99126',
+    assignedDriverId: 'DRV-03',
+    assignedDriverName: 'Mushtaq Ahmad Lone',
+    assignedDriverPhone: '+91 99060 11452',
+    chemicalProduct: 'Dithane M-45 + Non-Ionic Sticker',
+    dosagePer100Liters: '250 grams / 100 Liters',
+    sprayGunType: 'Dual High-Pressure Guns',
+    notes: 'Slot 2 of 4 on Oct 16.',
+    createdAt: '2026-10-11T15:00:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-307',
+    clientName: 'Showkat Ali Shah',
+    farmName: 'Shah Family Orchard Block',
+    phone: '+91 94192 88122',
+    email: '',
+    villageName: 'East Ridge Fruit Belt',
+    distanceKm: 3.7,
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Fruit Development (Pea to Walnut Size)',
+    appleVariety: 'Kulu Delicious',
+    kanals: 14,
+    acreage: 1.75,
+    treeCount: 250,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 3,
+    hosePipeLengthMeters: 300,
+    treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-16',
+    preferredTimeSlot: 'Afternoon (13:00 - 16:00)',
+    slotNumber: 3,
+    status: 'Advance Paid & Scheduled',
+    estimatedCost: 4950, // ₹1,550 * 3 + ₹300 (300m terraced hose) = ₹4,950
+    currency: 'INR',
+    paymentStatus: 'Advance Deposit Paid (30%)',
+    advanceAmountPaid: 1500,
+    paymentMethod: 'Cash Advance Voucher',
+    paymentReceiptNumber: 'ADV-INR-99127',
+    assignedDriverId: 'DRV-03',
+    assignedDriverName: 'Mushtaq Ahmad Lone',
+    assignedDriverPhone: '+91 99060 11452',
+    chemicalProduct: 'Mancozeb 75% WP',
+    dosagePer100Liters: '250 grams / 100 Liters',
+    sprayGunType: 'Dual High-Pressure Guns',
+    notes: 'Slot 3 of 4 on Oct 16.',
+    createdAt: '2026-10-11T16:00:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-308',
+    clientName: 'Nisar Ahmad Soofi',
+    farmName: 'Soofi Delicious Orchard',
+    phone: '+91 94190 99133',
+    email: '',
+    villageName: 'Central Village Apple Orchards',
+    distanceKm: 0.8,
+    appleTreeType: 'High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)',
+    appleStage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+    appleVariety: 'Gala',
+    kanals: 8,
+    acreage: 1.0,
+    treeCount: 360,
+    tankeySizeLiters: 1000,
+    tankeysRequired: 2,
+    hosePipeLengthMeters: 100,
+    treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-16',
+    preferredTimeSlot: 'Late Afternoon (16:00 - 19:00)',
+    slotNumber: 4,
+    status: 'Booking Requested & Confirmed',
+    estimatedCost: 2200, // ₹1,100 * 2 = ₹2,200
+    currency: 'INR',
+    paymentStatus: 'Fully Paid in Advance (100%)',
+    advanceAmountPaid: 2200,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-99128',
+    assignedDriverId: 'DRV-01',
+    assignedDriverName: 'Bilal Ahmad Wani',
+    assignedDriverPhone: '+91 94190 88214',
+    chemicalProduct: 'Calcium Chloride 300g/100L',
+    dosagePer100Liters: '300 grams / 100 Liters',
+    sprayGunType: 'Fine Mist Spray Gun',
+    notes: 'Slot 4 of 4 on Oct 16. FULL CAPACITY REACHED for Oct 16!',
+    createdAt: '2026-10-11T17:00:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-303',
+    clientName: 'Bashir Ahmad Khan',
+    farmName: 'Valley Sun Apple Estate',
+    phone: '+91 97970 91233',
+    email: 'bashir.khan@appleorchard.in',
+    villageName: 'Riverbend Valley Orchard Basin',
+    distanceKm: 2.8,
+    location: 'Riverbend Valley Basin Road',
+    appleTreeType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+    appleStage: 'Fruit Development (Pea to Walnut Size)',
+    appleVariety: 'Golden Delicious & Granny Smith',
+    kanals: 18,
+    acreage: 2.25,
+    treeCount: 360,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 4,
+    hosePipeLengthMeters: 200,
+    treatmentType: 'Codling Moth & Red Spider Mite High-Pressure Spray',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-10-17',
+    preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+    slotNumber: 1,
+    status: 'Quote Pending',
+    estimatedCost: 6350, // ₹1,550 * 4 + ₹150 hose = ₹6,350
+    currency: 'INR',
+    paymentStatus: 'Unpaid',
+    advanceAmountPaid: 0,
+    assignedDriverId: 'DRV-02',
+    assignedDriverName: 'Ghulam Hassan Mir',
+    assignedDriverPhone: '+91 97970 33190',
+    chemicalProduct: 'Intrepid 2F + Mite Ovicidal Wash',
+    dosagePer100Liters: '100 ml / 100 Liters',
+    sprayGunType: 'Dual High-Pressure Orchard Spray Guns',
+    notes: 'Riverbank orchard. Tractor stays at irrigation pump staging site.',
+    createdAt: '2026-10-11T22:00:00Z',
+    applicatorLicenseId: 'VIL-APPL-77',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-295',
+    clientName: 'Ghulam Mohammad Dar',
+    farmName: 'Dar Heritage Apple Orchards',
+    phone: '+91 94191 55667',
+    email: 'grower@orchard.in',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    distanceKm: 0.5,
+    location: 'Keller Main Orchard Road',
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Dormant Stage (Tree Wash / Horticultural Oil)',
+    appleVariety: 'Red Delicious & Kulu Delicious',
+    kanals: 14,
+    acreage: 1.75,
+    treeCount: 240,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 3,
+    hosePipeLengthMeters: 250,
+    treatmentType: 'Horticultural Mineral Oil (San Jose Scale & Mite Wash)',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-03-18',
+    preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+    slotNumber: 1,
+    status: 'Completed',
+    estimatedCost: 6900,
+    currency: 'INR',
+    paymentStatus: 'Fully Paid in Advance (100%)',
+    advanceAmountPaid: 6900,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-88101',
+    paymentTimestamp: '2026-03-17T18:00:00Z',
+    assignedDriverId: 'DRV-01',
+    assignedDriverName: 'Bilal Ahmad Wani',
+    assignedDriverPhone: '+91 94190 88214',
+    tractorModel: '1,500L Standard Orchard Rig',
+    trolleyNumber: 'JK-03-TR-4421 (1,500L Tankey)',
+    chemicalProduct: 'Horticultural Mineral Oil (2L / 100L water)',
+    dosagePer100Liters: '2000 ml / 100 Liters',
+    sprayGunType: 'Dual Ceramic High-Pressure Orchard Gun (35 Bar)',
+    notes: 'Dormant winter scale wash completed cleanly.',
+    driverNotes: 'Full trunk and bark drench completed across 14 kanals before bud swell.',
+    createdAt: '2026-03-17T10:00:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-296',
+    clientName: 'Ghulam Mohammad Dar',
+    farmName: 'Dar Heritage Apple Orchards',
+    phone: '+91 94191 55667',
+    email: 'grower@orchard.in',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    distanceKm: 0.5,
+    location: 'Keller Main Orchard Road',
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Pink Bud Stage (Pre-Bloom Apple Scab Wash)',
+    appleVariety: 'Red Delicious & Kulu Delicious',
+    kanals: 14,
+    acreage: 1.75,
+    treeCount: 240,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 2,
+    hosePipeLengthMeters: 200,
+    treatmentType: 'Pre-Bloom Flower & Pollination Booster',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-04-22',
+    preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+    slotNumber: 2,
+    status: 'Completed',
+    estimatedCost: 4650,
+    currency: 'INR',
+    paymentStatus: 'Fully Paid in Advance (100%)',
+    advanceAmountPaid: 4650,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-89210',
+    paymentTimestamp: '2026-04-21T16:00:00Z',
+    assignedDriverId: 'DRV-02',
+    assignedDriverName: 'Ghulam Hassan Mir',
+    assignedDriverPhone: '+91 97970 33190',
+    tractorModel: '1,000L Compact Village Rig',
+    trolleyNumber: 'JK-03-TR-8910 (1000L Narrow Rig)',
+    chemicalProduct: 'Solubor Boron (100g/100L) + Zinc Chelate',
+    dosagePer100Liters: '100 grams / 100 Liters',
+    sprayGunType: 'Fine Atomizing High-Pressure Spray Gun',
+    notes: 'Pink bud flower cluster boost prior to bee activity.',
+    driverNotes: 'Zero drift in early morning calm window. Uniform flower cluster coverage.',
+    createdAt: '2026-04-21T09:00:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-297',
+    clientName: 'Ghulam Mohammad Dar',
+    farmName: 'Dar Heritage Apple Orchards',
+    phone: '+91 94191 55667',
+    email: 'grower@orchard.in',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    distanceKm: 0.5,
+    location: 'Keller Main Orchard Road',
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Petal Fall (Calyx Stage)',
+    appleVariety: 'Red Delicious & Kulu Delicious',
+    kanals: 14,
+    acreage: 1.75,
+    treeCount: 240,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 3,
+    hosePipeLengthMeters: 250,
+    treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-05-19',
+    preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+    slotNumber: 1,
+    status: 'Completed',
+    estimatedCost: 6900,
+    currency: 'INR',
+    paymentStatus: 'Fully Paid in Advance (100%)',
+    advanceAmountPaid: 6900,
+    paymentMethod: 'Cash Advance Voucher',
+    paymentReceiptNumber: 'ADV-INR-90455',
+    paymentTimestamp: '2026-05-18T17:00:00Z',
+    assignedDriverId: 'DRV-01',
+    assignedDriverName: 'Bilal Ahmad Wani',
+    assignedDriverPhone: '+91 94190 88214',
+    tractorModel: '1,500L Standard Orchard Rig',
+    trolleyNumber: 'JK-03-TR-4421 (1,500L Tankey)',
+    chemicalProduct: 'Captan 50% WP (200g/100L) + Non-Ionic Sticker',
+    dosagePer100Liters: '200 grams / 100 Liters',
+    sprayGunType: 'Dual Ceramic High-Pressure Orchard Gun (35 Bar)',
+    notes: 'Post-rain petal fall protective wash.',
+    driverNotes: 'Post-rain petal fall protective wash completed within 24 hours.',
+    createdAt: '2026-05-18T11:30:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-298',
+    clientName: 'Ghulam Mohammad Dar',
+    farmName: 'Dar Heritage Apple Orchards',
+    phone: '+91 94191 55667',
+    email: 'grower@orchard.in',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    distanceKm: 0.5,
+    location: 'Keller Main Orchard Road',
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Fruit Development (Pea to Walnut Size)',
+    appleVariety: 'Red Delicious & Kulu Delicious',
+    kanals: 14,
+    acreage: 1.75,
+    treeCount: 240,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 4,
+    hosePipeLengthMeters: 300,
+    treatmentType: 'Codling Moth & Red Spider Mite High-Pressure Spray',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-07-08',
+    preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+    slotNumber: 1,
+    status: 'Completed',
+    estimatedCost: 9300,
+    currency: 'INR',
+    paymentStatus: 'Fully Paid in Advance (100%)',
+    advanceAmountPaid: 9300,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-93812',
+    paymentTimestamp: '2026-07-07T19:00:00Z',
+    assignedDriverId: 'DRV-03',
+    assignedDriverName: 'Mushtaq Ahmad Lone',
+    assignedDriverPhone: '+91 99060 11452',
+    tractorModel: '2,000L Heavy Estate Rig',
+    trolleyNumber: 'JK-03-TR-6532 (2000L Heavy Tankey)',
+    chemicalProduct: 'Intrepid 2F + Abamectin Mite Ovicidal Spray',
+    dosagePer100Liters: '100 ml / 100 Liters',
+    sprayGunType: 'Dual High-Pressure Orchard Spray Guns',
+    notes: 'Summer codling moth and European red mite control.',
+    driverNotes: '300m terraced hose rollout along upper ridge. Thorough underside leaf coverage.',
+    createdAt: '2026-07-07T12:00:00Z',
+    notificationSent: true
+  },
+  {
+    id: 'JOB-299',
+    clientName: 'Ghulam Mohammad Dar',
+    farmName: 'Dar Heritage Apple Orchards',
+    phone: '+91 94191 55667',
+    email: 'grower@orchard.in',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    distanceKm: 0.5,
+    location: 'Keller Main Orchard Road',
+    appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    appleStage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+    appleVariety: 'Red Delicious & Kulu Delicious',
+    kanals: 14,
+    acreage: 1.75,
+    treeCount: 240,
+    tankeySizeLiters: 1500,
+    tankeysRequired: 3,
+    hosePipeLengthMeters: 200,
+    treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+    equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+    targetDate: '2026-09-12',
+    preferredTimeSlot: 'Late Afternoon (16:00 - 19:00)',
+    slotNumber: 4,
+    status: 'Invoiced & Fully Paid',
+    estimatedCost: 6900,
+    currency: 'INR',
+    paymentStatus: 'Fully Paid in Advance (100%)',
+    advanceAmountPaid: 6900,
+    paymentMethod: 'UPI / Instant Bank Pay',
+    paymentReceiptNumber: 'ADV-INR-97440',
+    paymentTimestamp: '2026-09-11T16:30:00Z',
+    assignedDriverId: 'DRV-02',
+    assignedDriverName: 'Ghulam Hassan Mir',
+    assignedDriverPhone: '+91 97970 33190',
+    tractorModel: '1,000L Compact Village Rig',
+    trolleyNumber: 'JK-03-TR-8910 (1000L Narrow Rig)',
+    chemicalProduct: 'Calcium Chloride (300g/100L) + Boron',
+    dosagePer100Liters: '300 grams / 100 Liters',
+    sprayGunType: 'Fine Atomizing High-Pressure Spray Gun',
+    notes: 'Pre-harvest bitter pit prevention & crisp skin wash.',
+    driverNotes: 'Pre-harvest fruit skin firmness wash completed cleanly in cool evening air.',
+    createdAt: '2026-09-11T10:15:00Z',
+    notificationSent: true
+  }
+];
+
+export const INITIAL_NOTIFICATIONS: GrowerNotification[] = [
+  {
+    id: 'NOTIF-801',
+    jobId: 'JOB-301',
+    growerName: 'Ghulam Mohammad Dar',
+    phone: '+91 94191 55667',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    targetDate: '2026-10-15',
+    timeSlot: 'Early Morning (06:00 - 09:00)',
+    isAvailable: true,
+    slotNumber: 1,
+    message: '✅ G&M Agrotech Solutions - Spray Slot Reserved! Hello Ghulam Mohammad Dar, your booking for 2026-10-15 (Early Morning) at Keller (14 Kanals) is AVAILABLE & CONFIRMED. Daily Slot #1 of 4 is locked for tractor trolley dispatch.',
+    status: 'Confirmed Available',
+    timestamp: '2026-10-11T18:05:00Z',
+    read: false
+  },
+  {
+    id: 'NOTIF-802',
+    jobId: 'JOB-308',
+    growerName: 'Nisar Ahmad Soofi',
+    phone: '+91 94190 99133',
+    villageName: 'Gatipora (Goti Pora)',
+    targetDate: '2026-10-16',
+    timeSlot: 'Late Afternoon (16:00 - 19:00)',
+    isAvailable: true,
+    slotNumber: 4,
+    message: '✅ G&M Agrotech Solutions - Spray Slot Reserved! Hello Nisar Ahmad Soofi, your booking for 2026-10-16 (Late Afternoon) is AVAILABLE & CONFIRMED. Daily Slot #4 of 4 is locked (Capacity reached for Oct 16).',
+    status: 'Confirmed Available',
+    timestamp: '2026-10-11T17:05:00Z',
+    read: false
+  },
+  {
+    id: 'NOTIF-803',
+    jobId: 'JOB-304',
+    growerName: 'Mushtaq Ahmad Wani',
+    phone: '+91 94190 43288',
+    villageName: 'Barthipora (Berthi Pora)',
+    targetDate: '2026-10-15',
+    timeSlot: 'Mid Morning (09:00 - 12:00)',
+    isAvailable: true,
+    slotNumber: 2,
+    message: '✅ Slot #2 confirmed for Wani Red Royal Orchard (8 Kanals). Captan 50% WP formulation scheduled with 200m hose rollout.',
+    status: 'Confirmed Available',
+    timestamp: '2026-10-11T15:30:00Z',
+    read: true
+  },
+  {
+    id: 'NOTIF-804',
+    jobId: 'JOB-302',
+    growerName: 'Tariq Ahmad Lone',
+    phone: '+91 97970 84390',
+    villageName: 'Kathohalan (Kathu Hallan)',
+    targetDate: '2026-10-16',
+    timeSlot: 'Early Morning (06:00 - 09:00)',
+    isAvailable: true,
+    slotNumber: 1,
+    message: '🚜 Rig En Route: Ghulam Hassan Mir is filling 1,000L tankey for Lone High-Density Gala Orchard.',
+    status: 'Confirmed Available',
+    timestamp: '2026-10-11T14:20:00Z',
+    read: true
+  },
+  {
+    id: 'NOTIF-805',
+    jobId: 'JOB-306',
+    growerName: 'Farooq Ahmad Mir',
+    phone: '+91 99061 77211',
+    villageName: 'Moshwara (Meshwar)',
+    targetDate: '2026-10-16',
+    timeSlot: 'Mid Morning (09:00 - 12:00)',
+    isAvailable: true,
+    slotNumber: 2,
+    message: '✅ Booking Confirmed: 10 Kanals at Moshwara scheduled for Dithane M-45 fungicide wash. Advance deposit verified.',
+    status: 'Confirmed Available',
+    timestamp: '2026-10-11T13:10:00Z',
+    read: true
+  }
+];
+
+export const INITIAL_ORCHARD_BLOCKS: OrchardBlock[] = [
+  {
+    id: 'BLK-A1',
+    code: 'BLK-A1',
+    name: 'North Ridge Red Delicious',
+    sector: 'Sector A · Upper North',
+    orchardName: 'Dar Heritage Apple Orchards',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    variety: 'Red Delicious & Kulu',
+    canopyType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    kanals: 5.5,
+    trees: 98,
+    elevationMeters: 1940,
+    hoseRequiredMeters: 250,
+    currentStatus: 'Completed',
+    lastSprayedDate: '2026-11-18',
+    nextRecommendedStage: 'Post-Harvest Copper Wash',
+    assignedDriver: 'Bilal Ahmad Wani',
+    scabRisk: 'Protected',
+    polygon: [[70, 55], [320, 48], [345, 210], [210, 235], [65, 200]],
+    centroid: [200, 145],
+    history: [
+      {
+        id: 'H-A1-05',
+        date: '2026-11-18',
+        stage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+        treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+        chemicalProduct: 'Calcium Chloride 300g/100L + Solubor Boron',
+        dosage: '300g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 34.5,
+        driverName: 'Bilal Ahmad Wani',
+        windMph: 4.2,
+        humidityPct: 64,
+        notes: 'Upper canopy leader drenched cleanly with 250m reinforced hose.',
+        status: 'Completed'
+      },
+      {
+        id: 'H-A1-04',
+        date: '2026-08-14',
+        stage: 'Fruit Development (Pea to Walnut Size)',
+        treatmentType: 'Codling Moth & Red Spider Mite High-Pressure Spray',
+        chemicalProduct: 'Intrepid 2F + Abamectin Mite Ovicidal',
+        dosage: '100ml / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 35.0,
+        driverName: 'Bilal Ahmad Wani',
+        windMph: 3.8,
+        humidityPct: 61,
+        notes: 'Zero leaf curl or mite webbing detected post-run.',
+        status: 'Completed'
+      },
+      {
+        id: 'H-A1-03',
+        date: '2026-05-19',
+        stage: 'Petal Fall (Calyx Stage)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Captan 50% WP + Non-Ionic Sticker',
+        dosage: '200g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 34.0,
+        driverName: 'Bilal Ahmad Wani',
+        windMph: 4.5,
+        humidityPct: 66,
+        notes: 'Post-rain protective coverage completed within 18 hours.',
+        status: 'Completed'
+      },
+      {
+        id: 'H-A1-02',
+        date: '2026-04-22',
+        stage: 'Pink Bud Stage (Pre-Bloom Apple Scab Wash)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Mancozeb 75% WP',
+        dosage: '250g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 34.0,
+        driverName: 'Ghulam Hassan Mir',
+        windMph: 4.0,
+        humidityPct: 58,
+        status: 'Completed'
+      },
+      {
+        id: 'H-A1-01',
+        date: '2026-03-18',
+        stage: 'Dormant Stage (Tree Wash / Horticultural Oil)',
+        treatmentType: 'Horticultural Mineral Oil (San Jose Scale & Mite Wash)',
+        chemicalProduct: 'Horticultural Mineral Oil (2L/100L)',
+        dosage: '2000ml / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 35.0,
+        driverName: 'Bilal Ahmad Wani',
+        windMph: 3.1,
+        humidityPct: 68,
+        notes: 'Full winter trunk & bark drench.',
+        status: 'Completed'
+      }
+    ]
+  },
+  {
+    id: 'BLK-A2',
+    code: 'BLK-A2',
+    name: 'Upper Terrace Gala Block',
+    sector: 'Sector A · Upper North',
+    orchardName: 'Lone High-Density Gala Orchard',
+    villageName: 'Kathohalan (Kathu Hallan)',
+    variety: 'Gala & Honeycrisp',
+    canopyType: 'High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)',
+    kanals: 4.5,
+    trees: 195,
+    elevationMeters: 1965,
+    hoseRequiredMeters: 200,
+    currentStatus: 'In Progress',
+    lastSprayedDate: '2026-10-08',
+    nextRecommendedStage: 'Pre-Harvest Color & Stop-Drop Wash',
+    scheduledDate: '2026-11-22',
+    assignedDriver: 'Ghulam Hassan Mir',
+    scabRisk: 'Monitor',
+    polygon: [[340, 48], [625, 58], [610, 225], [360, 212]],
+    centroid: [485, 136],
+    history: [
+      {
+        id: 'H-A2-05',
+        date: '2026-11-22',
+        stage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+        treatmentType: 'Harvest Color Enhancer & Stop-Drop Spray',
+        chemicalProduct: 'Calcium Chloride + Potassium Foliar Spray',
+        dosage: '300g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 32.0,
+        driverName: 'Ghulam Hassan Mir',
+        windMph: 4.8,
+        humidityPct: 62,
+        notes: 'Tractor staged on upper bend; 200m hose rolled across trellis rows 1–14.',
+        status: 'En Route'
+      },
+      {
+        id: 'H-A2-04',
+        date: '2026-10-08',
+        stage: 'Fruit Development (Pea to Walnut Size)',
+        treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+        chemicalProduct: 'Calcium Chloride + Solubor Boron',
+        dosage: '250g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 31.5,
+        driverName: 'Ghulam Hassan Mir',
+        status: 'Completed'
+      },
+      {
+        id: 'H-A2-03',
+        date: '2026-06-14',
+        stage: 'Petal Fall (Calyx Stage)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Luna Sensation + Captan 50% WP',
+        dosage: '180g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 32.0,
+        driverName: 'Ghulam Hassan Mir',
+        status: 'Completed'
+      },
+      {
+        id: 'H-A2-02',
+        date: '2026-04-02',
+        stage: 'Silver Tip & Green Tip',
+        treatmentType: 'Horticultural Mineral Oil (San Jose Scale & Mite Wash)',
+        chemicalProduct: 'Horticultural Mineral Oil + Copper Oxychloride',
+        dosage: '1500ml / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 33.0,
+        driverName: 'Bilal Ahmad Wani',
+        status: 'Completed'
+      }
+    ]
+  },
+  {
+    id: 'BLK-A3',
+    code: 'BLK-A3',
+    name: 'East Slope Golden Block',
+    sector: 'Sector A · East Ridge',
+    orchardName: 'Valley Sun Apple Estate',
+    villageName: 'Devpora (Doompora)',
+    variety: 'Golden Delicious',
+    canopyType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+    kanals: 6.0,
+    trees: 145,
+    elevationMeters: 1925,
+    hoseRequiredMeters: 250,
+    currentStatus: 'Spray Due',
+    lastSprayedDate: '2026-09-29',
+    nextRecommendedStage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+    assignedDriver: 'Mushtaq Ahmad Lone',
+    scabRisk: 'Elevated',
+    polygon: [[642, 62], [935, 95], [918, 255], [625, 228]],
+    centroid: [780, 160],
+    history: [
+      {
+        id: 'H-A3-03',
+        date: '2026-09-29',
+        stage: 'Fruit Development (Pea to Walnut Size)',
+        treatmentType: 'Codling Moth & Red Spider Mite High-Pressure Spray',
+        chemicalProduct: 'Intrepid 2F + Micronutrients',
+        dosage: '100ml / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 34.0,
+        driverName: 'Mushtaq Ahmad Lone',
+        status: 'Completed'
+      },
+      {
+        id: 'H-A3-02',
+        date: '2026-05-24',
+        stage: 'Petal Fall (Calyx Stage)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Mancozeb 75% WP + Sticker',
+        dosage: '250g / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 33.5,
+        driverName: 'Mushtaq Ahmad Lone',
+        status: 'Completed'
+      }
+    ]
+  },
+  {
+    id: 'BLK-B1',
+    code: 'BLK-B1',
+    name: 'Central Road Kulu Block',
+    sector: 'Sector B · Core Road',
+    orchardName: 'Dar Heritage Apple Orchards',
+    villageName: 'Keller (Main Town & Tehsil HQ)',
+    variety: 'Kulu Delicious',
+    canopyType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    kanals: 8.5,
+    trees: 142,
+    elevationMeters: 1890,
+    hoseRequiredMeters: 150,
+    currentStatus: 'Completed',
+    lastSprayedDate: '2026-11-20',
+    nextRecommendedStage: 'Dormant Clean-up Inspection',
+    assignedDriver: 'Bilal Ahmad Wani',
+    scabRisk: 'Protected',
+    polygon: [[65, 222], [350, 232], [335, 412], [60, 395]],
+    centroid: [205, 315],
+    history: [
+      {
+        id: 'H-B1-04',
+        date: '2026-11-20',
+        stage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+        treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+        chemicalProduct: 'Calcium Chloride 300g/100L + Boron',
+        dosage: '300g / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 35.0,
+        driverName: 'Bilal Ahmad Wani',
+        windMph: 3.9,
+        humidityPct: 65,
+        notes: 'Direct roadside staging beside tractor main lane. Fastest turnaround.',
+        status: 'Completed'
+      },
+      {
+        id: 'H-B1-03',
+        date: '2026-07-19',
+        stage: 'Fruit Development (Pea to Walnut Size)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Dithane M-45 + Sticker',
+        dosage: '250g / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 34.0,
+        driverName: 'Bilal Ahmad Wani',
+        status: 'Completed'
+      },
+      {
+        id: 'H-B1-02',
+        date: '2026-04-28',
+        stage: 'Pink Bud Stage (Pre-Bloom Apple Scab Wash)',
+        treatmentType: 'Pre-Bloom Flower & Pollination Booster',
+        chemicalProduct: 'Solubor Boron + Ziram',
+        dosage: '150g / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 33.5,
+        driverName: 'Bilal Ahmad Wani',
+        status: 'Completed'
+      },
+      {
+        id: 'H-B1-01',
+        date: '2026-03-14',
+        stage: 'Dormant Stage (Tree Wash / Horticultural Oil)',
+        treatmentType: 'Horticultural Mineral Oil (San Jose Scale & Mite Wash)',
+        chemicalProduct: 'Horticultural Mineral Oil (2L/100L)',
+        dosage: '2000ml / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 35.0,
+        driverName: 'Bilal Ahmad Wani',
+        status: 'Completed'
+      }
+    ]
+  },
+  {
+    id: 'BLK-B2',
+    code: 'BLK-B2',
+    name: 'Spring Basin Semi-Dwarf',
+    sector: 'Sector B · Canal Belt',
+    orchardName: 'Wani Red Royal Orchard',
+    villageName: 'Barthipora (Berthi Pora)',
+    variety: 'Red Velox & Scarlett',
+    canopyType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+    kanals: 5.0,
+    trees: 120,
+    elevationMeters: 1882,
+    hoseRequiredMeters: 200,
+    currentStatus: 'Scheduled',
+    lastSprayedDate: '2026-10-12',
+    nextRecommendedStage: 'Pre-Harvest Color & Stop-Drop Spray',
+    scheduledDate: '2026-11-24',
+    assignedDriver: 'Bilal Ahmad Wani',
+    scabRisk: 'Protected',
+    polygon: [[368, 232], [608, 245], [592, 412], [352, 412]],
+    centroid: [480, 325],
+    history: [
+      {
+        id: 'H-B2-03',
+        date: '2026-11-24',
+        stage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+        treatmentType: 'Harvest Color Enhancer & Stop-Drop Spray',
+        chemicalProduct: 'Potassium Nitrate + Boron Foliar',
+        dosage: '200g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 33.0,
+        driverName: 'Bilal Ahmad Wani',
+        notes: 'Slot #1 confirmed; spring water intake beside parcel border.',
+        status: 'Scheduled'
+      },
+      {
+        id: 'H-B2-02',
+        date: '2026-10-12',
+        stage: 'Fruit Development (Pea to Walnut Size)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Captan 50% WP + Sticker',
+        dosage: '200g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 34.0,
+        driverName: 'Bilal Ahmad Wani',
+        status: 'Completed'
+      },
+      {
+        id: 'H-B2-01',
+        date: '2026-04-16',
+        stage: 'Silver Tip & Green Tip',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Copper Oxychloride 50% WP',
+        dosage: '300g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 34.0,
+        driverName: 'Ghulam Hassan Mir',
+        status: 'Completed'
+      }
+    ]
+  },
+  {
+    id: 'BLK-B3',
+    code: 'BLK-B3',
+    name: 'High-Density Trellis Spur',
+    sector: 'Sector B · South Canal',
+    orchardName: 'Valley Sun Apple Estate',
+    villageName: 'Devpora (Doompora)',
+    variety: 'Jeromine & Gala',
+    canopyType: 'High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)',
+    kanals: 7.0,
+    trees: 315,
+    elevationMeters: 1898,
+    hoseRequiredMeters: 200,
+    currentStatus: 'Scheduled',
+    lastSprayedDate: '2026-10-19',
+    nextRecommendedStage: 'Foliar Calcium & Boron Finishing Wash',
+    scheduledDate: '2026-11-23',
+    assignedDriver: 'Mushtaq Ahmad Lone',
+    scabRisk: 'Monitor',
+    polygon: [[624, 248], [916, 274], [898, 434], [610, 412]],
+    centroid: [762, 342],
+    history: [
+      {
+        id: 'H-B3-04',
+        date: '2026-11-23',
+        stage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+        treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+        chemicalProduct: 'Calcium Chloride 300g/100L',
+        dosage: '300g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 31.0,
+        driverName: 'Mushtaq Ahmad Lone',
+        status: 'Scheduled'
+      },
+      {
+        id: 'H-B3-03',
+        date: '2026-10-19',
+        stage: 'Fruit Development (Pea to Walnut Size)',
+        treatmentType: 'Codling Moth & Red Spider Mite High-Pressure Spray',
+        chemicalProduct: 'Intrepid 2F + Abamectin',
+        dosage: '100ml / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 32.0,
+        driverName: 'Mushtaq Ahmad Lone',
+        status: 'Completed'
+      },
+      {
+        id: 'H-B3-02',
+        date: '2026-06-02',
+        stage: 'Petal Fall (Calyx Stage)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Dodine 65% WP',
+        dosage: '100g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 31.5,
+        driverName: 'Mushtaq Ahmad Lone',
+        status: 'Completed'
+      }
+    ]
+  },
+  {
+    id: 'BLK-C1',
+    code: 'BLK-C1',
+    name: 'Lower Valley Wind Corridor',
+    sector: 'Sector C · South Basin',
+    orchardName: 'Mir Organic Apple Slopes',
+    villageName: 'Moshwara (Meshwar)',
+    variety: 'Ambri & American',
+    canopyType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+    kanals: 4.5,
+    trees: 112,
+    elevationMeters: 1865,
+    hoseRequiredMeters: 250,
+    currentStatus: 'Weather Hold',
+    lastSprayedDate: '2026-10-03',
+    nextRecommendedStage: 'Evening Calm Window Calcium Wash',
+    assignedDriver: 'Ghulam Hassan Mir',
+    scabRisk: 'Monitor',
+    polygon: [[75, 434], [472, 444], [456, 575], [88, 558]],
+    centroid: [270, 505],
+    history: [
+      {
+        id: 'H-C1-02',
+        date: '2026-10-03',
+        stage: 'Fruit Development (Pea to Walnut Size)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Mancozeb 75% WP + Sticker',
+        dosage: '250g / 100L water',
+        tankeysUsed: 2,
+        pressureBar: 33.5,
+        driverName: 'Ghulam Hassan Mir',
+        windMph: 8.6,
+        humidityPct: 54,
+        notes: 'Afternoon valley gusts > 8 MPH; follow-up run held for early morning window.',
+        status: 'Completed'
+      }
+    ]
+  },
+  {
+    id: 'BLK-C2',
+    code: 'BLK-C2',
+    name: 'Perimeter Grafted Annex',
+    sector: 'Sector C · South Perimeter',
+    orchardName: 'Shah Family Orchard Block',
+    villageName: 'Batmuran Wanpora',
+    variety: 'Red Chief & Delicious',
+    canopyType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+    kanals: 6.5,
+    trees: 118,
+    elevationMeters: 1874,
+    hoseRequiredMeters: 300,
+    currentStatus: 'Spray Due',
+    lastSprayedDate: '2026-09-18',
+    nextRecommendedStage: 'Dormant Copper & Mineral Oil Wash',
+    assignedDriver: 'Mushtaq Ahmad Lone',
+    scabRisk: 'Elevated',
+    polygon: [[495, 444], [892, 456], [865, 578], [482, 575]],
+    centroid: [685, 512],
+    history: [
+      {
+        id: 'H-C2-02',
+        date: '2026-09-18',
+        stage: 'Pre-Harvest Color & Bitter Pit Calcium Wash',
+        treatmentType: 'Foliar Calcium & Micronutrient Penetrating Wash',
+        chemicalProduct: 'Calcium Chloride 300g/100L',
+        dosage: '300g / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 35.0,
+        driverName: 'Mushtaq Ahmad Lone',
+        notes: 'Requires 300m terraced pipe rollout from lower culvert.',
+        status: 'Completed'
+      },
+      {
+        id: 'H-C2-01',
+        date: '2026-05-12',
+        stage: 'Petal Fall (Calyx Stage)',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: 'Captan 50% WP',
+        dosage: '200g / 100L water',
+        tankeysUsed: 3,
+        pressureBar: 34.0,
+        driverName: 'Mushtaq Ahmad Lone',
+        status: 'Completed'
+      }
+    ]
+  }
+];
+
+@Injectable({
+  providedIn: 'root'
+})
+export class SprayData {
+  private http = inject(HttpClient);
+  private platformId = inject(PLATFORM_ID);
+  api = inject(ApiService);
+  firebase = inject(FirebaseClient);
+
+  // Authentication & Dynamic Roles
+  currentUser = signal<UserAccount | null>(this.loadInitialUser());
+  isLoggedIn = computed(() => this.currentUser() !== null);
+  registeredUsers = signal<UserAccount[]>(this.loadInitialRegisteredUsers());
+  dynamicRoles = signal<string[]>(this.loadInitialDynamicRoles());
+
+  // Dynamic RBAC Role
+  currentUserRole = computed<AppRole>(() => {
+    const user = this.currentUser();
+    return user ? user.role : 'GROWER';
+  });
+
+  activeDriverId = signal<string>('DRV-01');
+  availableDrivers = signal<DriverProfile[]>(INITIAL_DRIVERS);
+  driverLogs = signal<DriverSprayLog[]>(this.loadInitialDriverLogs());
+  rateCard = signal<RateCard>(this.loadInitialRateCard());
+
+  jobs = signal<SprayJob[]>(this.loadInitialJobs());
+  feedbacks = signal<GrowerFeedback[]>(this.loadInitialFeedbacks());
+  growerRecords = signal<GrowerOrchardRecord[]>(this.loadInitialRecords());
+  notifications = signal<GrowerNotification[]>(this.loadInitialNotifications());
+  orchardBlocks = signal<OrchardBlock[]>(this.loadInitialOrchardBlocks());
+  activeNotificationModal = signal<GrowerNotification | null>(null);
+
+  // OpenWeatherMap Real-Time Telemetry & Drift Safety Service
+  liveWeather = signal<WeatherCondition>(this.getInitialWeather());
+  weatherLoading = signal<boolean>(false);
+  weatherError = signal<string | null>(null);
+  weatherLocation = signal<string>('Keller (Main Town & Tehsil HQ)');
+  weatherLastRefreshed = signal<Date | null>(new Date());
+
+  constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      this.fetchRealtimeWeather(this.weatherLocation());
+      void this.syncCloudRateCardOnInit();
+    }
+  }
+
+  // Global Booking Dialog State (opens on-demand instead of page redirection)
+  bookingModalOpen = signal<boolean>(false);
+  bookingPrefill = signal<{
+    treatmentType?: TreatmentType;
+    targetDate?: string;
+    tankeySizeLiters?: number;
+    sprayServiceOption?: SprayServiceOption;
+  } | null>(null);
+  loginPromptReason = signal<string>('');
+
+  openBookingModal(prefill?: {
+    treatmentType?: TreatmentType;
+    targetDate?: string;
+    tankeySizeLiters?: number;
+    sprayServiceOption?: SprayServiceOption;
+  }): void {
+    // Strictly restrict bookings to logged-in growers (no public bookings allowed)
+    if (!this.isLoggedIn()) {
+      this.bookingPrefill.set(prefill || null);
+      this.loginPromptReason.set(
+        'Orchard spray bookings are restricted to registered growers. Please sign in or register to book a spray run.'
+      );
+      this.activeTab.set('login');
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    if (this.currentUserRole() !== 'GROWER' && this.currentUserRole() !== 'ADMIN') {
+      this.loginPromptReason.set(
+        'Driver accounts cannot place grower bookings. Please sign in with a registered Grower account.'
+      );
+      this.activeTab.set('login');
+      return;
+    }
+
+    this.bookingPrefill.set(prefill || null);
+    this.bookingModalOpen.set(true);
+  }
+
+  closeBookingModal(): void {
+    this.bookingModalOpen.set(false);
+    this.bookingPrefill.set(null);
+  }
+
+  // Active Navigation Tab: default 'home' before login
+  activeTab = signal<string>(this.determineInitialTab());
+
+  villages = signal<VillageLocation[]>(VILLAGE_LOCATIONS);
+  subscriptionPlans = signal<OrchardSubscriptionPlan[]>(SUBSCRIPTION_PLANS);
+
+  // Daily capacity constant: Up to 4 bookings in a day for tractor & trolley tankey rig
+  readonly MAX_DAILY_BOOKINGS = 4;
+
+  // Active driver computed
+  currentDriver = computed(() => {
+    const list = this.availableDrivers();
+    const u = this.currentUser();
+    const id = u?.driverId || this.activeDriverId();
+    return list.find(d => d.id === id) || list[0];
+  });
+
+  // Bookings specifically for the currently logged-in Grower
+  growerBookings = computed(() => {
+    const u = this.currentUser();
+    const all = this.jobs();
+    if (!u) return all.slice(0, 3);
+    const qName = (u.name || '').toLowerCase().trim();
+    const qPhone = (u.phone || '').trim();
+    const qEmail = (u.email || '').toLowerCase().trim();
+
+    const matches = all.filter(j => {
+      const jName = (j.clientName || '').toLowerCase();
+      const jPhone = (j.phone || '');
+      const jEmail = (j.email || '').toLowerCase();
+      return (qName && (jName.includes(qName) || qName.includes(jName))) ||
+             (qPhone && jPhone.includes(qPhone)) ||
+             (qEmail && jEmail === qEmail);
+    });
+
+    if (u.role === 'GROWER') {
+      return matches;
+    }
+    return matches.length > 0 ? matches : all;
+  });
+
+  // Bookings assigned to Driver
+  driverAssignedJobs = computed(() => {
+    const u = this.currentUser();
+    const dId = u?.driverId || this.activeDriverId();
+    const all = this.jobs();
+    const filtered = all.filter(j => j.assignedDriverId === dId);
+    return filtered.length > 0 ? filtered : all.slice(0, 3);
+  });
+
+  // Computed metrics
+  totalScheduledKanals = computed(() => {
+    return this.jobs().reduce((acc, job) => acc + (job.status !== 'Completed' && job.status !== 'Waitlist (Capacity Full)' ? job.kanals : 0), 0);
+  });
+
+  totalScheduledAcres = computed(() => {
+    return this.totalScheduledKanals() / 8.0;
+  });
+
+  totalScheduledTankeys = computed(() => {
+    return this.jobs().reduce((acc, job) => acc + (job.status !== 'Completed' && job.status !== 'Waitlist (Capacity Full)' ? job.tankeysRequired : 0), 0);
+  });
+
+  totalCompletedJobs = computed(() => {
+    return this.jobs().filter(job => job.status === 'Completed').length;
+  });
+
+  pendingQuotesCount = computed(() => {
+    return this.jobs().filter(job => job.status === 'Quote Pending').length;
+  });
+
+  activeFleetJobsCount = computed(() => {
+    return this.jobs().filter(job =>
+      job.status === 'Advance Paid & Scheduled' ||
+      job.status === 'Booking Requested & Confirmed' ||
+      job.status === 'Tankey Filling & En Route'
+    ).length;
+  });
+
+  advancePaidTotalAmount = computed(() => {
+    return this.jobs().reduce((acc, job) => acc + (job.advanceAmountPaid || 0), 0);
+  });
+
+  totalRevenueInr = computed(() => {
+    return this.jobs().reduce((acc, job) => acc + (job.estimatedCost || 0), 0);
+  });
+
+  averageRating = computed(() => {
+    const list = this.feedbacks();
+    if (list.length === 0) return 5.0;
+    const sum = list.reduce((acc, f) => acc + f.rating, 0);
+    return Math.round((sum / list.length) * 10) / 10;
+  });
+
+  unreadNotificationCount = computed(() => {
+    return this.notifications().filter(n => !n.read).length;
+  });
+
+  // Role and RBAC Management
+  getAllKnownUsers(): UserAccount[] {
+    const registered = this.registeredUsers();
+    return [...DEFAULT_USERS, ...registered];
+  }
+
+  login(email: string, password?: string): { success: boolean; error?: string } {
+    const list = this.getAllKnownUsers();
+    const user = list.find(u => u.email.toLowerCase() === email.toLowerCase().trim());
+    if (!user) {
+      return { success: false, error: 'No account found with this email' };
+    }
+    if (user.password && password && user.password !== password) {
+      return { success: false, error: 'Incorrect password' };
+    }
+
+    this.setCurrentUser(user);
+    if (this.bookingPrefill() && (user.role === 'GROWER' || user.role === 'ADMIN')) {
+      const prefill = this.bookingPrefill();
+      setTimeout(() => {
+        this.openBookingModal(prefill || undefined);
+      }, 50);
+    }
+    return { success: true };
+  }
+
+  async loginWithGoogle(): Promise<{ success: boolean; error?: string }> {
+    try {
+      const fbUser = await this.firebase.signInWithGoogle();
+      if (!fbUser) {
+        return { success: false, error: 'Google sign-in was cancelled.' };
+      }
+
+      const email = (fbUser.email || '').toLowerCase().trim();
+      const isBootstrappedAdmin = email === 'yasirmanzoor32@gmail.com' && fbUser.emailVerified;
+      const account: UserAccount = {
+        id: fbUser.uid,
+        name: fbUser.displayName || email.split('@')[0] || 'Orchard Grower',
+        email,
+        role: isBootstrappedAdmin ? 'ADMIN' : 'GROWER',
+        phone: fbUser.phoneNumber || '+91 94190 88214',
+        villageName: 'Keller (Main Town & Tehsil HQ)',
+        farmName: `${fbUser.displayName || 'Grower'}'s Apple Orchard`,
+        createdAt: new Date().toISOString(),
+      };
+
+      const idToken = await this.firebase.getIdToken();
+      if (idToken) {
+        this.api.setAuthToken(idToken);
+      }
+
+      this.setCurrentUser(account);
+      void this.hydrateCloudBookings();
+
+      if (this.bookingPrefill() && (account.role === 'GROWER' || account.role === 'ADMIN')) {
+        const prefill = this.bookingPrefill();
+        setTimeout(() => {
+          this.openBookingModal(prefill || undefined);
+        }, 50);
+      }
+      return { success: true };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to sign in with Google right now.';
+      return { success: false, error: message };
+    }
+  }
+
+  private async syncCloudRateCardOnInit(): Promise<void> {
+    try {
+      const cloudRates = await this.firebase.fetchCloudRateCard();
+      if (cloudRates && typeof cloudRates.ratePerLiterInr === 'number') {
+        this.rateCard.update((prev) => ({
+          ...prev,
+          ...cloudRates,
+          currency: 'INR',
+          currencySymbol: '₹',
+        }));
+      }
+    } catch {
+      // Fall back quietly to local default tariff when cloud rate card is not yet seeded
+    }
+  }
+
+  private async hydrateCloudBookings(): Promise<void> {
+    try {
+      const cloudDocs = await this.firebase.fetchUserBookings();
+      if (!cloudDocs.length) return;
+
+      const existingIds = new Set(this.jobs().map((j) => j.id));
+      const additions: SprayJob[] = [];
+
+      for (const raw of cloudDocs) {
+        const rec = raw as Record<string, unknown>;
+        const id = typeof rec['id'] === 'string' ? rec['id'] : '';
+        if (!id || existingIds.has(id)) continue;
+
+        const size = typeof rec['tankeySizeLiters'] === 'number' ? rec['tankeySizeLiters'] : 1500;
+        const serviceOpt: SprayServiceOption =
+          rec['sprayServiceOption'] === 'operator_spray' ? 'operator_spray' : 'self_spray';
+
+        additions.push({
+          id,
+          clientName: typeof rec['growerName'] === 'string' ? rec['growerName'] : 'Orchard Grower',
+          farmName: typeof rec['farmName'] === 'string' ? rec['farmName'] : 'Apple Orchard',
+          phone: typeof rec['phone'] === 'string' ? rec['phone'] : '+91 94190 88214',
+          email: this.currentUser()?.email || '',
+          villageName: typeof rec['villageName'] === 'string' ? rec['villageName'] : 'Keller (Main Town & Tehsil HQ)',
+          distanceKm: typeof rec['distanceKm'] === 'number' ? rec['distanceKm'] : 2,
+          appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+          appleStage: 'Pink Bud Stage (Pre-Bloom Apple Scab Wash)',
+          appleVariety: 'Red Delicious / Gala',
+          kanals: typeof rec['kanals'] === 'number' ? rec['kanals'] : 10,
+          acreage: 1.25,
+          treeCount: typeof rec['treeCount'] === 'number' ? rec['treeCount'] : 180,
+          tankeySizeLiters: size,
+          tankeysRequired: typeof rec['tankeysRequired'] === 'number' ? rec['tankeysRequired'] : 1,
+          sprayServiceOption: serviceOpt,
+          hosePipeLengthMeters: 200,
+          treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+          equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+          targetDate: typeof rec['targetDate'] === 'string' ? rec['targetDate'] : new Date().toISOString().substring(0, 10),
+          status: (typeof rec['status'] === 'string' ? rec['status'] : 'Booking Requested & Confirmed') as JobStatus,
+          estimatedCost: typeof rec['estimatedCostInr'] === 'number' ? rec['estimatedCostInr'] : 0,
+          paymentStatus: 'Unpaid',
+          advanceAmountPaid: 0,
+          chemicalProduct: typeof rec['chemicalProduct'] === 'string' ? rec['chemicalProduct'] : 'Standard Approved Mix',
+          dosagePer100Liters: '200g / 100L',
+          sprayGunType: 'High-Pressure Brass & Ceramic Orchard Lance',
+          notes: typeof rec['growerRemarks'] === 'string' ? rec['growerRemarks'] : '',
+          preferredTimeSlot: typeof rec['preferredTimeSlot'] === 'string' ? rec['preferredTimeSlot'] : 'Early Morning (06:00 - 09:00)',
+          createdAt: new Date().toISOString(),
+          currency: 'INR',
+        });
+      }
+
+      if (additions.length) {
+        this.jobs.update((prev) => [...additions, ...prev]);
+        this.persistAll();
+      }
+    } catch {
+      // Non-blocking cloud sync
+    }
+  }
+
+  quickLoginAs(role: string): void {
+    const list = this.getAllKnownUsers();
+    const target = role.toUpperCase();
+    const user = list.find(u => u.role.toUpperCase() === target) || list[0];
+    if (user) {
+      this.setCurrentUser(user);
+    }
+  }
+
+  setCurrentUser(user: UserAccount): void {
+    this.currentUser.set(user);
+    if (user.driverId) {
+      this.activeDriverId.set(user.driverId);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+      } catch (e) {
+        console.warn('Failed to save user', e);
+      }
+    }
+
+    // Direct them to their primary bookings view!
+    if (user.role === 'DRIVER') {
+      this.activeTab.set('driver-bookings');
+    } else if (user.role === 'ADMIN') {
+      this.activeTab.set('dispatch');
+    } else {
+      this.activeTab.set('grower-bookings');
+    }
+  }
+
+  /**
+   * Public Self-Registration strictly for Apple Growers & Orchardists
+   */
+  registerGrower(data: {
+    name: string;
+    email: string;
+    password?: string;
+    phone: string;
+    villageName?: string;
+    farmName?: string;
+  }): { success: boolean; user?: UserAccount; error?: string } {
+    const list = this.getAllKnownUsers();
+    const existing = list.find(u => u.email.toLowerCase() === data.email.toLowerCase().trim());
+    if (existing) {
+      return { success: false, error: 'An account with this email already exists' };
+    }
+
+    const newUser: UserAccount = {
+      id: `USR-${Math.floor(1000 + Math.random() * 9000)}`,
+      name: data.name.trim(),
+      email: data.email.toLowerCase().trim(),
+      password: data.password || 'grower123',
+      role: 'GROWER',
+      phone: data.phone.trim(),
+      villageName: data.villageName || 'Keller (Main Town & Tehsil HQ)',
+      farmName: data.farmName?.trim() || `${data.name.trim()}'s Apple Orchard`,
+      createdAt: new Date().toISOString()
+    };
+
+    this.registeredUsers.update(prev => [newUser, ...prev]);
+    this.persistRegisteredUsers();
+    this.setCurrentUser(newUser);
+
+    // Sync to backend API if available
+    this.http.post('/api/auth/register', { ...data, role: 'GROWER' }).subscribe({
+      next: () => console.log('Grower registered & synced to server'),
+      error: err => console.warn('Backend grower sync fallback', err)
+    });
+
+    return { success: true, user: newUser };
+  }
+
+  registerUser(userData: {
+    name: string;
+    email: string;
+    password?: string;
+    role: string;
+    phone: string;
+    villageName?: string;
+    farmName?: string;
+    tractorModel?: string;
+    trolleyNumber?: string;
+  }): { success: boolean; user?: UserAccount; error?: string } {
+    const normRole = (userData.role || 'GROWER').trim().toUpperCase();
+    if (normRole !== 'GROWER') {
+      return {
+        success: false,
+        error: 'Public self-registration is restricted to Apple Growers. Staff, driver, and supervisor accounts must be registered by a system administrator.'
+      };
+    }
+    return this.registerGrower(userData);
+  }
+
+  /**
+   * Administrator Staff Onboarding: Admin can create and provision accounts
+   * for Drivers, Supervisors, Agronomists, or any system staff role.
+   */
+  adminRegisterStaff(staffData: {
+    name: string;
+    email: string;
+    password?: string;
+    role: string;
+    phone: string;
+    villageName?: string;
+    farmName?: string;
+    tractorModel?: string;
+    trolleyNumber?: string;
+    tankeyCapacity?: number;
+    assignedZone?: string;
+  }): { success: boolean; user?: UserAccount; error?: string } {
+    if (this.currentUserRole() !== 'ADMIN') {
+      return { success: false, error: 'Permission denied: Only administrators can onboard or register staff accounts.' };
+    }
+
+    const list = this.getAllKnownUsers();
+    const existing = list.find(u => u.email.toLowerCase() === staffData.email.toLowerCase().trim());
+    if (existing) {
+      return { success: false, error: 'An account with this email address already exists.' };
+    }
+
+    const normRole = staffData.role.trim().toUpperCase();
+    if (!normRole) {
+      return { success: false, error: 'Please specify an operational role for the staff member.' };
+    }
+
+    const driverId = normRole === 'DRIVER' ? `DRV-NEW-${Math.floor(10 + Math.random() * 90)}` : undefined;
+
+    const newUser: UserAccount = {
+      id: `USR-${Math.floor(1000 + Math.random() * 9000)}`,
+      name: staffData.name.trim(),
+      email: staffData.email.toLowerCase().trim(),
+      password: staffData.password || 'staff123',
+      role: normRole,
+      phone: staffData.phone.trim(),
+      villageName: staffData.villageName || 'Central Depot Base',
+      farmName: staffData.farmName || undefined,
+      driverId,
+      tractorModel: staffData.tractorModel || (normRole === 'DRIVER' ? '1,500L Standard Orchard Rig' : undefined),
+      trolleyNumber: staffData.trolleyNumber || (normRole === 'DRIVER' ? 'JK-03-TR-NEW' : undefined),
+      createdAt: new Date().toISOString()
+    };
+
+    // If driver, also register in availableDrivers so they can be dispatched immediately!
+    if (normRole === 'DRIVER' && driverId) {
+      const newDriver: DriverProfile = {
+        id: driverId,
+        name: staffData.name.trim(),
+        phone: staffData.phone.trim(),
+        tractorModel: staffData.tractorModel || '1,500L Standard Orchard Rig',
+        trolleyNumber: staffData.trolleyNumber || 'JK-03-TR-NEW (1,500L Tankey)',
+        experienceYears: 5,
+        assignedZone: staffData.assignedZone || 'Central Village Belt & Hill Terrace',
+        status: 'AVAILABLE',
+        rating: 5.0,
+        completedJobsCount: 0
+      };
+      this.availableDrivers.update(drivers => [newDriver, ...drivers]);
+    }
+
+    this.registeredUsers.update(prev => [newUser, ...prev]);
+    this.persistRegisteredUsers();
+
+    // Sync to backend API
+    const headers = { 'x-user-role': 'ADMIN' };
+    this.http.post('/api/auth/admin-create-user', staffData, { headers }).subscribe({
+      next: () => console.log('Staff user synced to backend'),
+      error: err => console.warn('Could not sync staff user to backend', err)
+    });
+
+    return { success: true, user: newUser };
+  }
+
+  /**
+   * Administrator Remove User Account
+   */
+  adminDeleteUser(userId: string): { success: boolean; error?: string } {
+    if (this.currentUserRole() !== 'ADMIN') {
+      return { success: false, error: 'Permission denied: Only administrators can delete user accounts.' };
+    }
+
+    const target = this.registeredUsers().find(u => u.id === userId);
+    if (!target) {
+      return { success: false, error: 'User not found or is a system default root user.' };
+    }
+
+    this.registeredUsers.update(users => users.filter(u => u.id !== userId));
+    this.persistRegisteredUsers();
+
+    const headers = { 'x-user-role': 'ADMIN' };
+    this.http.delete(`/api/auth/users/${userId}`, { headers }).subscribe({
+      next: () => console.log('User deleted from server'),
+      error: err => console.warn('Backend user delete fallback', err)
+    });
+
+    return { success: true };
+  }
+
+  /**
+   * Administrator Update User Role
+   */
+  adminUpdateUserRole(userId: string, newRole: string): { success: boolean; error?: string } {
+    if (this.currentUserRole() !== 'ADMIN') {
+      return { success: false, error: 'Permission denied: Only administrators can modify roles.' };
+    }
+
+    const cleanRole = newRole.trim().toUpperCase();
+    this.registeredUsers.update(users => users.map(u => {
+      if (u.id === userId) {
+        return { ...u, role: cleanRole };
+      }
+      return u;
+    }));
+    this.persistRegisteredUsers();
+
+    return { success: true };
+  }
+
+  logout(): void {
+    this.currentUser.set(null);
+    this.api.setAuthToken(null);
+    void this.firebase.logOut().catch((err) => console.warn('Cloud sign-out skipped:', err));
+    this.bookingModalOpen.set(false);
+    this.bookingPrefill.set(null);
+    this.loginPromptReason.set('');
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.removeItem(STORAGE_KEY_USER);
+      } catch (e) {
+        console.warn('Failed to remove user', e);
+      }
+    }
+    this.activeTab.set('home');
+  }
+
+  addDynamicRole(newRole: string): { success: boolean; error?: string } {
+    if (this.currentUserRole() !== 'ADMIN') {
+      return { success: false, error: 'Permission denied: Only administrators can define new system roles.' };
+    }
+    const roleClean = newRole.trim().toUpperCase();
+    if (!roleClean) return { success: false, error: 'Role name cannot be empty.' };
+    if (roleClean === 'ADMIN') return { success: false, error: 'Admin role already exists.' };
+
+    if (this.dynamicRoles().includes(roleClean)) {
+      return { success: false, error: `Role '${roleClean}' already exists in the system.` };
+    }
+
+    this.dynamicRoles.update(roles => {
+      const next = [...roles, roleClean];
+      this.persistDynamicRoles(next);
+      return next;
+    });
+
+    const headers = { 'x-user-role': 'ADMIN' };
+    this.http.post('/api/auth/roles', { role: roleClean }, { headers }).subscribe({
+      next: () => console.log('Dynamic role synced to server'),
+      error: err => console.warn('Could not sync role to server', err)
+    });
+
+    return { success: true };
+  }
+
+  // Role and Dynamic RBAC Management
+  setRole(role: AppRole): void {
+    const current = this.currentUser();
+    if (current) {
+      const updated: UserAccount = { ...current, role };
+      this.currentUser.set(updated);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(updated));
+        } catch (e) {
+          console.warn('Could not persist user role', e);
+        }
+      }
+    } else {
+      this.quickLoginAs(role);
+    }
+
+    // Switch to relevant default tab
+    if (role === 'DRIVER') {
+      this.activeTab.set('driver-bookings');
+    } else if (role === 'ADMIN') {
+      this.activeTab.set('dispatch');
+    } else {
+      this.activeTab.set('grower-bookings');
+    }
+  }
+
+  setActiveDriver(id: string): void {
+    this.activeDriverId.set(id);
+  }
+
+  updateRateCard(newCard: RateCard): void {
+    this.rateCard.set(newCard);
+    this.persistAll();
+    if (this.firebase.user()) {
+      void this.firebase
+        .saveCloudRateCard(newCard, this.currentUser()?.name || 'Admin')
+        .catch((err) => console.warn('Cloud rate card sync skipped:', err));
+    }
+    // Also notify server via REST API
+    this.http.put('/api/rates', newCard, {
+      headers: {
+        'x-user-role': this.currentUserRole(),
+        'x-user-name': this.currentUser()?.name || 'Admin'
+      }
+    }).subscribe({
+      next: () => console.log('Rates synced to backend'),
+      error: err => console.warn('Backend rates sync error (fallback active)', err)
+    });
+  }
+
+  assignDriverToJob(jobId: string, driverId: string): void {
+    const driver = this.availableDrivers().find(d => d.id === driverId);
+    if (!driver) return;
+
+    this.jobs.update(list => list.map(job => {
+      if (job.id === jobId) {
+        return {
+          ...job,
+          assignedDriverId: driver.id,
+          assignedDriverName: driver.name,
+          assignedDriverPhone: driver.phone,
+          tractorModel: driver.tractorModel,
+          trolleyNumber: driver.trolleyNumber
+        };
+      }
+      return job;
+    }));
+    this.persistAll();
+  }
+
+  updateJobStatusByDriver(jobId: string, status: JobStatus, notes?: string): void {
+    this.jobs.update(list => list.map(job => {
+      if (job.id === jobId) {
+        return {
+          ...job,
+          status,
+          driverNotes: notes || job.driverNotes,
+          paymentStatus: status === 'Completed' ? 'Fully Paid in Advance (100%)' : job.paymentStatus,
+          advanceAmountPaid: status === 'Completed' ? job.estimatedCost : job.advanceAmountPaid
+        };
+      }
+      return job;
+    }));
+    this.persistAll();
+  }
+
+  submitDriverLog(log: Omit<DriverSprayLog, 'id' | 'loggedAt'>): void {
+    const newLog: DriverSprayLog = {
+      ...log,
+      id: `LOG-${Math.floor(100 + Math.random() * 9000)}`,
+      loggedAt: new Date().toISOString()
+    };
+
+    this.driverLogs.update(list => [newLog, ...list]);
+    this.updateJobStatusByDriver(log.jobId, 'Completed', log.notes);
+    this.persistAll();
+  }
+
+  updateOrchardBlockStatus(blockId: string, status: BlockSprayStatus, note?: string): void {
+    this.orchardBlocks.update(blocks =>
+      blocks.map(b => {
+        if (b.id !== blockId) return b;
+        const nextScabRisk: OrchardBlock['scabRisk'] =
+          status === 'Completed' ? 'Protected' : status === 'Spray Due' || status === 'Weather Hold' ? 'Elevated' : 'Monitor';
+        return {
+          ...b,
+          currentStatus: status,
+          scabRisk: nextScabRisk,
+          lastSprayedDate: status === 'Completed' ? new Date().toISOString().substring(0, 10) : b.lastSprayedDate,
+          history: note && b.history.length > 0
+            ? [{ ...b.history[0], notes: note }, ...b.history.slice(1)]
+            : b.history
+        };
+      })
+    );
+    this.persistOrchardBlocks();
+  }
+
+  logBlockSprayEvent(blockId: string, entry: Omit<OrchardBlockHistoryEntry, 'id'>): void {
+    const historyEntry: OrchardBlockHistoryEntry = {
+      ...entry,
+      id: `H-${blockId}-${Math.floor(100 + Math.random() * 900)}`
+    };
+    const nextBlockStatus: BlockSprayStatus =
+      entry.status === 'Completed' ? 'Completed' : entry.status === 'En Route' ? 'In Progress' : 'Scheduled';
+
+    this.orchardBlocks.update(blocks =>
+      blocks.map(b => {
+        if (b.id !== blockId) return b;
+        return {
+          ...b,
+          currentStatus: nextBlockStatus,
+          scabRisk: nextBlockStatus === 'Completed' ? 'Protected' : 'Monitor',
+          lastSprayedDate: entry.status === 'Completed' ? entry.date : b.lastSprayedDate,
+          scheduledDate: entry.status === 'Scheduled' ? entry.date : b.scheduledDate,
+          assignedDriver: entry.driverName || b.assignedDriver,
+          history: [historyEntry, ...b.history]
+        };
+      })
+    );
+    this.persistOrchardBlocks();
+  }
+
+  private loadInitialOrchardBlocks(): OrchardBlock[] {
+    if (isPlatformBrowser(this.platformId) && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_ORCHARD_BLOCKS);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read orchard blocks', e);
+      }
+    }
+    return INITIAL_ORCHARD_BLOCKS;
+  }
+
+  private persistOrchardBlocks(): void {
+    if (isPlatformBrowser(this.platformId) && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem(STORAGE_KEY_ORCHARD_BLOCKS, JSON.stringify(this.orchardBlocks()));
+      } catch (e) {
+        console.warn('Could not persist orchard blocks', e);
+      }
+    }
+  }
+
+  formatInr(val: number | undefined | null): string {
+    const num = Math.round(val || 0);
+    return `₹${num.toLocaleString('en-IN')}`;
+  }
+
+  private determineInitialTab(): string {
+    const user = this.loadInitialUser();
+    if (!user) return 'home';
+    if (user.role === 'DRIVER') return 'driver-bookings';
+    if (user.role === 'ADMIN') return 'dispatch';
+    return 'grower-bookings';
+  }
+
+  private loadInitialUser(): UserAccount | null {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_USER);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.email) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read user', e);
+      }
+    }
+    return null;
+  }
+
+  private loadInitialRegisteredUsers(): UserAccount[] {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_REGISTERED_USERS);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read registered users', e);
+      }
+    }
+    return [];
+  }
+
+  private loadInitialDynamicRoles(): string[] {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_DYNAMIC_ROLES);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read dynamic roles', e);
+      }
+    }
+    return ['ADMIN', 'DRIVER', 'GROWER', 'SUPERVISOR', 'AGRONOMIST'];
+  }
+
+  private persistRegisteredUsers(): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem(STORAGE_KEY_REGISTERED_USERS, JSON.stringify(this.registeredUsers()));
+      } catch (e) {
+        console.warn('Could not persist registered users', e);
+      }
+    }
+  }
+
+  private persistDynamicRoles(roles: string[]): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem(STORAGE_KEY_DYNAMIC_ROLES, JSON.stringify(roles));
+      } catch (e) {
+        console.warn('Could not persist dynamic roles', e);
+      }
+    }
+  }
+
+  private loadInitialRateCard(): RateCard {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_RATE_CARD);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (
+            parsed &&
+            typeof parsed.operatorRatePerLiterInr === 'number' &&
+            parsed.operatorRatePerLiterInr > 0 &&
+            typeof parsed.ratePerLiterInr === 'number' &&
+            parsed.ratePerLiterInr > 0
+          ) {
+            return { ...DEFAULT_RATE_CARD, ...parsed };
+          }
+        }
+      } catch (e) {
+        console.warn('Could not read rate card', e);
+      }
+    }
+    return DEFAULT_RATE_CARD;
+  }
+
+  getPerLiterRate(option: SprayServiceOption = 'self_spray'): number {
+    const rc = this.rateCard();
+    return option === 'operator_spray'
+      ? (rc.operatorRatePerLiterInr || 3.00)
+      : (rc.ratePerLiterInr || 1.75);
+  }
+
+  getTankeyRate(tankeySizeLiters: number, option: SprayServiceOption = 'self_spray'): number {
+    const rc = this.rateCard();
+    if (option === 'operator_spray') {
+      if (tankeySizeLiters <= 1000) return rc.operatorRatePer1000LTankeyInr || 3000;
+      if (tankeySizeLiters >= 2000) return rc.operatorRatePer2000LTankeyInr || 6000;
+      return rc.operatorRatePer1500LTankeyInr || 4500;
+    }
+    if (tankeySizeLiters <= 1000) return rc.ratePer1000LTankeyInr || 1750;
+    if (tankeySizeLiters >= 2000) return rc.ratePer2000LTankeyInr || 3500;
+    return rc.ratePer1500LTankeyInr || 2625;
+  }
+
+  getSprayOptionLabel(option: SprayServiceOption = 'self_spray'): string {
+    return option === 'operator_spray' ? 'Our Person Spraying' : 'Self Spray';
+  }
+
+  private loadInitialDriverLogs(): DriverSprayLog[] {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_DRIVER_LOGS);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read driver logs', e);
+      }
+    }
+    return INITIAL_DRIVER_LOGS;
+  }
+
+  private loadInitialJobs(): SprayJob[] {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_JOBS);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read jobs from storage', e);
+      }
+    }
+    return SEED_APPLE_JOBS;
+  }
+
+  private loadInitialFeedbacks(): GrowerFeedback[] {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_FEEDBACKS);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read feedbacks from storage', e);
+      }
+    }
+    return INITIAL_FEEDBACKS;
+  }
+
+  private loadInitialRecords(): GrowerOrchardRecord[] {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_SUBSCRIPTIONS);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read records from storage', e);
+      }
+    }
+    return INITIAL_GROWER_RECORDS;
+  }
+
+  private loadInitialNotifications(): GrowerNotification[] {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_NOTIFICATIONS);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read notifications from storage', e);
+      }
+    }
+    return INITIAL_NOTIFICATIONS;
+  }
+
+  private persistAll(): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem(STORAGE_KEY_JOBS, JSON.stringify(this.jobs()));
+        localStorage.setItem(STORAGE_KEY_FEEDBACKS, JSON.stringify(this.feedbacks()));
+        localStorage.setItem(STORAGE_KEY_SUBSCRIPTIONS, JSON.stringify(this.growerRecords()));
+        localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(this.notifications()));
+        localStorage.setItem(STORAGE_KEY_RATE_CARD, JSON.stringify(this.rateCard()));
+        localStorage.setItem(STORAGE_KEY_DRIVER_LOGS, JSON.stringify(this.driverLogs()));
+        localStorage.setItem(STORAGE_KEY_ROLE, this.currentUserRole());
+      } catch (e) {
+        console.warn('Could not persist data', e);
+      }
+    }
+  }
+
+  /**
+   * Daily Capacity & Availability Management (Max 4 Bookings / Day)
+   */
+  getBookingsForDate(dateStr: string): SprayJob[] {
+    return this.jobs().filter(j =>
+      j.targetDate === dateStr &&
+      j.status !== 'Completed' &&
+      j.status !== 'Waitlist (Capacity Full)'
+    );
+  }
+
+  getBookingsCountForDate(dateStr: string): number {
+    return this.getBookingsForDate(dateStr).length;
+  }
+
+  getRemainingSlotsForDate(dateStr: string): number {
+    return Math.max(0, this.MAX_DAILY_BOOKINGS - this.getBookingsCountForDate(dateStr));
+  }
+
+  isDateAvailable(dateStr: string): boolean {
+    return this.getBookingsCountForDate(dateStr) < this.MAX_DAILY_BOOKINGS;
+  }
+
+  getDateAvailability(dateStr: string): DailyDateAvailability {
+    const booked = this.getBookingsForDate(dateStr);
+    const count = booked.length;
+    const parts = dateStr.split('-');
+    const year = Number(parts[0]) || 2026;
+    const month = (Number(parts[1]) || 1) - 1;
+    const day = Number(parts[2]) || 1;
+    const d = new Date(year, month, day);
+
+    const dayOfWeek = d.toLocaleDateString('en-US', { weekday: 'short' });
+    const dateFormatted = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' });
+    const todayStr = new Date().toISOString().substring(0, 10);
+
+    return {
+      date: dateStr,
+      dateFormatted,
+      dayOfWeek,
+      bookedCount: count,
+      maxCapacity: this.MAX_DAILY_BOOKINGS,
+      remainingSlots: Math.max(0, this.MAX_DAILY_BOOKINGS - count),
+      isAvailable: count < this.MAX_DAILY_BOOKINGS,
+      isToday: dateStr === todayStr,
+      bookedJobs: booked
+    };
+  }
+
+  getUpcomingDatesAvailability(daysCount = 14): DailyDateAvailability[] {
+    const list: DailyDateAvailability[] = [];
+    const base = new Date();
+    for (let i = 0; i < daysCount; i++) {
+      const cur = new Date(base);
+      cur.setDate(base.getDate() + i);
+      const str = cur.toISOString().substring(0, 10);
+      list.push(this.getDateAvailability(str));
+    }
+    return list;
+  }
+
+  getNextAvailableDates(afterDateStr: string, count = 3): string[] {
+    const result: string[] = [];
+    const parts = afterDateStr.split('-');
+    const base = new Date(Number(parts[0]) || 2026, (Number(parts[1]) || 1) - 1, Number(parts[2]) || 1);
+    for (let i = 1; i <= 30 && result.length < count; i++) {
+      const cur = new Date(base);
+      cur.setDate(base.getDate() + i);
+      const str = cur.toISOString().substring(0, 10);
+      if (this.isDateAvailable(str)) {
+        result.push(cur.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' }));
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Submit Orchard Booking Request with Instant Availability & Notification
+   */
+  submitBookingRequest(data: {
+    clientName: string;
+    farmName: string;
+    phone: string;
+    email?: string;
+    villageName: string;
+    kanals: number;
+    appleTreeType: AppleTreeType;
+    appleStage: AppleStage;
+    appleVariety: string;
+    treatmentType: TreatmentType;
+    tankeySizeLiters: number;
+    sprayServiceOption?: SprayServiceOption;
+    hosePipeLengthMeters: number;
+    targetDate: string;
+    preferredTimeSlot?: string;
+    chemicalProduct: string;
+    notes?: string;
+    advancePaid?: number;
+    paymentMethod?: 'UPI / Instant Bank Pay' | 'Credit/Debit Card' | 'Cash Advance Voucher';
+  }): { job: SprayJob; notification: GrowerNotification; isAvailable: boolean } {
+    if (!this.isLoggedIn()) {
+      throw new Error('Authentication required: Only logged-in growers can submit spray run bookings.');
+    }
+
+    const currentBookings = this.getBookingsForDate(data.targetDate);
+    const bookedCount = currentBookings.length;
+    const isAvailable = bookedCount < this.MAX_DAILY_BOOKINGS;
+
+    const matchVil = this.villages().find(v => v.name === data.villageName);
+    const dist = matchVil ? matchVil.distanceKm : 1.5;
+    const kanals = data.kanals || 10;
+    const acreage = kanals / 8.0;
+    const tankeysReq = Math.max(1, Math.ceil(kanals / 4.5));
+    const sprayOption: SprayServiceOption = data.sprayServiceOption || 'self_spray';
+
+    const rc = this.rateCard();
+    const ratePerTankey = this.getTankeyRate(data.tankeySizeLiters, sprayOption);
+
+    const baseCost = tankeysReq * ratePerTankey;
+    let hoseFee = 0;
+    if (data.hosePipeLengthMeters >= 300) hoseFee = rc.pipeLabor300mInr;
+    else if (data.hosePipeLengthMeters >= 200) hoseFee = rc.pipeLabor200mInr;
+
+    const mobFee = dist > rc.freeZoneRadiusKm
+      ? Math.round((dist - rc.freeZoneRadiusKm) * rc.mobilizationPerKmBeyond4Km)
+      : 0;
+
+    const estimatedCost = Math.round(baseCost + hoseFee + mobFee);
+    const advancePaid = data.advancePaid !== undefined
+      ? data.advancePaid
+      : Math.round(estimatedCost * (rc.advanceDepositPercent / 100));
+    const timeSlot = data.preferredTimeSlot || 'Early Morning (06:00 - 09:00)';
+
+    let slotNumber: number | undefined;
+    let jobStatus: JobStatus;
+    let notifStatus: 'Confirmed Available' | 'Waitlist (Date Full)';
+    let notifMessage: string;
+
+    const receiptNum = `ADV-INR-${Math.floor(99130 + Math.random() * 9000)}`;
+    const currentW = this.liveWeather();
+    const weatherNotice = `\n🌦️ Weather Check (${data.villageName}): Wind ${currentW.windSpeedMph} MPH (${currentW.windDirection}), RH ${currentW.humidityPercent}%, ΔT ${currentW.deltaT}°C — Condition: ${currentW.driftRisk}. ${currentW.driftRisk === 'Optimal' ? 'Optimal droplet canopy absorption.' : 'Caution advised: switch to solid stream ceramic nozzles.'}`;
+
+    if (isAvailable) {
+      slotNumber = bookedCount + 1;
+      jobStatus = advancePaid > 0 ? 'Advance Paid & Scheduled' : 'Booking Requested & Confirmed';
+      notifStatus = 'Confirmed Available';
+      notifMessage = `✅ G&M Agrotech Solutions - Spray Slot Reserved! Hello ${data.clientName}, your booking for ${data.targetDate} (${timeSlot}) at ${data.villageName} (${kanals} Kanals) is AVAILABLE and CONFIRMED. Daily Slot #${slotNumber} of 4 is locked for our tractor trolley tankey sprayer rig.${weatherNotice} Reference: ${receiptNum}.`;
+    } else {
+      jobStatus = 'Waitlist (Capacity Full)';
+      notifStatus = 'Waitlist (Date Full)';
+      const nextDates = this.getNextAvailableDates(data.targetDate, 2);
+      notifMessage = `⚠️ G&M Agrotech Solutions - Date ${data.targetDate} is FULLY BOOKED (4/4 daily tractor capacity reached). Hello ${data.clientName}, your request for ${kanals} Kanals at ${data.villageName} has been received and placed on Priority Standby. Nearest open dates: ${nextDates.join(', ')}.${weatherNotice}`;
+    }
+
+    const openDriver = this.availableDrivers().find(d => d.status === 'AVAILABLE') || this.availableDrivers()[0];
+
+    const newJob: SprayJob = {
+      id: `JOB-${Math.floor(310 + Math.random() * 9000)}`,
+      clientName: data.clientName,
+      farmName: data.farmName,
+      phone: data.phone,
+      email: data.email || '',
+      villageName: data.villageName,
+      distanceKm: dist,
+      location: data.villageName,
+      appleTreeType: data.appleTreeType,
+      appleStage: data.appleStage,
+      appleVariety: data.appleVariety,
+      kanals,
+      acreage,
+      treeCount: kanals * 22,
+      tankeySizeLiters: data.tankeySizeLiters,
+      tankeysRequired: tankeysReq,
+      sprayServiceOption: sprayOption,
+      hosePipeLengthMeters: data.hosePipeLengthMeters,
+      treatmentType: data.treatmentType,
+      equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+      targetDate: data.targetDate,
+      preferredTimeSlot: timeSlot,
+      slotNumber,
+      status: jobStatus,
+      estimatedCost,
+      currency: 'INR',
+      paymentStatus: advancePaid >= estimatedCost
+        ? 'Fully Paid in Advance (100%)'
+        : advancePaid > 0
+          ? 'Advance Deposit Paid (30%)'
+          : 'Unpaid',
+      advanceAmountPaid: advancePaid,
+      paymentMethod: data.paymentMethod || 'UPI / Instant Bank Pay',
+      paymentReceiptNumber: receiptNum,
+      paymentTimestamp: advancePaid > 0 ? new Date().toISOString() : undefined,
+      assignedDriverId: openDriver ? openDriver.id : undefined,
+      assignedDriverName: openDriver ? openDriver.name : undefined,
+      assignedDriverPhone: openDriver ? openDriver.phone : undefined,
+      tractorModel: openDriver ? openDriver.tractorModel : undefined,
+      trolleyNumber: openDriver ? openDriver.trolleyNumber : undefined,
+      chemicalProduct: data.chemicalProduct || 'Apple Scab & Canopy Wash',
+      dosagePer100Liters: '250g / 100L water',
+      sprayGunType: 'Dual High-Pressure Ceramic Guns (35 Bar)',
+      weatherSnapshot: currentW,
+      notes: data.notes || `Booking via Grower Portal. Slot: ${slotNumber || 'Waitlist'}.`,
+      createdAt: new Date().toISOString(),
+      applicatorLicenseId: 'VIL-COMM-APPL-77',
+      notificationSent: true,
+      notificationMessage: notifMessage
+    };
+
+    const newNotif: GrowerNotification = {
+      id: `NOTIF-${Math.floor(810 + Math.random() * 9000)}`,
+      jobId: newJob.id,
+      growerName: data.clientName,
+      phone: data.phone,
+      villageName: data.villageName,
+      targetDate: data.targetDate,
+      timeSlot,
+      isAvailable,
+      slotNumber,
+      message: notifMessage,
+      status: notifStatus,
+      timestamp: new Date().toISOString(),
+      read: false
+    };
+
+    this.jobs.update(prev => [newJob, ...prev]);
+    this.notifications.update(prev => [newNotif, ...prev]);
+    this.persistAll();
+
+    // Trigger immediate on-screen notification dialog for the grower
+    this.activeNotificationModal.set(newNotif);
+
+    return { job: newJob, notification: newNotif, isAvailable };
+  }
+
+  markNotificationAsRead(id: string): void {
+    this.notifications.update(prev =>
+      prev.map(n => n.id === id ? { ...n, read: true } : n)
+    );
+    this.persistAll();
+  }
+
+  markAllNotificationsAsRead(): void {
+    this.notifications.update(prev => prev.map(n => ({ ...n, read: true })));
+    this.persistAll();
+  }
+
+  openNotificationModal(notif: GrowerNotification): void {
+    this.activeNotificationModal.set(notif);
+    this.markNotificationAsRead(notif.id);
+  }
+
+  closeNotificationModal(): void {
+    this.activeNotificationModal.set(null);
+  }
+
+  generateWhatsAppUrl(notif: GrowerNotification): string {
+    const phoneClean = notif.phone.replace(/[^0-9]/g, '');
+    const encoded = encodeURIComponent(notif.message);
+    return phoneClean.length >= 10
+      ? `https://api.whatsapp.com/send?phone=${phoneClean}&text=${encoded}`
+      : `https://api.whatsapp.com/send?text=${encoded}`;
+  }
+
+  addJob(jobData: Omit<SprayJob, 'id' | 'createdAt'>): SprayJob {
+    const id = `JOB-${Math.floor(304 + Math.random() * 9000)}`;
+    const newJob: SprayJob = {
+      ...jobData,
+      id,
+      createdAt: new Date().toISOString()
+    };
+    this.jobs.update(prev => [newJob, ...prev]);
+    this.persistAll();
+    if (this.firebase.user()) {
+      void this.firebase
+        .saveBooking({
+          id: newJob.id,
+          bookingNumber: newJob.id,
+          growerName: newJob.clientName,
+          farmName: newJob.farmName,
+          phone: newJob.phone,
+          villageName: newJob.villageName,
+          tankeySizeLiters: newJob.tankeySizeLiters,
+          sprayServiceOption: newJob.sprayServiceOption === 'operator_spray' ? 'operator_spray' : 'self_spray',
+          targetDate: newJob.targetDate,
+          status: newJob.status,
+          estimatedCostInr: newJob.estimatedCost,
+          preferredTimeSlot: newJob.preferredTimeSlot,
+          treatmentType: newJob.treatmentType,
+          chemicalProduct: newJob.chemicalProduct,
+        })
+        .catch((err) => console.warn('Cloud booking sync skipped:', err));
+    }
+    return newJob;
+  }
+
+  recordAdvancePayment(jobId: string, amount: number, method: 'UPI / Instant Bank Pay' | 'Credit/Debit Card' | 'Cash Advance Voucher'): void {
+    const receiptNum = `ADV-TANKEY-${Math.floor(99120 + Math.random() * 9000)}`;
+    this.jobs.update(prev =>
+      prev.map(j => {
+        if (j.id === jobId) {
+          const isFull = amount >= j.estimatedCost;
+          const status: PaymentStatus = isFull ? 'Fully Paid in Advance (100%)' : 'Advance Deposit Paid (30%)';
+          return {
+            ...j,
+            status: 'Advance Paid & Scheduled',
+            paymentStatus: status,
+            advanceAmountPaid: amount,
+            paymentMethod: method,
+            paymentReceiptNumber: receiptNum,
+            paymentTimestamp: new Date().toISOString()
+          };
+        }
+        return j;
+      })
+    );
+    this.persistAll();
+  }
+
+  updateJobStatus(id: string, status: JobStatus): void {
+    this.jobs.update(prev =>
+      prev.map(j => (j.id === id ? { ...j, status } : j))
+    );
+    this.persistAll();
+  }
+
+  deleteJob(id: string): void {
+    this.jobs.update(prev => prev.filter(j => j.id !== id));
+    this.persistAll();
+  }
+
+  addFeedback(feedbackData: Omit<GrowerFeedback, 'id' | 'sprayDate'>): GrowerFeedback {
+    const id = `FB-${Math.floor(604 + Math.random() * 9000)}`;
+    const newFb: GrowerFeedback = {
+      ...feedbackData,
+      id,
+      sprayDate: new Date().toISOString().substring(0, 10)
+    };
+    this.feedbacks.update(prev => [newFb, ...prev]);
+    this.persistAll();
+    return newFb;
+  }
+
+  addGrowerSubscriptionRecord(rec: Omit<GrowerOrchardRecord, 'id'>): void {
+    const id = `REC-${Math.floor(104 + Math.random() * 900)}`;
+    this.growerRecords.update(prev => [{ ...rec, id }, ...prev]);
+    this.persistAll();
+  }
+
+  /**
+   * Field-Calibrated Tractor & Trolley Tankey Sprayer Mathematics
+   */
+  computeTankeyCalculation(inputs: TankeyCalcInputs): TankeyCalcResults {
+    const {
+      kanals,
+      treeCount,
+      appleTreeType,
+      tankeyCapacityLiters,
+      chemicalDosePer100L,
+      chemicalUnit,
+      hosePipeLengthMeters,
+      operatingPressureBar
+    } = inputs;
+
+    const safeKanals = Math.max(1, kanals);
+    const safeTankeyCap = Math.max(500, tankeyCapacityLiters);
+
+    // Realistic water volume per tree based on canopy height and maturity
+    let waterPerTreeLiters = 22; // Traditional 25ft trees need 20-25L to drench dense canopy
+    let estimatedTreesPerKanal = 18;
+
+    if (appleTreeType.includes('High-Density')) {
+      waterPerTreeLiters = 7;
+      estimatedTreesPerKanal = 45;
+    } else if (appleTreeType.includes('Semi-Dwarf')) {
+      waterPerTreeLiters = 14;
+      estimatedTreesPerKanal = 24;
+    }
+
+    const calculatedTrees = treeCount > 0 ? treeCount : safeKanals * estimatedTreesPerKanal;
+    const totalWaterNeededLiters = Math.round(calculatedTrees * waterPerTreeLiters);
+
+    // Number of Tankeys needed
+    const tankeysRequired = Math.max(1, Math.ceil(totalWaterNeededLiters / safeTankeyCap));
+    const fullTankeys = Math.floor(totalWaterNeededLiters / safeTankeyCap);
+    const partialTankeyLiters = totalWaterNeededLiters % safeTankeyCap;
+    const hasPartialTankey = partialTankeyLiters > 50;
+
+    // Chemical required: Dose per 100 Liters of water
+    const totalChemicalRequired = Math.round(((totalWaterNeededLiters / 100) * chemicalDosePer100L) * 100) / 100;
+    let totalChemicalDisplay = `${totalChemicalRequired} ${chemicalUnit}`;
+    if (chemicalUnit === 'grams' && totalChemicalRequired >= 1000) {
+      totalChemicalDisplay += ` (${(totalChemicalRequired / 1000).toFixed(2)} kg)`;
+    } else if (chemicalUnit === 'ml' && totalChemicalRequired >= 1000) {
+      totalChemicalDisplay += ` (${(totalChemicalRequired / 1000).toFixed(2)} L)`;
+    }
+
+    // Chemical per full Tankey
+    const chemicalPerFullTankey = Math.round(((safeTankeyCap / 100) * chemicalDosePer100L) * 100) / 100;
+    let chemicalPerFullTankeyDisplay = `${chemicalPerFullTankey} ${chemicalUnit}`;
+    if (chemicalUnit === 'grams' && chemicalPerFullTankey >= 1000) {
+      chemicalPerFullTankeyDisplay += ` (${(chemicalPerFullTankey / 1000).toFixed(2)} kg)`;
+    } else if (chemicalUnit === 'ml' && chemicalPerFullTankey >= 1000) {
+      chemicalPerFullTankeyDisplay += ` (${(chemicalPerFullTankey / 1000).toFixed(2)} L)`;
+    }
+
+    // Chemical per partial Tankey
+    const chemicalPerPartialTankey = hasPartialTankey ? Math.round(((partialTankeyLiters / 100) * chemicalDosePer100L) * 100) / 100 : 0;
+    let chemicalPerPartialTankeyDisplay = `${chemicalPerPartialTankey} ${chemicalUnit}`;
+    if (chemicalUnit === 'grams' && chemicalPerPartialTankey >= 1000) {
+      chemicalPerPartialTankeyDisplay += ` (${(chemicalPerPartialTankey / 1000).toFixed(2)} kg)`;
+    } else if (chemicalUnit === 'ml' && chemicalPerPartialTankey >= 1000) {
+      chemicalPerPartialTankeyDisplay += ` (${(chemicalPerPartialTankey / 1000).toFixed(2)} L)`;
+    }
+
+    // Typical dual-gun spray discharge rate is ~20 to 25 Liters/min at 30-35 Bar
+    const dischargeRateLitersPerMin = 22;
+    const sprayGunSprayTimeHours = Math.round((totalWaterNeededLiters / (dischargeRateLitersPerMin * 60)) * 10) / 10;
+
+    let hosePressureLossNotes = `Optimal pressure (${operatingPressureBar} Bar). Pipe length: ${hosePipeLengthMeters}m.`;
+    if (hosePipeLengthMeters >= 250) {
+      hosePressureLossNotes = `Long pipe roll (${hosePipeLengthMeters}m). Keep HTP pump pressure at 35-40 Bar to overcome 3-4 Bar friction loss.`;
+    }
+
+    return {
+      totalWaterNeededLiters,
+      waterPerTreeLiters,
+      tankeysRequired,
+      fullTankeys,
+      hasPartialTankey,
+      partialTankeyLiters,
+      totalChemicalRequired,
+      totalChemicalDisplay,
+      chemicalPerFullTankey,
+      chemicalPerFullTankeyDisplay,
+      chemicalPerPartialTankey,
+      chemicalPerPartialTankeyDisplay,
+      sprayGunSprayTimeHours,
+      hosePressureLossNotes
+    };
+  }
+
+  /**
+   * Transparent Apple Orchard Pricing Engine per Tankey / per Kanal
+   */
+  computeQuote(inputs: QuoteInputs): QuoteBreakdown {
+    const {
+      kanals,
+      appleTreeType,
+      tankeyCapacityLiters,
+      sprayServiceOption,
+      urgency,
+      includeWaterSourceFilling,
+      hosePipeLengthMeters,
+      villageDistanceKm
+    } = inputs;
+
+    const safeKanals = Math.max(1, kanals);
+    const safeTankeyCap = Math.max(500, tankeyCapacityLiters);
+    const activeOption: SprayServiceOption = sprayServiceOption || 'self_spray';
+
+    // Approximate water needed per kanal
+    let litersPerKanal = 380; // Traditional tall tree orchard takes ~350-400L per kanal
+    if (appleTreeType.includes('High-Density')) {
+      litersPerKanal = 280;
+    } else if (appleTreeType.includes('Semi-Dwarf')) {
+      litersPerKanal = 330;
+    }
+
+    const totalLiters = safeKanals * litersPerKanal;
+    const tankeysEstimated = Math.max(1, Math.ceil(totalLiters / safeTankeyCap));
+
+    // Base charge per Tankey in INR from active rate card and spray service option
+    const rc = this.rateCard();
+    const ratePerTankey = this.getTankeyRate(safeTankeyCap, activeOption);
+
+    const baseTankeyTotal = tankeysEstimated * ratePerTankey;
+
+    // Long pipe laying labor fee if > 150m into deep terraces
+    let pipeLayingLaborFee = 0;
+    if (hosePipeLengthMeters >= 300) {
+      pipeLayingLaborFee = rc.pipeLabor300mInr;
+    } else if (hosePipeLengthMeters >= 200) {
+      pipeLayingLaborFee = rc.pipeLabor200mInr;
+    }
+
+    // Water source assistance
+    const waterSourceAssistanceFee = includeWaterSourceFilling ? rc.waterAssistanceInr : 0;
+
+    // 0-4 km village radius check: FREE tractor trolley mobilization under 4.0 km!
+    let mobilizationFee = 0;
+    if (villageDistanceKm > rc.freeZoneRadiusKm) {
+      mobilizationFee = Math.round((villageDistanceKm - rc.freeZoneRadiusKm) * rc.mobilizationPerKmBeyond4Km);
+    }
+
+    // Urgency surcharge
+    let urgencySurcharge = 0;
+    if (urgency.includes('Priority')) urgencySurcharge = Math.round(baseTankeyTotal * 0.15);
+    if (urgency.includes('Immediate')) urgencySurcharge = Math.round(baseTankeyTotal * 0.30);
+
+    const totalEstimatedQuote = Math.round(baseTankeyTotal + pipeLayingLaborFee + waterSourceAssistanceFee + mobilizationFee + urgencySurcharge);
+    const advanceDepositRequired = Math.round(totalEstimatedQuote * (rc.advanceDepositPercent / 100)); // 30% advance deposit to lock tractor
+    const effectiveRatePerKanal = Math.round((totalEstimatedQuote / safeKanals) * 10) / 10;
+
+    return {
+      tankeysEstimated,
+      ratePerTankey,
+      baseTankeyTotal,
+      pipeLayingLaborFee,
+      waterSourceAssistanceFee,
+      mobilizationFee,
+      urgencySurcharge,
+      totalEstimatedQuote,
+      advanceDepositRequired,
+      effectiveRatePerKanal
+    };
+  }
+
+  private getInitialWeather(): WeatherCondition {
+    return {
+      windSpeedMph: 4.8,
+      windSpeedKmh: 7.7,
+      windSpeedMs: 2.1,
+      windDirection: 'NW',
+      windDeg: 310,
+      temperatureF: 64,
+      temperatureC: 17.8,
+      humidityPercent: 62,
+      pressureHpa: 1018,
+      deltaT: 4.1,
+      driftRisk: 'Optimal',
+      advisory: 'Weather conditions are optimal for high-pressure apple canopy wash. Safe droplet deposition.',
+      isLive: true,
+      source: 'meteorological-simulation',
+      locationName: 'Orchard Service Depot',
+      lastUpdated: new Date().toISOString(),
+      weatherDescription: 'Clear mountain valley air',
+      gustMph: 6.2
+    };
+  }
+
+  async fetchRealtimeWeather(village?: string, lat?: number, lon?: number): Promise<WeatherCondition> {
+    const loc = village || this.weatherLocation();
+    if (!isPlatformBrowser(this.platformId)) {
+      return this.liveWeather();
+    }
+    this.weatherLoading.set(true);
+    this.weatherError.set(null);
+    if (village) {
+      this.weatherLocation.set(village);
+    }
+
+    try {
+      let params = new HttpParams();
+      if (loc) params = params.set('village', loc);
+      if (lat !== undefined) params = params.set('lat', lat.toString());
+      if (lon !== undefined) params = params.set('lon', lon.toString());
+
+      const res = await firstValueFrom(
+        this.http.get<{ success: boolean; weather: WeatherCondition; message?: string }>('/api/weather', { params })
+      );
+
+      if (res && res.success && res.weather) {
+        this.liveWeather.set(res.weather);
+        this.weatherLastRefreshed.set(new Date());
+        return res.weather;
+      } else {
+        throw new Error('Invalid weather telemetry payload');
+      }
+    } catch (err: unknown) {
+      console.warn('Real-time weather fetch failed, utilizing Keller telemetry fallback:', err);
+      this.weatherError.set('Satellite update delayed. Using local meteorological telemetry.');
+      const fallback = this.evaluateWeather(4.8, 64, 62);
+      fallback.locationName = loc;
+      fallback.source = 'meteorological-simulation';
+      this.liveWeather.set(fallback);
+      return fallback;
+    } finally {
+      this.weatherLoading.set(false);
+    }
+  }
+
+  evaluateWeather(windMph: number, tempF: number, humidityPct: number): WeatherCondition {
+    const tempC = Math.round(((tempF - 32) * (5 / 9)) * 10) / 10;
+    const deltaTApprox = Math.round((tempC * (1 - humidityPct / 100) * 0.95) * 10) / 10;
+
+    let driftRisk: 'Optimal' | 'Caution' | 'Unsafe' = 'Optimal';
+    let advisory = 'Weather conditions are optimal for high-pressure apple tree wash. Low drift risk.';
+
+    if (windMph > 10) {
+      driftRisk = 'Unsafe';
+      advisory = 'UNSAFE: Sustained wind exceeds 10 MPH (16 km/h). High-pressure spray gun mist will drift into neighbor orchards. Pause spray.';
+    } else if (windMph > 7) {
+      driftRisk = 'Caution';
+      advisory = 'CAUTION: Wind 7-10 MPH. Use solid stream ceramic nozzle setting rather than wide cone mist to reach top branches.';
+    } else if (windMph < 2) {
+      driftRisk = 'Caution';
+      advisory = 'CAUTION: Very still air (<2 MPH). Inversion trap possible in low-lying valley orchard hollows.';
+    } else if (deltaTApprox > 8) {
+      driftRisk = 'Caution';
+      advisory = 'CAUTION: High Delta-T (>8°C). Fine mist evaporates quickly in hot/dry air. Spray in early morning.';
+    } else if (humidityPct < 35) {
+      driftRisk = 'Caution';
+      advisory = 'CAUTION: Low ambient humidity (<35%). Chemical droplets may crystallize before leaf absorption.';
+    }
+
+    const windSpeedKmh = Math.round(windMph * 1.60934 * 10) / 10;
+    const windSpeedMs = Math.round(windMph * 0.44704 * 10) / 10;
+
+    return {
+      windSpeedMph: windMph,
+      windSpeedKmh,
+      windSpeedMs,
+      windDirection: 'NW',
+      windDeg: 310,
+      temperatureF: tempF,
+      temperatureC: tempC,
+      humidityPercent: humidityPct,
+      pressureHpa: 1018,
+      deltaT: deltaTApprox,
+      driftRisk,
+      advisory,
+      isLive: false,
+      source: 'meteorological-simulation',
+      locationName: this.weatherLocation ? this.weatherLocation() : 'Orchard Service Depot',
+      lastUpdated: new Date().toISOString(),
+      weatherDescription: 'Field simulation',
+      gustMph: Math.round(windMph * 1.3 * 10) / 10
+    };
+  }
+
+  async queryAgronomist(params: {
+    crop: string;
+    targetPest: string;
+    chemicals: string;
+    applicationMethod: string;
+    acreage: number;
+  }): Promise<AgronomistAdvisorResponse> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ success: boolean; data: AgronomistAdvisorResponse }>(
+          '/api/agronomist-advisor',
+          params
+        )
+      );
+      if (res && res.data) return res.data;
+    } catch (e) {
+      console.warn('Backend agronomist query failed', e);
+    }
+
+    return {
+      recommendationSummary: `For Apple Orchards using Tractor Trolley Tankey Sprayer, calibrate HTP pump at 30-35 Bar. Ensure mechanical tankey agitator is running continuously while filling chemicals to prevent fungicide slurry settling.`,
+      tankMixingOrder: [
+        '1. Fill tankey 60% with clean water and engage tractor PTO to start hydraulic agitator',
+        '2. Add Water Conditioner / AMS if using village well or canal water',
+        '3. Pre-slurry Dry Formulations (Mancozeb 75% WP or Captan) in a bucket before pouring into tankey',
+        '4. Add Liquid Suspensions (SC / FL) through the tankey top basket strainer',
+        '5. Add Emulsifiable Concentrates (EC) or Horticultural Mineral Oil last, then top off water to full tankey mark'
+      ],
+      driftAndWeatherRules: 'Spray early morning (6:00 AM - 10:30 AM) when wind is under 7 MPH. Direct high-pressure gun from bottom of tree upward through the central canopy leader.',
+      reentryAndPreharvestSafety: 'Mandatory 24-hour Restricted Entry Interval (REI) for apple scab protective fungicides. Operators must wear full nitrile gloves, face shield, and chemical-resistant waterproof apron.',
+      efficacyTips: [
+        'For 25-30 ft traditional apple trees, adjust gun nozzle handle to solid jet stream to penetrate the topmost central branch forks.',
+        'Never shut off gun abruptly under 35-bar pressure without checking pressure relief valve on the HTP pump.',
+        'Ensure 200m hose pipe is not kinked over orchard stone terrace walls.'
+      ]
+    };
+  }
+}

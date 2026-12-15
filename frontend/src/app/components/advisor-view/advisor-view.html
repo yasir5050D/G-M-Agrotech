@@ -1,0 +1,226 @@
+<div class="space-y-10 pb-16">
+      
+      <!-- TITLE BAR -->
+      <div class="border-b border-slate-200 pb-5">
+        <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Agronomic Intelligence</span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">AI Agronomist &amp; Tank Compatibility Advisor</h1>
+        <p class="text-sm text-slate-600 mt-1 max-w-2xl">
+          Powered by agricultural crop consultant models. Validate multi-chemical tank mixing compatibility, proper WALES order, and seasonal application timing.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- LEFT: INPUT FORM -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 space-y-5 shadow-xs">
+          <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <mat-icon class="text-emerald-700 text-[20px]">psychology</mat-icon>
+            <h3 class="text-sm font-bold text-slate-900">Crop &amp; Treatment Scenario</h3>
+          </div>
+
+          <form [formGroup]="advisorForm" (ngSubmit)="consultAdvisor()" class="space-y-4 text-xs">
+            
+            <div>
+              <label for="advisor-crop" class="block font-bold text-slate-700 mb-1">Apple Orchard Canopy Type *</label>
+              <select id="advisor-crop" formControlName="crop" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
+                <option value="Traditional Tall Apple Trees (Large Canopy, 25-30 ft)">Traditional Tall Apple Trees (25-30 ft, High Canopy)</option>
+                <option value="Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)">Semi-Dwarf Apple Trees (12-18 ft Canopy)</option>
+                <option value="High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)">High-Density Trellis Apple Orchards (8-12 ft)</option>
+                <option value="Young Apple Grafted Saplings &amp; Nursery">Young Grafted Saplings &amp; Nursery Block</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="advisor-pest" class="block font-bold text-slate-700 mb-1">Target Disease, Pest or Nutritional Need *</label>
+              <input
+                id="advisor-pest"
+                type="text"
+                formControlName="targetPest"
+                placeholder="e.g. Apple Scab (Venturia inaequalis), Black Rot, or San Jose Scale"
+                class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label for="advisor-chem" class="block font-bold text-slate-700 mb-1">Planned Tankey Chemical Formulation</label>
+              <input
+                id="advisor-chem"
+                type="text"
+                formControlName="chemicals"
+                placeholder="e.g. Mancozeb 75% WP + Hexaconazole + Non-Ionic Sticker"
+                class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <p class="text-[11px] text-slate-400 mt-1">Chemicals mixed per 100L or 1,500L trolley tankey.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="advisor-method" class="block font-bold text-slate-700 mb-1">Spraying Rig</label>
+                <select id="advisor-method" formControlName="applicationMethod" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
+                  <option value="Tractor Trolley Tankey (HTP 35 Bar + 200m Hose)">Tractor Trolley (HTP 35-Bar + 200m Hose)</option>
+                  <option value="Tractor Trolley Tankey (HTP 35 Bar + 300m Long Hose)">Tractor Trolley (HTP 35-Bar + 300m Hose)</option>
+                  <option value="Tractor Trolley Tankey (Dual High-Pressure Lances)">Tractor Trolley (Dual High-Pressure Lances)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="advisor-acreage" class="block font-bold text-slate-700 mb-1">Orchard Kanals</label>
+                <input
+                  id="advisor-acreage"
+                  type="number"
+                  formControlName="acreage"
+                  min="1"
+                  class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <button
+                type="submit"
+                [disabled]="loading() || advisorForm.invalid"
+                class="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-2"
+              >
+                @if (loading()) {
+                  <mat-icon class="animate-spin text-[16px]">sync</mat-icon>
+                  <span>Consulting Agronomist Engine...</span>
+                } @else {
+                  <mat-icon class="text-[16px]">psychology</mat-icon>
+                  <span>Analyze Compatibility &amp; Strategy</span>
+                }
+              </button>
+            </div>
+
+          </form>
+
+          <!-- Quick Scenario Prompts -->
+          <div class="pt-4 border-t border-slate-100 space-y-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wide block">Sample Scenarios:</span>
+            <div class="flex flex-col gap-1.5 text-[11px]">
+              <button
+                type="button"
+                (click)="loadScenario('Traditional Tall Apple Trees (Large Canopy, 25-30 ft)', 'Apple Scab & Black Rot Pre-Bloom Protection', 'Mancozeb 75% WP (250g/100L) + Hexaconazole (50ml/100L)', 'Tractor Trolley Tankey (HTP 35 Bar + 200m Hose)', 14)"
+                class="text-left p-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors"
+              >
+                Apple Scab Pink Bud: Mancozeb + Hexaconazole (14 Kanals, 1500L Tankey)
+              </button>
+              <button
+                type="button"
+                (click)="loadScenario('Traditional Tall Apple Trees (Large Canopy, 25-30 ft)', 'Dormant San Jose Scale & Overwintering Mite Wash', 'Horticultural Mineral Oil (Tree Wash 2L/100L water)', 'Tractor Trolley Tankey (HTP 35 Bar + 200m Hose)', 10)"
+                class="text-left p-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors"
+              >
+                Apple Dormant: HMO Mineral Oil Tree Wash (10 Kanals, 1000L Tankey)
+              </button>
+              <button
+                type="button"
+                (click)="loadScenario('High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)', 'Pre-Harvest Bitter Pit & Fruit Coloration', 'Calcium Chloride (300g/100L) + Solubor (100g/100L)', 'Tractor Trolley Tankey (Dual High-Pressure Lances)', 16)"
+                class="text-left p-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors"
+              >
+                Apple Pre-Harvest: Calcium Chloride + Boron Wash (16 Kanals)
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT: ADVICE RESULT DISPLAY -->
+        <div class="lg:col-span-7 space-y-6">
+          
+          @if (adviceResult(); as res) {
+            
+            <!-- Summary Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+              <div class="flex items-center gap-2 text-emerald-800 text-xs font-bold uppercase tracking-wider">
+                <mat-icon class="text-[18px]">verified</mat-icon>
+                <span>Agronomist Recommendation</span>
+              </div>
+              <p class="text-sm text-slate-800 leading-relaxed font-medium">
+                {{ res.recommendationSummary }}
+              </p>
+            </div>
+
+            <!-- Tank Mixing Sequence (WALES) -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                  <mat-icon class="text-emerald-700 text-[18px]">format_list_numbered</mat-icon>
+                  <h3 class="text-sm font-bold text-slate-900">Recommended Tank Mixing Sequence</h3>
+                </div>
+                <span class="text-[11px] text-slate-400">Step-by-step loading order</span>
+              </div>
+
+              <div class="space-y-2">
+                @for (step of res.tankMixingOrder; track step) {
+                  <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-xs text-slate-700 flex items-start gap-2.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0"></span>
+                    <span>{{ step }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Rules & Warnings Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              
+              <!-- Drift & Weather Rules -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <mat-icon class="text-blue-600 text-[18px]">air</mat-icon>
+                  <span>Drift &amp; Weather Guidelines</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  {{ res.driftAndWeatherRules }}
+                </p>
+              </div>
+
+              <!-- REI & Safety Rules -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <mat-icon class="text-amber-600 text-[18px]">security</mat-icon>
+                  <span>REI &amp; Worker Protection</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  {{ res.reentryAndPreharvestSafety }}
+                </p>
+              </div>
+
+            </div>
+
+            <!-- Efficacy Tips -->
+            <div class="bg-slate-900 text-white rounded-2xl p-6 border border-slate-800 shadow-sm space-y-3">
+              <div class="flex items-center gap-2 border-b border-slate-800 pb-3">
+                <mat-icon class="text-emerald-400 text-[18px]">tips_and_updates</mat-icon>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300">Application Efficacy Tips</h4>
+              </div>
+
+              <ul class="space-y-2 text-xs text-slate-300">
+                @for (tip of res.efficacyTips; track tip) {
+                  <li class="flex items-start gap-2">
+                    <mat-icon class="text-emerald-400 text-[14px] shrink-0 mt-0.5">check</mat-icon>
+                    <span>{{ tip }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+
+          } @else {
+            
+            <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-4">
+              <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-700 mx-auto flex items-center justify-center">
+                <mat-icon class="text-[32px] w-8 h-8 flex items-center justify-center">biotech</mat-icon>
+              </div>
+              <div class="space-y-1">
+                <h3 class="text-base font-bold text-slate-900">Ready to Evaluate Your Spray Formulation</h3>
+                <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                  Select your crop and chemicals on the left, or pick one of the sample scenarios to verify tank mixing compatibility and application strategy.
+                </p>
+              </div>
+            </div>
+
+          }
+
+        </div>
+
+      </div>
+
+    </div>

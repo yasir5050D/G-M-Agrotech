@@ -1,0 +1,96 @@
+@if (totalItems() > 0) {
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200/80 text-xs text-slate-600"
+        [class]="compact() ? 'pt-2.5 text-[11px]' : 'pt-4 text-xs'"
+      >
+        <!-- Left: Range Summary & Page Size Selector -->
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-slate-600 font-medium tabular-nums">
+            Showing
+            <strong class="text-slate-900">{{ startIndex() }}</strong>–<strong class="text-slate-900">{{ endIndex() }}</strong>
+            of
+            <strong class="text-slate-900">{{ totalItems() }}</strong>
+            {{ itemLabel() }}
+          </span>
+
+          <div class="flex items-center gap-1.5">
+            <label [for]="selectId()" class="text-slate-500">Rows:</label>
+            <select
+              [id]="selectId()"
+              [value]="pageSize()"
+              (change)="onPageSizeChange($event)"
+              class="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              [class]="compact() ? 'text-[11px] py-0.5 px-1.5' : 'text-xs'"
+            >
+              @for (opt of pageSizeOptions(); track opt) {
+                <option [value]="opt">{{ opt }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- Right: Page Navigation Controls -->
+        <div class="flex items-center gap-1 flex-wrap">
+          <button
+            type="button"
+            (click)="goToPage(1)"
+            [disabled]="safePage() <= 1"
+            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center"
+            title="First page"
+            aria-label="First page"
+          >
+            <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center">first_page</mat-icon>
+          </button>
+
+          <button
+            type="button"
+            (click)="goToPage(safePage() - 1)"
+            [disabled]="safePage() <= 1"
+            class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center gap-0.5"
+            aria-label="Previous page"
+          >
+            <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center">chevron_left</mat-icon>
+            @if (!compact()) {
+              <span>Prev</span>
+            }
+          </button>
+
+          @for (p of visiblePages(); track p) {
+            <button
+              type="button"
+              (click)="goToPage(p)"
+              class="min-w-[28px] h-7 px-2 rounded-lg font-mono font-bold transition-colors cursor-pointer border"
+              [class]="p === safePage()
+                ? 'bg-emerald-700 text-white border-emerald-700 shadow-2xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'"
+            >
+              {{ p }}
+            </button>
+          }
+
+          <button
+            type="button"
+            (click)="goToPage(safePage() + 1)"
+            [disabled]="safePage() >= totalPages()"
+            class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center gap-0.5"
+            aria-label="Next page"
+          >
+            @if (!compact()) {
+              <span>Next</span>
+            }
+            <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center">chevron_right</mat-icon>
+          </button>
+
+          <button
+            type="button"
+            (click)="goToPage(totalPages())"
+            [disabled]="safePage() >= totalPages()"
+            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center"
+            title="Last page"
+            aria-label="Last page"
+          >
+            <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center">last_page</mat-icon>
+          </button>
+        </div>
+      </div>
+    }

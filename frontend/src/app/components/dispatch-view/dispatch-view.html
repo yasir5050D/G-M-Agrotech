@@ -1,0 +1,1204 @@
+<div class="space-y-6 pb-16">
+      
+      <!-- EXECUTIVE COMMAND HEADER -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+            G&amp;M Agrotech Solutions &middot; Operations Dispatch
+          </div>
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">
+            Operations &amp; Dispatch Dashboard
+          </h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          @if (sprayService.currentUserRole() === 'ADMIN') {
+            <button
+              type="button"
+              (click)="userMgmtModalOpen.set(true)"
+              class="px-3.5 py-2 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center text-amber-700">manage_accounts</mat-icon>
+              <span>Staff &amp; Users ({{ totalAccountsCount() }})</span>
+            </button>
+          }
+
+          <button
+            type="button"
+            (click)="newJobModalOpen.set(true)"
+            class="px-4 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center">add_circle</mat-icon>
+            <span>Dispatch New Orchard</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-COLUMN EXECUTIVE KPI STRIP -->
+      <section class="bg-white rounded-2xl border border-slate-200 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
+        <div class="p-4 sm:p-5 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Projected Revenue</div>
+          <div class="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 tabular-nums">
+            {{ sprayService.formatInr(sprayService.totalRevenueInr()) }}
+          </div>
+          <p class="text-[11px] text-emerald-700 font-semibold font-mono tabular-nums">
+            {{ advanceCollectionPct() }}% advance &middot; {{ sprayService.formatInr(remainingBalanceDue()) }} due
+          </p>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Runs</div>
+          <div class="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 tabular-nums">
+            {{ sprayService.activeFleetJobsCount() }}
+          </div>
+          <p class="text-[11px] text-slate-500 font-mono tabular-nums">
+            {{ sprayService.pendingQuotesCount() }} quote pending &middot; {{ waitlistCount() }} waitlist
+          </p>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Scheduled Coverage</div>
+          <div class="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 tabular-nums">
+            {{ sprayService.totalScheduledKanals().toLocaleString() }} <span class="text-xs font-sans font-semibold text-slate-400">Kanals</span>
+          </div>
+          <p class="text-[11px] text-slate-500 font-mono tabular-nums">
+            {{ sprayService.totalScheduledTankeys() }} tankeys &middot; {{ sprayService.totalScheduledAcres().toFixed(1) }} acres
+          </p>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Completed Runs</div>
+          <div class="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 tabular-nums">
+            {{ sprayService.totalCompletedJobs() }}
+          </div>
+          <p class="text-[11px] text-slate-500 font-mono tabular-nums">
+            ★ {{ sprayService.averageRating() }}/5.0 ({{ sprayService.feedbacks().length }}) &middot; {{ sprayService.growerRecords().length }} passes
+          </p>
+        </div>
+      </section>
+
+      <!-- COMPACT OPENWEATHERMAP TELEMETRY & DRIFT SAFETY BAR -->
+      <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/50">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <mat-icon class="text-lg text-emerald-700">cloud_sync</mat-icon>
+            <h2 class="text-sm font-extrabold text-slate-900">Live Weather &amp; Drift Safety</h2>
+            <span
+              class="text-[11px] font-semibold"
+              [class]="isLiveMode() ? 'text-emerald-700' : 'text-amber-700'"
+            >
+              &middot; {{ isLiveMode() ? (sprayService.liveWeather().source === 'openweathermap' ? 'OpenWeatherMap Live' : 'Local Telemetry') : 'Simulation Active' }}
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
+              <mat-icon class="text-slate-400 text-sm">location_on</mat-icon>
+              <select
+                [value]="sprayService.weatherLocation()"
+                (change)="onVillageWeatherChange($event)"
+                class="bg-transparent border-none text-slate-800 font-semibold focus:outline-none cursor-pointer max-w-[180px] truncate"
+                aria-label="Orchard village location"
+              >
+                @for (v of sprayService.villages(); track v.id) {
+                  <option [value]="v.name">{{ v.name }} ({{ v.distanceKm }} km)</option>
+                }
+              </select>
+            </div>
+
+            <button
+              type="button"
+              (click)="refreshWeather()"
+              [disabled]="sprayService.weatherLoading()"
+              class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold rounded-xl text-xs flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <mat-icon class="text-sm" [class.animate-spin]="sprayService.weatherLoading()">refresh</mat-icon>
+              <span>{{ sprayService.weatherLoading() ? 'Syncing' : 'Sync' }}</span>
+            </button>
+
+            <button
+              type="button"
+              (click)="toggleLiveMode()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border"
+              [class]="isLiveMode()
+                ? 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'"
+            >
+              <mat-icon class="text-sm">{{ isLiveMode() ? 'tune' : 'sensors' }}</mat-icon>
+              <span>{{ isLiveMode() ? 'Simulate Drift' : 'Back to Live' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 text-xs">
+          <div class="p-4 space-y-0.5">
+            <div class="text-[11px] text-slate-500 font-semibold">Wind ({{ currentWeather().windDirection }})</div>
+            <div class="text-lg font-mono font-extrabold text-slate-900 tabular-nums">
+              {{ currentWeather().windSpeedMph }} MPH
+              <span class="text-xs font-normal text-slate-400">({{ currentWeather().windSpeedKmh || (currentWeather().windSpeedMph * 1.6).toFixed(1) }} km/h)</span>
+            </div>
+            <div class="text-[11px] text-slate-500 font-mono tabular-nums">
+              Gusts {{ currentWeather().gustMph || (currentWeather().windSpeedMph * 1.3).toFixed(1) }} MPH
+            </div>
+          </div>
+
+          <div class="p-4 space-y-0.5">
+            <div class="text-[11px] text-slate-500 font-semibold">Relative Humidity</div>
+            <div class="text-lg font-mono font-extrabold text-slate-900 tabular-nums">
+              {{ currentWeather().humidityPercent }}%
+              <span
+                class="text-xs font-sans font-bold ml-1"
+                [class]="currentWeather().humidityPercent >= 50 && currentWeather().humidityPercent <= 80 ? 'text-emerald-700' : 'text-amber-700'"
+              >
+                {{ currentWeather().humidityPercent >= 50 && currentWeather().humidityPercent <= 80 ? 'Ideal' : 'Marginal' }}
+              </span>
+            </div>
+            <div class="text-[11px] text-slate-500 font-mono tabular-nums">Target 50–75%</div>
+          </div>
+
+          <div class="p-4 space-y-0.5">
+            <div class="text-[11px] text-slate-500 font-semibold">Temp &amp; Delta-T</div>
+            <div class="text-lg font-mono font-extrabold text-slate-900 tabular-nums">
+              {{ currentWeather().temperatureC || ((currentWeather().temperatureF - 32) * 5/9).toFixed(1) }}°C
+              <span class="text-xs font-normal text-slate-400">({{ currentWeather().temperatureF }}°F)</span>
+            </div>
+            <div class="text-[11px] font-mono tabular-nums" [class]="currentWeather().deltaT >= 2 && currentWeather().deltaT <= 8 ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold'">
+              ΔT {{ currentWeather().deltaT }}°C &middot; {{ currentWeather().weatherDescription || 'Clear sky' }}
+            </div>
+          </div>
+
+          <div
+            class="p-4 space-y-1"
+            [class]="currentWeather().driftRisk === 'Optimal'
+              ? 'bg-emerald-50/50'
+              : currentWeather().driftRisk === 'Caution'
+                ? 'bg-amber-50/60'
+                : 'bg-rose-50'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1"
+                [class]="currentWeather().driftRisk === 'Optimal'
+                  ? 'text-emerald-800'
+                  : currentWeather().driftRisk === 'Caution'
+                    ? 'text-amber-900'
+                    : 'text-rose-800'"
+              >
+                <mat-icon class="text-sm">
+                  {{ currentWeather().driftRisk === 'Optimal' ? 'verified' : currentWeather().driftRisk === 'Caution' ? 'warning_amber' : 'dangerous' }}
+                </mat-icon>
+                <span>Drift: {{ currentWeather().driftRisk }}</span>
+              </span>
+              @if (!isLiveMode()) {
+                <button
+                  type="button"
+                  (click)="syncToLiveTelemetry()"
+                  class="text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+                >
+                  Sync Live
+                </button>
+              }
+            </div>
+            <p class="text-[11px] text-slate-700 font-medium leading-snug line-clamp-2" [title]="currentWeather().advisory">
+              {{ currentWeather().advisory }}
+            </p>
+          </div>
+        </div>
+
+        @if (!isLiveMode()) {
+          <div class="p-4 bg-slate-50 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-5 text-xs">
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <span class="font-bold text-slate-700">Simulate Wind</span>
+                <span class="font-mono font-bold text-slate-900 tabular-nums">{{ windSpeed() }} MPH</span>
+              </div>
+              <input type="range" min="0" max="22" step="0.5" [value]="windSpeed()" (input)="updateWind($event)" class="w-full accent-emerald-600 cursor-pointer" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <span class="font-bold text-slate-700">Simulate Temp</span>
+                <span class="font-mono font-bold text-slate-900 tabular-nums">{{ temperature() }}°F</span>
+              </div>
+              <input type="range" min="40" max="105" step="1" [value]="temperature()" (input)="updateTemp($event)" class="w-full accent-emerald-600 cursor-pointer" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <span class="font-bold text-slate-700">Simulate Humidity</span>
+                <span class="font-mono font-bold text-slate-900 tabular-nums">{{ humidity() }}%</span>
+              </div>
+              <input type="range" min="15" max="95" step="1" [value]="humidity()" (input)="updateHumidity($event)" class="w-full accent-emerald-600 cursor-pointer" />
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- 2-COLUMN OPERATIONS SUMMARY: DAILY SLOTS & TRACTOR FLEET -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- PANEL A: DAILY SLOT CAPACITY (CLICK DATE TO FILTER) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <mat-icon class="text-base text-emerald-700">calendar_today</mat-icon>
+                <span>Upcoming Daily Slots (4/Day)</span>
+              </h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">Select any date row to filter records</p>
+            </div>
+            @if (selectedDateFilter() !== 'All') {
+              <button
+                type="button"
+                (click)="setDateFilter('All')"
+                class="text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+              >
+                Clear Date
+              </button>
+            }
+          </div>
+
+          <div class="divide-y divide-slate-100 text-xs">
+            @for (slotDay of dashboardSlotWindows(); track slotDay.date) {
+              <button
+                type="button"
+                (click)="toggleDateFilter(slotDay.date)"
+                class="w-full py-2 px-2 flex items-center justify-between gap-3 text-left rounded-lg transition-colors cursor-pointer"
+                [class]="selectedDateFilter() === slotDay.date ? 'bg-emerald-50 text-emerald-950' : 'hover:bg-slate-50'"
+              >
+                <div class="min-w-[110px]">
+                  <span class="font-mono font-bold text-slate-900 tabular-nums">{{ slotDay.date }}</span>
+                  <span class="text-[11px] text-slate-500 ml-1.5">{{ slotDay.dayOfWeek }}{{ slotDay.isToday ? ' (Today)' : '' }}</span>
+                </div>
+
+                <div class="flex-1">
+                  <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                    <div
+                      class="h-1.5 rounded-full transition-all"
+                      [class]="slotDay.bookedCount >= 4 ? 'bg-rose-600' : slotDay.bookedCount >= 3 ? 'bg-amber-500' : 'bg-emerald-600'"
+                      [style.width.%]="(slotDay.bookedCount / 4) * 100"
+                    ></div>
+                  </div>
+                </div>
+
+                <span
+                  class="font-mono font-bold tabular-nums text-[11px] min-w-[68px] text-right"
+                  [class]="slotDay.bookedCount >= 4 ? 'text-rose-700' : slotDay.remainingSlots === 1 ? 'text-amber-700' : 'text-emerald-800'"
+                >
+                  {{ slotDay.bookedCount }}/4 Booked
+                </span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- PANEL B: TRACTOR FLEET & OPERATOR READINESS -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <mat-icon class="text-base text-emerald-700">engineering</mat-icon>
+                <span>Tractor Rigs &amp; Operator Status</span>
+              </h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">{{ availableDriversCount() }}/{{ sprayService.availableDrivers().length }} PTO rigs ready</p>
+            </div>
+            <button
+              type="button"
+              (click)="sprayService.activeTab.set('driver')"
+              class="text-[11px] font-bold text-emerald-800 hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span>Inspect Rigs</span>
+              <mat-icon class="text-xs">arrow_forward</mat-icon>
+            </button>
+          </div>
+
+          <div class="divide-y divide-slate-100 text-xs">
+            @for (drv of sprayService.availableDrivers(); track drv.id) {
+              <div class="py-2 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <strong class="text-slate-900 font-bold truncate">{{ drv.name }}</strong>
+                    <span
+                      class="text-[10px] font-bold uppercase tracking-wide"
+                      [class]="drv.status === 'AVAILABLE' ? 'text-emerald-700' : 'text-amber-700'"
+                    >
+                      {{ drv.status === 'AVAILABLE' ? 'Available' : 'On Spray Run' }}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 truncate">
+                    {{ drv.tractorModel }} &middot; {{ drv.trolleyNumber }}
+                  </div>
+                </div>
+
+                <div class="text-right shrink-0 font-mono tabular-nums">
+                  <div class="text-[11px] font-bold text-slate-900">{{ countActiveJobsForDriver(drv.id) }} active</div>
+                  <div class="text-[10px] text-slate-400">{{ drv.completedJobsCount }} done &middot; ★ {{ drv.rating }}</div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ALL ORCHARD DISPATCH & BOOKING RECORDS TABLE -->
+      <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden p-5 sm:p-6 space-y-4">
+        
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Dispatch &amp; Booking Records</h2>
+            <p class="text-xs text-slate-500">
+              Showing {{ filteredJobs().length }} of {{ sprayService.jobs().length }} orchard runs
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            @if (selectedDateFilter() !== 'All') {
+              <button
+                type="button"
+                (click)="setDateFilter('All')"
+                class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center gap-1 cursor-pointer"
+              >
+                <span>Date: {{ selectedDateFilter() }}</span>
+                <mat-icon class="text-sm">close</mat-icon>
+              </button>
+            }
+            @if (hasActiveJobFilters()) {
+              <button
+                type="button"
+                (click)="resetJobFilters()"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <mat-icon class="text-sm">filter_alt_off</mat-icon>
+                <span>Reset Filters</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Status Filter Tabs -->
+        <div class="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl">
+          @for (status of statusFilters; track status) {
+            <button
+              type="button"
+              (click)="setStatusFilter(status)"
+              [class]="selectedFilter() === status
+                ? 'px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white rounded-lg shadow-xs transition-colors cursor-pointer'
+                : 'px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer'"
+            >
+              {{ status }}
+              <span class="text-[10px] text-slate-400 ml-1 font-mono tabular-nums">({{ statusCount(status) }})</span>
+            </button>
+          }
+        </div>
+
+        <!-- Search + Village + Treatment + Sort Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="relative">
+            <mat-icon class="absolute left-3 top-2.5 text-slate-400 text-[18px]">search</mat-icon>
+            <input
+              type="text"
+              [value]="searchQuery()"
+              (input)="updateSearch($event)"
+              placeholder="Search grower, farm, token, spray..."
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            @if (searchQuery()) {
+              <button
+                type="button"
+                (click)="clearSearch()"
+                class="absolute right-2 top-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <mat-icon class="text-sm">close</mat-icon>
+              </button>
+            }
+          </div>
+
+          <div>
+            <select
+              [value]="selectedVillage()"
+              (change)="onVillageFilterChange($event)"
+              aria-label="Filter by village"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+            >
+              <option value="All">All Villages ({{ availableJobVillages().length }})</option>
+              @for (vil of availableJobVillages(); track vil) {
+                <option [value]="vil">{{ vil }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <select
+              [value]="selectedTreatment()"
+              (change)="onTreatmentFilterChange($event)"
+              aria-label="Filter by spray treatment"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+            >
+              <option value="All">All Spray Types ({{ availableJobTreatments().length }})</option>
+              @for (tr of availableJobTreatments(); track tr) {
+                <option [value]="tr">{{ tr }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <select
+              [value]="sortOrder()"
+              (change)="onSortOrderChange($event)"
+              aria-label="Sort orchard jobs"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+            >
+              <option value="date-desc">Sort: Target Date (Newest)</option>
+              <option value="date-asc">Sort: Target Date (Oldest)</option>
+              <option value="kanals-desc">Sort: Orchard Size (Largest)</option>
+              <option value="cost-desc">Sort: Tariff Value (Highest ₹)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 font-semibold bg-slate-50/70">
+                <th class="py-3 px-3">Token &amp; Date</th>
+                <th class="py-3 px-3">Orchard &amp; Grower</th>
+                <th class="py-3 px-3">Village</th>
+                <th class="py-3 px-3">Spray Type &amp; Area</th>
+                <th class="py-3 px-3">Tariff</th>
+                <th class="py-3 px-3 text-right">Status &amp; Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (job of paginatedJobs(); track job.id) {
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                  
+                  <td class="py-3 px-3 whitespace-nowrap font-mono tabular-nums">
+                    <div class="font-bold text-slate-900">{{ job.id }}</div>
+                    <div class="text-[11px] text-slate-500">{{ job.targetDate }}</div>
+                  </td>
+
+                  <td class="py-3 px-3">
+                    <div class="font-bold text-slate-900">{{ job.farmName }}</div>
+                    <div class="text-[11px] text-slate-500">{{ job.clientName }} &middot; {{ job.phone }}</div>
+                  </td>
+
+                  <td class="py-3 px-3">
+                    <div class="font-medium text-slate-800">{{ job.villageName }}</div>
+                    <div class="text-[11px] font-mono tabular-nums" [class]="job.distanceKm <= 4.0 ? 'text-emerald-700 font-semibold' : 'text-amber-700'">
+                      {{ job.distanceKm }} km
+                    </div>
+                  </td>
+
+                  <td class="py-3 px-3">
+                    <div class="font-mono text-emerald-800 font-bold tabular-nums">{{ job.kanals || (job.acreage * 8) }} Kanals</div>
+                    <div class="text-[11px] text-slate-500 truncate max-w-[200px]" [title]="job.treatmentType">{{ job.treatmentType }}</div>
+                  </td>
+
+                  <td class="py-3 px-3 font-mono tabular-nums whitespace-nowrap">
+                    <div class="font-bold text-slate-900">{{ sprayService.formatInr(job.estimatedCost) }}</div>
+                    @if (job.advanceAmountPaid > 0) {
+                      <div class="text-[11px] text-emerald-700 font-semibold">
+                        Paid {{ sprayService.formatInr(job.advanceAmountPaid) }}
+                      </div>
+                    } @else {
+                      <div class="text-[11px] text-amber-700 font-medium">
+                        Unpaid
+                      </div>
+                    }
+                  </td>
+
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                      <select
+                        [value]="job.status"
+                        (change)="changeJobStatus(job, $event)"
+                        aria-label="Update dispatch status"
+                        class="text-[11px] font-semibold rounded-lg px-2 py-1 border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer max-w-[165px]"
+                      >
+                        <option value="Quote Pending">Quote Pending</option>
+                        <option value="Booking Requested & Confirmed">Booking Requested &amp; Confirmed</option>
+                        <option value="Advance Paid & Scheduled">Advance Paid &amp; Scheduled</option>
+                        <option value="Tankey Filling & En Route">Tankey Filling &amp; En Route</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Invoiced & Fully Paid">Invoiced &amp; Fully Paid</option>
+                        <option value="Waitlist (Capacity Full)">Waitlist (Capacity Full)</option>
+                      </select>
+                      <button
+                        type="button"
+                        (click)="openComplianceLog(job)"
+                        title="View Orchard Compliance Record"
+                        class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                      >
+                        Voucher
+                      </button>
+                      <button
+                        type="button"
+                        (click)="deleteJob(job)"
+                        title="Delete Job"
+                        class="p-1 rounded text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
+                      >
+                        <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center">delete</mat-icon>
+                      </button>
+                    </div>
+                  </td>
+
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="text-center py-8 text-slate-400">
+                    No orchard jobs found matching the selected filters.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <app-pagination-bar
+          [totalItems]="filteredJobs().length"
+          [currentPage]="safeJobsPage()"
+          [pageSize]="jobsPageSize()"
+          [pageSizeOptions]="[5, 10, 20, 50]"
+          itemLabel="orchard jobs"
+          selectId="dispatch-jobs-page-size"
+          (pageChange)="jobsPage.set($event)"
+          (pageSizeChange)="onJobsPageSizeChange($event)"
+        />
+
+      </section>
+
+      <!-- COMPLIANCE LOG MODAL -->
+      @if (activeComplianceJob(); as job) {
+        <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+              <div class="flex items-center gap-2">
+                <mat-icon class="text-emerald-400 text-[20px]">verified</mat-icon>
+                <div>
+                  <h3 class="text-sm font-bold text-white">Apple Orchard Spray Compliance &amp; Advance Voucher</h3>
+                  <p class="text-[11px] text-slate-400">Official Field Record &amp; Payment Certificate</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="activeComplianceJob.set(null)"
+                class="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer"
+              >
+                <mat-icon class="text-[20px]">close</mat-icon>
+              </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5 text-xs text-slate-700">
+              <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+                <div>
+                  <span class="text-[11px] text-slate-500 block">Record Number:</span>
+                  <span class="font-mono font-bold text-slate-900">{{ job.id }}-ORCHARD-REC</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[11px] text-slate-500 block">Advance Receipt ID:</span>
+                  <span class="font-mono font-bold text-emerald-700">{{ job.paymentReceiptNumber || 'PENDING' }}</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-4 pb-3 border-b border-slate-100">
+                <div>
+                  <span class="text-slate-400 block text-[11px]">Grower / Orchard:</span>
+                  <div class="font-bold text-slate-900 text-sm">{{ job.farmName }}</div>
+                  <div class="text-slate-600">{{ job.clientName }} ({{ job.phone }})</div>
+                  <div class="text-emerald-700 font-medium">{{ job.villageName }} ({{ job.distanceKm }} km away)</div>
+                </div>
+
+                <div>
+                  <span class="text-slate-400 block text-[11px]">Acreage / Trees:</span>
+                  <div class="font-bold text-slate-900 text-sm">{{ job.kanals || (job.acreage * 8) }} Kanals ({{ job.acreage }} Acres)</div>
+                  <div class="text-slate-600">{{ job.cropType || job.appleTreeType }} &middot; {{ job.appleStage || 'In Season' }}</div>
+                </div>
+              </div>
+
+              <div class="space-y-2 pb-3 border-b border-slate-100">
+                <span class="font-bold text-slate-900 uppercase tracking-wide text-[11px] block">Chemical &amp; Rig Calibration</span>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">Product / Formulation:</span>
+                    <span class="font-semibold text-slate-900">{{ job.chemicalProduct }}</span>
+                  </div>
+                  <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">Agri Dept Registration:</span>
+                    <span class="font-mono font-semibold text-slate-900">{{ job.epaRegNumber || 'CIB-AGRI-1090' }}</span>
+                  </div>
+                  <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">Tankey Wash Volume:</span>
+                    <span class="font-mono font-semibold text-slate-900">{{ job.tankeySizeLiters }}L Tankey ({{ job.tankeysRequired }} Loads)</span>
+                  </div>
+                  <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">Equipment Rig:</span>
+                    <span class="font-semibold text-slate-900">{{ job.equipmentType }}</span>
+                  </div>
+                  <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">Advance Paid:</span>
+                    <span class="font-mono font-bold text-emerald-700">{{ sprayService.formatInr(job.advanceAmountPaid) }} ({{ job.paymentStatus }})</span>
+                  </div>
+                  <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">Operator License:</span>
+                    <span class="font-mono font-semibold text-slate-900">{{ job.applicatorLicenseId || 'VIL-KELLER-77' }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1 text-amber-900">
+                <span class="font-bold block text-[11px]">Worker Protection Standard (WPS) &amp; REI Notice</span>
+                <p class="text-[11px]">
+                  Restricted Entry Interval (REI) is 24 hours. Do not allow unprotected workers into treated apple block until 24 hours post-application.
+                </p>
+              </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+              <button
+                type="button"
+                (click)="printComplianceLog()"
+                class="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white border border-slate-300 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <mat-icon class="text-[16px]">print</mat-icon>
+                <span>Print Record</span>
+              </button>
+              <button
+                type="button"
+                (click)="activeComplianceJob.set(null)"
+                class="px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+              >
+                Close Record
+              </button>
+            </div>
+
+          </div>
+        </div>
+      }
+
+      <!-- NEW ORCHARD DISPATCH MODAL -->
+      @if (newJobModalOpen()) {
+        <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h3 class="text-sm font-bold text-slate-900">Dispatch New Orchard Spray Job</h3>
+              <button type="button" (click)="newJobModalOpen.set(false)" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+                <mat-icon class="text-[20px]">close</mat-icon>
+              </button>
+            </div>
+
+            <form [formGroup]="newJobForm" (ngSubmit)="submitNewJob()" class="p-6 overflow-y-auto space-y-4 text-xs">
+              
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="nj-client" class="block font-bold text-slate-700 mb-1">Grower Name *</label>
+                  <input id="nj-client" type="text" formControlName="clientName" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" />
+                </div>
+                <div>
+                  <label for="nj-farm" class="block font-bold text-slate-700 mb-1">Orchard Name *</label>
+                  <input id="nj-farm" type="text" formControlName="farmName" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="nj-phone" class="block font-bold text-slate-700 mb-1">Mobile Number *</label>
+                  <input id="nj-phone" type="tel" formControlName="phone" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-mono" />
+                </div>
+                <div>
+                  <label for="nj-village" class="block font-bold text-slate-700 mb-1">Village Location *</label>
+                  <select id="nj-village" formControlName="villageName" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                    @for (v of sprayService.villages(); track v.id) {
+                      <option [value]="v.name">{{ v.name }} ({{ v.distanceKm }} km)</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="nj-kanals" class="block font-bold text-slate-700 mb-1">Area in Kanals *</label>
+                  <input id="nj-kanals" type="number" formControlName="kanals" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-mono" />
+                </div>
+                <div>
+                  <label for="nj-date" class="block font-bold text-slate-700 mb-1">Target Date *</label>
+                  <input id="nj-date" type="date" formControlName="targetDate" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-mono" />
+                </div>
+              </div>
+
+              <div>
+                <label for="nj-equipment" class="block font-bold text-slate-700 mb-1">Rig Equipment</label>
+                <select id="nj-equipment" formControlName="equipmentType" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                  <option value="Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)">
+                    Tractor &amp; Trolley Tankey Sprayer (35-Bar HTP)
+                  </option>
+                  <option value="Tractor Mounted Orchard Spray Rig (Dual High-Pressure Spray Guns)">
+                    Tractor Mounted Spray Rig (Dual High-Pressure Guns)
+                  </option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="nj-advance" class="block font-bold text-slate-700 mb-1">Advance Amount Paid (₹)</label>
+                  <input id="nj-advance" type="number" formControlName="advanceAmount" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-mono" />
+                </div>
+                <div>
+                  <label for="nj-pay-method" class="block font-bold text-slate-700 mb-1">Payment Method</label>
+                  <select id="nj-pay-method" formControlName="paymentMethod" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                    <option value="UPI / Instant Bank Pay">UPI / Bank Pay</option>
+                    <option value="Credit/Debit Card">Credit/Debit Card</option>
+                    <option value="Cash Advance Voucher">Cash Voucher</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label for="nj-chem" class="block font-bold text-slate-700 mb-1">Chemical Product / Tank Formulation</label>
+                <input id="nj-chem" type="text" formControlName="chemicalProduct" placeholder="e.g. Mancozeb 75% WP + Calcium" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs" />
+              </div>
+
+              <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+                <button type="button" (click)="newJobModalOpen.set(false)" class="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                <button type="submit" [disabled]="newJobForm.invalid" class="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold disabled:opacity-50 cursor-pointer">Create Dispatch</button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      }
+
+      <!-- ADMIN STAFF & USER MANAGEMENT MODAL -->
+      @if (userMgmtModalOpen() && sprayService.currentUserRole() === 'ADMIN') {
+        <div class="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl border border-stone-200 shadow-2xl max-w-3xl w-full p-6 sm:p-8 space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
+            
+            <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                  <mat-icon class="text-xl">manage_accounts</mat-icon>
+                </div>
+                <div>
+                  <h3 class="font-bold text-stone-900 text-base">Staff &amp; User Account Management</h3>
+                  <p class="text-xs text-stone-500">
+                    Onboard and manage tractor drivers, growers, and depot staff accounts.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="userMgmtModalOpen.set(false); onboardError.set(''); onboardSuccess.set('')"
+                class="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-xl cursor-pointer"
+              >
+                <mat-icon class="text-base">close</mat-icon>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 border-b border-stone-200 pb-2 text-xs">
+              <button
+                type="button"
+                (click)="mgmtTab.set('directory')"
+                class="px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                [class]="mgmtTab() === 'directory' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'"
+              >
+                <mat-icon class="text-xs">people</mat-icon>
+                <span>Users &amp; Staff ({{ filteredUsers().length }})</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="mgmtTab.set('onboard'); onboardError.set(''); onboardSuccess.set('')"
+                class="px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                [class]="mgmtTab() === 'onboard' ? 'bg-emerald-800 text-white' : 'text-stone-600 hover:bg-stone-100'"
+              >
+                <mat-icon class="text-xs">person_add</mat-icon>
+                <span>+ Onboard Staff / Driver</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="mgmtTab.set('roles')"
+                class="px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                [class]="mgmtTab() === 'roles' ? 'bg-amber-800 text-white' : 'text-stone-600 hover:bg-stone-100'"
+              >
+                <mat-icon class="text-xs">badge</mat-icon>
+                <span>Dynamic Roles ({{ sprayService.dynamicRoles().length }})</span>
+              </button>
+            </div>
+
+            <!-- TAB 1: DIRECTORY -->
+            @if (mgmtTab() === 'directory') {
+              <div class="flex-1 overflow-y-auto space-y-3 pr-1 text-xs">
+                
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div class="relative flex-1">
+                    <input
+                      type="text"
+                      [value]="staffSearchQuery()"
+                      (input)="updateStaffSearch($event)"
+                      placeholder="Search users by name, email, phone, village, or role..."
+                      class="w-full pl-9 pr-8 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <mat-icon class="absolute left-2.5 top-2.5 text-stone-400 text-sm">search</mat-icon>
+                    @if (staffSearchQuery()) {
+                      <button
+                        type="button"
+                        (click)="staffSearchQuery.set(''); usersPage.set(1)"
+                        class="absolute right-2.5 top-2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                        aria-label="Clear user search"
+                      >
+                        <mat-icon class="text-sm">close</mat-icon>
+                      </button>
+                    }
+                  </div>
+
+                  <select
+                    [value]="staffRoleFilter()"
+                    (change)="onStaffRoleFilterChange($event)"
+                    aria-label="Filter users by role"
+                    class="px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs font-semibold text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  >
+                    <option value="ALL">All Roles ({{ sprayService.getAllKnownUsers().length }})</option>
+                    @for (roleName of sprayService.dynamicRoles(); track roleName) {
+                      <option [value]="roleName">{{ roleName }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="divide-y divide-stone-100 border border-stone-200 rounded-2xl overflow-hidden bg-white">
+                  @for (u of paginatedUsers(); track u.id) {
+                    <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-stone-50/70 transition-colors">
+                      <div class="flex items-center gap-3">
+                        <div
+                          class="w-8 h-8 rounded-xl font-bold flex items-center justify-center text-xs shrink-0"
+                          [class]="u.role === 'ADMIN' ? 'bg-amber-100 text-amber-900 font-mono' : u.role === 'DRIVER' ? 'bg-blue-100 text-blue-900' : 'bg-emerald-100 text-emerald-900'"
+                        >
+                          {{ u.name.substring(0, 2).toUpperCase() }}
+                        </div>
+                        <div>
+                          <div class="flex items-center gap-2">
+                            <strong class="text-stone-900 font-bold">{{ u.name }}</strong>
+                            <span
+                              class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+                              [class]="u.role === 'ADMIN' ? 'bg-amber-100 text-amber-900 border border-amber-300' : u.role === 'DRIVER' ? 'bg-blue-100 text-blue-900 border border-blue-200' : 'bg-emerald-100 text-emerald-900 border border-emerald-200'"
+                            >
+                              {{ u.role }}
+                            </span>
+                          </div>
+                          <div class="text-[11px] text-stone-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                            <span>{{ u.email }}</span>
+                            <span>&middot;</span>
+                            <span>{{ u.phone }}</span>
+                            @if (u.tractorModel) {
+                              <span>&middot;</span>
+                              <span class="text-blue-800 font-semibold">{{ u.tractorModel }} ({{ u.trolleyNumber }})</span>
+                            }
+                            @if (u.farmName) {
+                              <span>&middot;</span>
+                              <span class="text-emerald-800">{{ u.farmName }}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-2 shrink-0">
+                        @if (u.id.startsWith('USR-NEW-') || (u.id.startsWith('USR-') && u.role !== 'ADMIN')) {
+                          <button
+                            type="button"
+                            (click)="deleteStaff(u)"
+                            class="px-2.5 py-1 text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        } @else {
+                          <span class="text-[10px] font-mono text-stone-400">System Root</span>
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <div class="p-6 text-center text-stone-400 text-xs">
+                      No staff or grower accounts match your search or role filter.
+                    </div>
+                  }
+                </div>
+
+                <app-pagination-bar
+                  [totalItems]="filteredUsers().length"
+                  [currentPage]="safeUsersPage()"
+                  [pageSize]="usersPageSize()"
+                  [pageSizeOptions]="[5, 10, 20]"
+                  [compact]="true"
+                  itemLabel="accounts"
+                  selectId="admin-users-page-size"
+                  (pageChange)="usersPage.set($event)"
+                  (pageSizeChange)="onUsersPageSizeChange($event)"
+                />
+
+              </div>
+            }
+
+            <!-- TAB 2: ONBOARD STAFF / DRIVER -->
+            @if (mgmtTab() === 'onboard') {
+              <div class="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
+                
+                <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-[11px] text-emerald-950 flex items-start gap-2">
+                  <mat-icon class="text-sm text-emerald-700 shrink-0 mt-0.5">verified</mat-icon>
+                  <div>
+                    <strong>Authorized Staff Provisioning:</strong> Onboard new Tractor Drivers, Field Supervisors, Agronomists, or custom operational roles. Credentials are activated immediately.
+                  </div>
+                </div>
+
+                @if (onboardError()) {
+                  <div class="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl">
+                    {{ onboardError() }}
+                  </div>
+                }
+
+                @if (onboardSuccess()) {
+                  <div class="p-3 bg-emerald-100 border border-emerald-300 text-emerald-950 rounded-xl font-bold">
+                    {{ onboardSuccess() }}
+                  </div>
+                }
+
+                <form [formGroup]="staffForm" (ngSubmit)="onboardStaff()" class="space-y-3.5">
+                  
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label for="staff-role" class="block font-bold text-stone-700 mb-1">
+                        Select Staff Role *
+                      </label>
+                      <select
+                        id="staff-role"
+                        formControlName="role"
+                        class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      >
+                        @for (r of availableStaffRoles(); track r) {
+                          <option [value]="r">{{ r }}</option>
+                        }
+                      </select>
+                    </div>
+
+                    <div>
+                      <label for="staff-name" class="block font-bold text-stone-700 mb-1">
+                        Staff Full Name *
+                      </label>
+                      <input
+                        id="staff-name"
+                        type="text"
+                        formControlName="name"
+                        placeholder="e.g. Shabir Ahmad Bhat"
+                        class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label for="staff-email" class="block font-bold text-stone-700 mb-1">
+                        Staff Email (Login ID) *
+                      </label>
+                      <input
+                        id="staff-email"
+                        type="email"
+                        formControlName="email"
+                        placeholder="shabir@mgagro.in"
+                        class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label for="staff-phone" class="block font-bold text-stone-700 mb-1">
+                        Phone / WhatsApp *
+                      </label>
+                      <input
+                        id="staff-phone"
+                        type="tel"
+                        formControlName="phone"
+                        placeholder="+91 94190 22334"
+                        class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label for="staff-password" class="block font-bold text-stone-700 mb-1">
+                        Initial Password *
+                      </label>
+                      <input
+                        id="staff-password"
+                        type="text"
+                        formControlName="password"
+                        placeholder="driver123"
+                        class="w-full px-3 py-2 rounded-xl border border-stone-300 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  @if (staffForm.value.role === 'DRIVER') {
+                    <div class="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-3">
+                      <span class="font-bold text-blue-950 uppercase text-[10px] tracking-wider block">
+                        Tractor &amp; Trolley Equipment Assignment
+                      </span>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label for="staff-tractor" class="block font-bold text-stone-700 mb-1">Tractor Model</label>
+                          <input
+                            id="staff-tractor"
+                            type="text"
+                            formControlName="tractorModel"
+                            placeholder="Standard 4WD Orchard Rig"
+                            class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                        <div>
+                          <label for="staff-trolley" class="block font-bold text-stone-700 mb-1">Trolley License &amp; Capacity</label>
+                          <input
+                            id="staff-trolley"
+                            type="text"
+                            formControlName="trolleyNumber"
+                            placeholder="JK-03-TR-5541 (1,500L Tankey)"
+                            class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label for="staff-zone" class="block font-bold text-stone-700 mb-1">Assigned Operational Cluster</label>
+                        <input
+                          id="staff-zone"
+                          type="text"
+                          formControlName="assignedZone"
+                          placeholder="Core Service Belt (0-4 km)"
+                          class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                    </div>
+                  }
+
+                  <div class="pt-2 flex justify-end">
+                    <button
+                      type="submit"
+                      [disabled]="staffForm.invalid || isCreatingStaff()"
+                      class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <mat-icon class="text-sm">person_add</mat-icon>
+                      <span>{{ isCreatingStaff() ? 'Creating Staff Account...' : 'Complete Staff Onboarding' }}</span>
+                    </button>
+                  </div>
+
+                </form>
+
+              </div>
+            }
+
+            <!-- TAB 3: DYNAMIC ROLES -->
+            @if (mgmtTab() === 'roles') {
+              <div class="flex-1 overflow-y-auto space-y-4 pr-1 text-xs">
+                
+                <div class="space-y-3">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-stone-700">Registered Operational Roles ({{ filteredRoles().length }})</span>
+                    <div class="relative sm:w-56">
+                      <mat-icon class="absolute left-2.5 top-2 text-stone-400 text-sm">search</mat-icon>
+                      <input
+                        type="text"
+                        [value]="roleSearchQuery()"
+                        (input)="updateRoleSearch($event)"
+                        placeholder="Search roles..."
+                        class="w-full pl-8 pr-7 py-1.5 rounded-xl border border-stone-300 bg-stone-50 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      @if (roleSearchQuery()) {
+                        <button
+                          type="button"
+                          (click)="roleSearchQuery.set(''); rolesPage.set(1)"
+                          class="absolute right-2 top-1.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+                          aria-label="Clear role search"
+                        >
+                          <mat-icon class="text-sm">close</mat-icon>
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    @for (r of paginatedRoles(); track r) {
+                      <div
+                        class="px-3 py-2 rounded-xl text-xs font-mono font-bold border flex items-center justify-between gap-2"
+                        [class]="r === 'ADMIN' ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-stone-50 text-stone-800 border-stone-200'"
+                      >
+                        <span class="flex items-center gap-1.5">
+                          <mat-icon class="text-xs">{{ r === 'ADMIN' ? 'security' : 'badge' }}</mat-icon>
+                          <span>{{ r }}</span>
+                        </span>
+                        <span class="text-[10px] font-sans font-semibold text-stone-500">
+                          {{ countUsersInRole(r) }} users
+                        </span>
+                      </div>
+                    } @empty {
+                      <div class="col-span-2 text-center py-4 text-stone-400">
+                        No dynamic roles match "{{ roleSearchQuery() }}".
+                      </div>
+                    }
+                  </div>
+
+                  <app-pagination-bar
+                    [totalItems]="filteredRoles().length"
+                    [currentPage]="safeRolesPage()"
+                    [pageSize]="rolesPageSize()"
+                    [pageSizeOptions]="[4, 8, 12]"
+                    [compact]="true"
+                    itemLabel="roles"
+                    selectId="admin-roles-page-size"
+                    (pageChange)="rolesPage.set($event)"
+                    (pageSizeChange)="onRolesPageSizeChange($event)"
+                  />
+                </div>
+
+                <div class="p-4 bg-stone-50 rounded-2xl border border-stone-200 space-y-3">
+                  <span class="font-bold text-stone-800 text-xs block">Add New Dynamic System Role</span>
+                  <p class="text-[11px] text-stone-600">
+                    Create new specialized roles for internal depot staff (e.g. SPRAY_OPERATOR, DEPOT_MANAGER, QUALITY_INSPECTOR).
+                  </p>
+
+                  @if (roleModalError()) {
+                    <div class="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs">
+                      {{ roleModalError() }}
+                    </div>
+                  }
+
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="text"
+                      #newRoleInput
+                      placeholder="e.g. QUALITY_INSPECTOR, TANK_TECHNICIAN"
+                      class="flex-1 px-3.5 py-2 text-xs rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 uppercase font-mono"
+                      (keydown.enter)="addRole(newRoleInput.value, newRoleInput); $event.preventDefault()"
+                    />
+                    <button
+                      type="button"
+                      (click)="addRole(newRoleInput.value, newRoleInput)"
+                      class="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Add Role
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+            }
+
+            <div class="flex justify-end pt-3 border-t border-stone-100">
+              <button
+                type="button"
+                (click)="userMgmtModalOpen.set(false); onboardError.set(''); onboardSuccess.set('')"
+                class="py-2 px-4 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs cursor-pointer"
+              >
+                Close Console
+              </button>
+            </div>
+
+          </div>
+        </div>
+      }
+
+    </div>

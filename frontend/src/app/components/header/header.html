@@ -1,0 +1,511 @@
+<header class="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-40 transition-all">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between gap-8 h-16">
+          
+          <!-- Brand Identity (Single-Line Wordmark) -->
+          <a
+            href="javascript:void(0)"
+            (click)="onBrandClick()"
+            class="flex items-center gap-2.5 text-stone-900 focus:outline-none whitespace-nowrap shrink-0"
+          >
+            <img
+              src="/src/assets/images/gm_agrotech_logo_1796634086147.jpg"
+              alt="G&M Agrotech Solutions logo"
+              class="w-9 h-9 rounded-lg object-cover border border-stone-200 shadow-2xs shrink-0"
+              referrerpolicy="no-referrer"
+            />
+            <span class="tracking-tight text-stone-900 font-extrabold text-base sm:text-lg whitespace-nowrap shrink-0">G&amp;M Agrotech Solutions</span>
+          </a>
+
+          <!-- Navigation Links (4-5 concise single-line links) -->
+          <nav class="hidden lg:flex items-center gap-6">
+            @if (!sprayService.isLoggedIn()) {
+              <button
+                type="button"
+                (click)="setTab('home')"
+                class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                [class]="sprayService.activeTab() === 'home' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+              >
+                Overview
+              </button>
+
+              <button
+                type="button"
+                (click)="setTab('about')"
+                class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                [class]="sprayService.activeTab() === 'about' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+              >
+                Fleet
+              </button>
+
+              <button
+                type="button"
+                (click)="setTab('rates')"
+                class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                [class]="sprayService.activeTab() === 'rates' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+              >
+                Rates (₹)
+              </button>
+
+              <button
+                type="button"
+                (click)="setTab('contact')"
+                class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                [class]="sprayService.activeTab() === 'contact' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+              >
+                Contact
+              </button>
+
+            } @else {
+              @if (sprayService.currentUserRole() === 'GROWER') {
+                <button
+                  type="button"
+                  (click)="setTab('grower-bookings')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'grower-bookings' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  My Bookings
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('orchard-map')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'orchard-map' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Orchard Map
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('calculator')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'calculator' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Tankey Calculator
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('subscription')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'subscription' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Season Pass
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('rates')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'rates' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Rates (₹)
+                </button>
+              }
+
+              @if (sprayService.currentUserRole() === 'DRIVER') {
+                <button
+                  type="button"
+                  (click)="setTab('driver-bookings')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'driver-bookings' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Assigned Runs
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('driver')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'driver' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Spray Logs
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('calculator')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'calculator' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Tankey Mix
+                </button>
+              }
+
+              @if (sprayService.currentUserRole() === 'ADMIN' || sprayService.currentUserRole() === 'SUPERVISOR') {
+                <button
+                  type="button"
+                  (click)="setTab('dispatch')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'dispatch' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Dispatch
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('driver')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'driver' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Fleet Rigs
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('subscription')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'subscription' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Ledgers
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('rates')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'rates' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Rates (₹)
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setTab('advisor')"
+                  class="py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2"
+                  [class]="sprayService.activeTab() === 'advisor' ? 'text-stone-900 border-emerald-700 font-bold' : 'text-stone-600 border-transparent hover:text-stone-900'"
+                >
+                  Agronomist
+                </button>
+              }
+            }
+          </nav>
+
+          <!-- Right Action Zone -->
+          <div class="flex items-center gap-3 shrink-0">
+            
+            <!-- Authenticated Grower Booking CTA -->
+            @if (sprayService.isLoggedIn() && (sprayService.currentUserRole() === 'GROWER' || sprayService.currentUserRole() === 'ADMIN')) {
+              <button
+                type="button"
+                (click)="sprayService.openBookingModal()"
+                class="px-3.5 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <mat-icon class="text-sm">event_available</mat-icon>
+                <span>Book Spray Run</span>
+              </button>
+            }
+
+            @if (!sprayService.isLoggedIn()) {
+              <button
+                type="button"
+                (click)="setTab('login')"
+                class="px-3 py-2 text-xs font-semibold text-stone-700 hover:text-stone-950 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Sign In
+              </button>
+
+              <button
+                type="button"
+                (click)="setTab('register')"
+                class="hidden sm:inline-flex px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Register
+              </button>
+
+            } @else {
+              <!-- Authenticated State -->
+
+              <!-- Notification Drawer Bell -->
+              <div class="relative">
+                <button
+                  type="button"
+                  (click)="notifOpen.set(!notifOpen())"
+                  class="p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors relative flex items-center justify-center focus:outline-none cursor-pointer"
+                  title="Orchard Alerts"
+                  aria-label="Orchard Alerts"
+                >
+                  <mat-icon class="text-xl">notifications_none</mat-icon>
+                  @if (sprayService.unreadNotificationCount() > 0) {
+                    <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-emerald-600 rounded-full ring-2 ring-white"></span>
+                  }
+                </button>
+
+                <!-- Notifications Panel -->
+                @if (notifOpen()) {
+                  <div class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-stone-200 shadow-xl p-4 z-50 text-xs space-y-3 animate-in fade-in duration-100">
+                    <div class="flex items-center justify-between border-b border-stone-100 pb-2">
+                      <div class="flex items-center gap-2 font-bold text-stone-900">
+                        <mat-icon class="text-emerald-800 text-sm">notifications</mat-icon>
+                        <span>Dispatch &amp; Booking Alerts</span>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="sprayService.markAllNotificationsAsRead()"
+                        class="text-[11px] text-emerald-800 hover:underline font-semibold cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    </div>
+
+                    <!-- Search & Filter inside Notification Popover -->
+                    <div class="flex items-center gap-2">
+                      <div class="relative flex-1">
+                        <mat-icon class="absolute left-2 top-1.5 text-stone-400 text-sm">search</mat-icon>
+                        <input
+                          type="text"
+                          [value]="notifSearch()"
+                          (input)="onNotifSearch($event)"
+                          placeholder="Search alerts..."
+                          class="w-full pl-7 pr-6 py-1 rounded-lg border border-stone-200 bg-stone-50 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        />
+                        @if (notifSearch()) {
+                          <button
+                            type="button"
+                            (click)="notifSearch.set(''); notifPage.set(1)"
+                            class="absolute right-1.5 top-1 text-stone-400 hover:text-stone-700 cursor-pointer"
+                            aria-label="Clear notification search"
+                          >
+                            <mat-icon class="text-xs">close</mat-icon>
+                          </button>
+                        }
+                      </div>
+                      <select
+                        [value]="notifFilter()"
+                        (change)="onNotifFilterChange($event)"
+                        aria-label="Filter notifications"
+                        class="px-2 py-1 rounded-lg border border-stone-200 bg-stone-50 text-[11px] font-semibold text-stone-700 focus:outline-none cursor-pointer"
+                      >
+                        <option value="ALL">All</option>
+                        <option value="UNREAD">Unread</option>
+                        <option value="Confirmed Available">Confirmed</option>
+                        <option value="Waitlist (Date Full)">Waitlist</option>
+                      </select>
+                    </div>
+
+                    <div class="max-h-72 overflow-y-auto space-y-2 pr-1">
+                      @for (n of paginatedNotifications(); track n.id) {
+                        <button
+                          type="button"
+                          (click)="sprayService.openNotificationModal(n); notifOpen.set(false)"
+                          class="p-3 rounded-xl border transition-all cursor-pointer hover:border-stone-400 text-left w-full block bg-stone-50/70 border-stone-200"
+                        >
+                          <div class="flex items-center justify-between text-[11px] mb-1 font-bold text-stone-900">
+                            <span>{{ n.growerName }}</span>
+                            <span class="text-[10px] font-semibold text-emerald-800">{{ n.status }}</span>
+                          </div>
+                          <p class="text-stone-600 text-[11px] line-clamp-2 leading-relaxed">{{ n.message }}</p>
+                          <div class="text-[10px] text-stone-400 mt-1.5 pt-1 border-t border-stone-200/60 font-mono">
+                            {{ n.targetDate }} &middot; {{ n.timeSlot }}
+                          </div>
+                        </button>
+                      } @empty {
+                        <div class="py-5 text-center text-stone-400 text-[11px]">
+                          No alerts match your search.
+                        </div>
+                      }
+                    </div>
+
+                    <app-pagination-bar
+                      [totalItems]="filteredNotifications().length"
+                      [currentPage]="safeNotifPage()"
+                      [pageSize]="notifPageSize()"
+                      [pageSizeOptions]="[3, 5, 10]"
+                      [compact]="true"
+                      itemLabel="alerts"
+                      selectId="notif-page-size"
+                      (pageChange)="notifPage.set($event)"
+                      (pageSizeChange)="onNotifPageSizeChange($event)"
+                    />
+                  </div>
+                }
+              </div>
+
+              <!-- User Profile & Sign Out -->
+              <div class="flex items-center gap-2 pl-2 sm:pl-3 border-l border-stone-200">
+                <!-- User Avatar Circle -->
+                <div class="w-8 h-8 rounded-full bg-stone-900 text-emerald-300 flex items-center justify-center font-bold text-xs select-none">
+                  {{ userInitials() }}
+                </div>
+
+                <div class="hidden md:flex flex-col text-left leading-tight">
+                  <span class="text-xs font-bold text-stone-900 truncate max-w-[130px]">
+                    {{ sprayService.currentUser()?.name || 'Grower' }}
+                  </span>
+                  <span class="text-[10px] text-stone-500 font-medium">
+                    {{ formatRoleTitle(sprayService.currentUserRole()) }}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  (click)="confirmLogout()"
+                  class="p-1.5 text-stone-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer ml-1"
+                  title="Sign Out"
+                  aria-label="Sign Out"
+                >
+                  <mat-icon class="text-lg">logout</mat-icon>
+                </button>
+              </div>
+            }
+
+            <!-- Mobile Menu Toggle -->
+            <button
+              type="button"
+              (click)="mobileOpen.set(!mobileOpen())"
+              class="lg:hidden p-2 text-stone-600 hover:text-stone-900 rounded-lg focus:outline-none"
+              aria-label="Toggle navigation menu"
+            >
+              <mat-icon>{{ mobileOpen() ? 'close' : 'menu' }}</mat-icon>
+            </button>
+
+          </div>
+        </div>
+
+        <!-- Mobile Drawer -->
+        @if (mobileOpen()) {
+          <div class="lg:hidden py-4 border-t border-stone-200 flex flex-col gap-1 text-xs">
+            @if (!sprayService.isLoggedIn()) {
+              <button
+                type="button"
+                (click)="setTab('home'); mobileOpen.set(false)"
+                class="text-left px-3.5 py-2.5 font-semibold text-stone-800 hover:bg-stone-50 rounded-lg"
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                (click)="setTab('about'); mobileOpen.set(false)"
+                class="text-left px-3.5 py-2.5 font-semibold text-stone-800 hover:bg-stone-50 rounded-lg"
+              >
+                Rig Fleet &amp; Specs
+              </button>
+              <button
+                type="button"
+                (click)="setTab('rates'); mobileOpen.set(false)"
+                class="text-left px-3.5 py-2.5 font-semibold text-stone-800 hover:bg-stone-50 rounded-lg"
+              >
+                Tariffs (₹)
+              </button>
+              <button
+                type="button"
+                (click)="setTab('contact'); mobileOpen.set(false)"
+                class="text-left px-3.5 py-2.5 font-semibold text-stone-800 hover:bg-stone-50 rounded-lg"
+              >
+                Depot Hotline
+              </button>
+              <button
+                type="button"
+                (click)="setTab('register'); mobileOpen.set(false)"
+                class="text-left px-3.5 py-2.5 font-bold text-stone-900 bg-stone-100 rounded-lg mt-2"
+              >
+                Register Orchard Account
+              </button>
+              <button
+                type="button"
+                (click)="setTab('login'); mobileOpen.set(false)"
+                class="text-left px-3.5 py-2.5 font-bold text-white bg-stone-900 rounded-lg mt-1"
+              >
+                Sign In
+              </button>
+            } @else {
+              @if (sprayService.currentUserRole() === 'GROWER') {
+                <button
+                  type="button"
+                  (click)="setTab('grower-bookings'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 font-bold text-stone-900 bg-stone-100 rounded-lg"
+                >
+                  My Orchard Bookings
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('orchard-map'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Orchard Spray Map
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('calculator'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Tankey Calculator
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('subscription'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Season Pass &amp; Ledgers
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('rates'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Rates (₹)
+                </button>
+              }
+
+              @if (sprayService.currentUserRole() === 'DRIVER') {
+                <button
+                  type="button"
+                  (click)="setTab('driver-bookings'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 font-bold text-stone-900 bg-stone-100 rounded-lg"
+                >
+                  My Assigned Runs
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('driver'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Tractor Rig &amp; Pressure Logs
+                </button>
+              }
+
+              @if (sprayService.currentUserRole() === 'ADMIN' || sprayService.currentUserRole() === 'SUPERVISOR') {
+                <button
+                  type="button"
+                  (click)="setTab('dispatch'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 font-bold text-stone-900 bg-stone-100 rounded-lg"
+                >
+                  Daily Dispatch Manifest
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('driver'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Fleet Rigs
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('subscription'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Orchard Ledgers
+                </button>
+                <button
+                  type="button"
+                  (click)="setTab('rates'); mobileOpen.set(false)"
+                  class="text-left px-3.5 py-2.5 text-stone-700 hover:bg-stone-50 rounded-lg"
+                >
+                  Rate Card (₹)
+                </button>
+              }
+
+              <button
+                type="button"
+                (click)="confirmLogout(); mobileOpen.set(false)"
+                class="text-left px-3.5 py-2.5 font-bold text-red-700 hover:bg-red-50 rounded-lg mt-3 border-t border-stone-200 cursor-pointer"
+              >
+                Sign Out
+              </button>
+            }
+          </div>
+        }
+
+      </div>
+    </header>

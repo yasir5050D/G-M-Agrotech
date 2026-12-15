@@ -1,0 +1,259 @@
+// G&M Agrotech Solutions — PostgreSQL Database Schema (Prisma ORM)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  DRIVER
+  GROWER
+  SUPERVISOR
+  AGRONOMIST
+}
+
+enum SprayServiceOption {
+  SELF_SPRAY
+  OPERATOR_SPRAY
+}
+
+enum AppleTreeType {
+  TRADITIONAL_TALL
+  SEMI_DWARF
+  HIGH_DENSITY_TRELLIS
+}
+
+enum JobStatus {
+  QUOTE_PENDING
+  BOOKING_REQUESTED_AND_CONFIRMED
+  ADVANCE_PAID_AND_SCHEDULED
+  TANKEY_FILLING_AND_EN_ROUTE
+  COMPLETED
+  INVOICED_AND_FULLY_PAID
+  WAITLIST_CAPACITY_FULL
+}
+
+enum PaymentStatus {
+  UNPAID
+  ADVANCE_DEPOSIT_30_PERCENT
+  ADVANCE_DEPOSIT_50_PERCENT
+  FULLY_PAID_100_PERCENT
+}
+
+enum DriverStatus {
+  AVAILABLE
+  ON_SPRAY_RUN
+  OFF_DUTY
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  RESOLVED
+}
+
+model RoleDefinition {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id            String         @id @default(cuid())
+  firebaseUid   String?        @unique
+  email         String         @unique
+  passwordHash  String?
+  phone         String
+  fullName      String
+  role          UserRole       @default(GROWER)
+  customRole    String?
+  villageName   String?
+  farmName      String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  driverProfile DriverProfile?
+  bookings      Booking[]      @relation("GrowerBookings")
+
+  @@index([role])
+  @@index([phone])
+}
+
+model DriverProfile {
+  id                 String           @id @default(cuid())
+  userId             String           @unique
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rigLabel           String           // e.g. "1,500L Standard Orchard Rig"
+  trolleyNumber      String           // e.g. "JK-03-TR-4421"
+  tankeyCapacity     Int              @default(1500)
+  pumpType           String           @default("Triple Piston HTP 35-Bar")
+  experienceYears    Int              @default(5)
+  assignedZone       String           @default("Central Orchard Belt")
+  status             DriverStatus     @default(AVAILABLE)
+  rating             Float            @default(4.9)
+  completedJobsCount Int              @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  assignedBookings   Booking[]        @relation("DriverAssignedBookings")
+  sprayLogs          DriverSprayLog[]
+
+  @@index([status])
+}
+
+model RateCard {
+  id                           String   @id @default("current_rates")
+  currency                     String   @default("INR")
+  currencySymbol               String   @default("₹")
+
+  // Self Spray Pricing (₹1.75 / Litre)
+  ratePerLiterInr              Float    @default(1.75)
+  ratePer1000LTankeyInr        Float    @default(1750.0)
+  ratePer1500LTankeyInr        Float    @default(2625.0)
+  ratePer2000LTankeyInr        Float    @default(3500.0)
+
+  // Our Person Spraying Pricing (₹3.00 / Litre)
+  operatorRatePerLiterInr      Float    @default(3.00)
+  operatorRatePer1000LTankeyInr Float   @default(3000.0)
+  operatorRatePer1500LTankeyInr Float   @default(4500.0)
+  operatorRatePer2000LTankeyInr Float   @default(6000.0)
+
+  // Tree & Kanal Benchmarks
+  ratePerTraditionalTreeInr    Float    @default(20.0)
+  ratePerSemiDwarfTreeInr      Float    @default(14.0)
+  ratePerHighDensityTreeInr    Float    @default(9.0)
+  ratePerKanalInr              Float    @default(2200.0)
+
+  // Logistics & Operations
+  pipeLabor200mInr             Float    @default(150.0)
+  pipeLabor300mInr             Float    @default(300.0)
+  waterAssistanceInr           Float    @default(250.0)
+  freeZoneRadiusKm             Float    @default(4.0)
+  mobilizationPerKmBeyond4Km   Float    @default(120.0)
+  advanceDepositPercent        Float    @default(30.0)
+  maxDailyBookingsLimit        Int      @default(4)
+
+  updatedAt                    DateTime @updatedAt
+  updatedBy                    String?
+}
+
+model Booking {
+  id                   String             @id @default(cuid())
+  bookingNumber        String             @unique
+  growerUserId         String?
+  growerUser           User?              @relation("GrowerBookings", fields: [growerUserId], references: [id], onDelete: SetNull)
+  growerName           String
+  farmName             String
+  phone                String
+  email                String?
+  villageName          String
+  distanceKm           Float              @default(1.0)
+  appleTreeType        AppleTreeType      @default(TRADITIONAL_TALL)
+  appleStage           String
+  appleVariety         String
+  kanals               Float              @default(10.0)
+  treeCount            Int                @default(200)
+  tankeySizeLiters     Int                @default(1500)
+  tankeysRequired      Int                @default(3)
+  sprayServiceOption   SprayServiceOption @default(SELF_SPRAY)
+  hosePipeLengthMeters Int                @default(200)
+  treatmentType        String
+  targetDate           String             // YYYY-MM-DD
+  preferredTimeSlot    String             @default("Early Morning (06:00 - 09:00)")
+  slotNumber           Int?               // 1 to 4 daily capacity
+  status               JobStatus          @default(BOOKING_REQUESTED_AND_CONFIRMED)
+
+  currency             String             @default("INR")
+  estimatedCostInr     Float
+  advanceAmountPaidInr Float              @default(0.0)
+  paymentStatus        PaymentStatus      @default(UNPAID)
+  paymentMethod        String?
+  receiptNumber        String?
+
+  assignedDriverId     String?
+  assignedDriver       DriverProfile?     @relation("DriverAssignedBookings", fields: [assignedDriverId], references: [id], onDelete: SetNull)
+
+  chemicalProduct      String
+  dosagePer100Liters   String             @default("250g / 100L water")
+  sprayGunType         String             @default("Dual Ceramic High-Pressure Gun (35 Bar)")
+  driverNotes          String?
+  growerRemarks        String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  sprayLogs            DriverSprayLog[]
+  notifications        Notification[]
+
+  @@index([targetDate])
+  @@index([status])
+  @@index([growerUserId])
+  @@index([assignedDriverId])
+}
+
+model DriverSprayLog {
+  id                       String        @id @default(cuid())
+  bookingId                String
+  booking                  Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  driverId                 String
+  driver                   DriverProfile @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  actualTankeysPumped      Int
+  operatingBarPressure     Float
+  hoseLengthDeployedMeters Int
+  dieselConsumedLitres     Float?
+  chemicalsAppliedSummary  String?
+  notes                    String?
+  completedAt              DateTime      @default(now())
+
+  @@index([bookingId])
+  @@index([driverId])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  bookingId   String?
+  booking     Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  recipient   String
+  phone       String
+  targetDate  String
+  slotNumber  Int?
+  isAvailable Boolean  @default(true)
+  title       String
+  message     String
+  status      String   @default("Confirmed Available")
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([phone])
+  @@index([targetDate])
+}
+
+model Inquiry {
+  id        String        @id @default(cuid())
+  name      String
+  phone     String
+  village   String
+  kanals    Int?
+  subject   String
+  message   String?
+  status    InquiryStatus @default(NEW)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model Feedback {
+  id            String   @id @default(cuid())
+  growerName    String
+  villageName   String
+  rating        Int      @default(5)
+  reviewText    String
+  treatmentDone String
+  tankeyCount   Int      @default(2)
+  createdAt     DateTime @default(now())
+}

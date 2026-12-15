@@ -1,0 +1,181 @@
+<div class="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+  
+  <!-- Header -->
+  <app-header />
+
+  <!-- Main Viewport Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12">
+    @switch (sprayService.activeTab()) {
+      @case ('home') { <app-home-view /> }
+      @case ('about') { <app-about-view /> }
+      @case ('contact') { <app-contact-view /> }
+      @case ('register') { <app-register-view /> }
+      @case ('login') { <app-login-view /> }
+      @case ('grower-bookings') { <app-grower-bookings-view /> }
+      @case ('driver-bookings') { <app-driver-view /> }
+      @case ('portal') { <app-portal-view /> }
+      @case ('rates') { <app-rates-view /> }
+      @case ('driver') { <app-driver-view /> }
+      @case ('calculator') { <app-calculator-view /> }
+      @case ('dispatch') { <app-dispatch-view /> }
+      @case ('subscription') { <app-subscription-view /> }
+      @case ('advisor') { <app-advisor-view /> }
+      @case ('startup') { <app-startup-view /> }
+      @case ('orchard-map') { <app-orchard-map-view /> }
+      @default { <app-home-view /> }
+    }
+  </main>
+
+  <!-- Quiet Footer -->
+  <footer class="bg-white border-t border-stone-200 mt-auto py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
+        <div class="flex items-center gap-2.5">
+          <img
+            src="/src/assets/images/gm_agrotech_logo_1796634086147.jpg"
+            alt="G&M Agrotech Solutions logo"
+            class="w-7 h-7 rounded-md object-cover border border-stone-200 shrink-0"
+            referrerpolicy="no-referrer"
+          />
+          <span class="font-bold text-stone-900">G&amp;M Agrotech Solutions</span>
+        </div>
+
+        <div class="text-stone-400">
+          &copy; 2026 G&amp;M Agrotech Solutions
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- GLOBAL ON-DEMAND BOOKING DIALOG (OPENS INSTANTLY AS A MODAL) -->
+  @if (sprayService.bookingModalOpen()) {
+    <app-booking-modal />
+  }
+
+  <!-- GROWER NOTIFICATION MODAL (INSTANT AVAILABILITY CONFIRMATION) -->
+  @if (sprayService.activeNotificationModal(); as notif) {
+    <div class="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-lg w-full border border-stone-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        
+        <!-- Header Banner -->
+        <div
+          class="p-6 text-white"
+          [class]="notif.isAvailable ? 'bg-stone-900' : 'bg-stone-900'"
+        >
+          <div class="flex items-center justify-between mb-3">
+            <span
+              class="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border"
+              [class]="notif.isAvailable ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-amber-950 text-amber-300 border-amber-700'"
+            >
+              {{ notif.isAvailable ? 'Confirmed Available' : 'Date Capacity Full (4/4)' }}
+            </span>
+            <button
+              (click)="sprayService.closeNotificationModal()"
+              class="p-1 text-stone-400 hover:text-white rounded-lg cursor-pointer"
+              aria-label="Close notification"
+            >
+              <mat-icon class="text-[20px]">close</mat-icon>
+            </button>
+          </div>
+
+          <div class="flex items-start gap-3">
+            <div
+              class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
+              [class]="notif.isAvailable ? 'bg-emerald-800 text-white border-emerald-700' : 'bg-stone-800 text-amber-400 border-stone-700'"
+            >
+              <mat-icon class="text-[24px]">{{ notif.isAvailable ? 'check_circle' : 'event_busy' }}</mat-icon>
+            </div>
+            <div>
+              <h3 class="text-base sm:text-lg font-black text-white leading-snug">
+                {{ notif.isAvailable ? 'Tractor Spray Slot Reserved' : 'Daily Capacity Limit Reached' }}
+              </h3>
+              <p class="text-xs text-stone-300 mt-0.5">
+                {{ notif.isAvailable ? 'Grower availability verified for tractor trolley rig' : 'Added to priority waitlist for this calendar date' }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Body Details -->
+        <div class="p-6 space-y-4 text-xs">
+          
+          <!-- Key Meta Card -->
+          <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-200/70">
+              <span class="font-bold text-slate-900 text-sm">{{ notif.growerName }}</span>
+              <span class="text-emerald-700 font-mono font-bold">{{ notif.jobId }}</span>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
+              <div>
+                <span class="text-slate-400 block text-[10px]">Target Date:</span>
+                <span class="font-bold text-slate-800">{{ notif.targetDate }}</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block text-[10px]">Time Slot:</span>
+                <span class="font-semibold text-slate-800">{{ notif.timeSlot }}</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block text-[10px]">Orchard Village:</span>
+                <span class="font-semibold text-slate-800">{{ notif.villageName }}</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block text-[10px]">Daily Slot Status:</span>
+                @if (notif.isAvailable) {
+                  <span class="font-bold text-emerald-700">Slot #{{ notif.slotNumber }} of 4 Reserved</span>
+                } @else {
+                  <span class="font-bold text-amber-700">Waitlist (4/4 filled)</span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Notification Message Preview (SMS / WhatsApp Dispatch) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-700 text-[11px] uppercase tracking-wide">
+                Dispatched Grower Notification Alert
+              </span>
+              <span class="text-[10px] text-slate-400">Sent via In-App / SMS</span>
+            </div>
+            <div class="p-3 bg-slate-900 text-emerald-300 font-mono text-[11px] rounded-xl border border-slate-800 leading-relaxed break-words whitespace-pre-wrap select-all">
+              {{ notif.message }}
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="pt-2 flex flex-col sm:flex-row items-center gap-2">
+            <a
+              [href]="sprayService.generateWhatsAppUrl(notif)"
+              target="_blank"
+              class="w-full sm:flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+            >
+              <mat-icon class="text-[18px]">chat</mat-icon>
+              <span>Send via WhatsApp</span>
+            </a>
+
+            <button
+              type="button"
+              (click)="copyNotification(notif.message)"
+              class="w-full sm:w-auto py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <mat-icon class="text-[18px]">content_copy</mat-icon>
+              <span>Copy Alert</span>
+            </button>
+
+            <button
+              type="button"
+              (click)="sprayService.closeNotificationModal()"
+              class="w-full sm:w-auto py-2.5 px-3 text-slate-500 hover:text-slate-800 font-medium"
+            >
+              Done
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  }
+
+</div>

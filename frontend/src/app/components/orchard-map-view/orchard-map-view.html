@@ -1,0 +1,659 @@
+<div class="space-y-6">
+      <!-- Page Header -->
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-stone-200 pb-5">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-800">
+            G&amp;M Agrotech Solutions &middot; Spatial Orchard Monitor
+          </p>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight mt-1">
+            Orchard Block Spray Map
+          </h1>
+          <p class="text-xs sm:text-sm text-stone-600 mt-1 max-w-2xl">
+            Interactive block-by-block spatial view across local apple orchards. Inspect live spray readiness,
+            tractor hose reach from staging lanes, and chronological chemical application history.
+          </p>
+        </div>
+
+        <!-- View Mode & Layer Controls -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div class="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1">
+            <button
+              type="button"
+              (click)="mapMode.set('status')"
+              class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              [class]="mapMode() === 'status' ? 'bg-white text-stone-900 shadow-xs font-bold' : 'text-stone-600 hover:text-stone-900'"
+            >
+              <mat-icon class="text-[16px]">layers</mat-icon>
+              <span>Live Status</span>
+            </button>
+            <button
+              type="button"
+              (click)="mapMode.set('frequency')"
+              class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              [class]="mapMode() === 'frequency' ? 'bg-white text-stone-900 shadow-xs font-bold' : 'text-stone-600 hover:text-stone-900'"
+            >
+              <mat-icon class="text-[16px]">gradient</mat-icon>
+              <span>Spray Frequency</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            (click)="showHoseRadius.set(!showHoseRadius())"
+            class="px-3 py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            [class]="showHoseRadius() ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'"
+          >
+            <mat-icon class="text-[16px]">radar</mat-icon>
+            <span>250m Hose Reach</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Column Hairline KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 bg-white rounded-2xl border border-stone-200 divide-y lg:divide-y-0 lg:divide-x divide-stone-200 overflow-hidden">
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            Mapped Orchard Grid
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span class="text-2xl font-extrabold text-stone-900 font-mono tabular-nums">
+              {{ kpiSummary().totalBlocks }} Blocks
+            </span>
+            <span class="text-xs text-stone-500 font-mono tabular-nums">
+              {{ kpiSummary().totalKanals }} Kanals
+            </span>
+          </div>
+          <div class="text-[11px] text-stone-500 mt-1 font-mono tabular-nums">
+            {{ kpiSummary().totalTrees }} trees monitored
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            Protected / Completed
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span class="text-2xl font-extrabold text-emerald-800 font-mono tabular-nums">
+              {{ kpiSummary().completedCount }}
+            </span>
+            <span class="text-xs text-stone-500 font-mono tabular-nums">
+              ({{ kpiSummary().completedKanals }} Kanals)
+            </span>
+          </div>
+          <div class="text-[11px] text-emerald-800 font-medium mt-1">
+            {{ kpiSummary().totalRoundsLogged }} total spray runs logged
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            Active &amp; Scheduled
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span class="text-2xl font-extrabold text-sky-800 font-mono tabular-nums">
+              {{ kpiSummary().activeScheduledCount }}
+            </span>
+            <span class="text-xs text-stone-500">blocks queued</span>
+          </div>
+          <div class="text-[11px] text-stone-500 mt-1">
+            Tractor HTP rigs assigned
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            Spray Due / Weather Hold
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span class="text-2xl font-extrabold text-rose-700 font-mono tabular-nums">
+              {{ kpiSummary().attentionCount }}
+            </span>
+            <span class="text-xs text-stone-500">blocks need window</span>
+          </div>
+          <div class="text-[11px] text-stone-500 mt-1">
+            Live wind: {{ sprayService.liveWeather().windSpeedMph }} MPH ({{ sprayService.liveWeather().driftRisk }})
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Search Bar -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          @for (opt of statusFilters(); track opt.value) {
+            <button
+              type="button"
+              (click)="statusFilter.set(opt.value)"
+              class="px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              [class]="statusFilter() === opt.value
+                ? 'bg-stone-900 text-white border-stone-900'
+                : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'"
+            >
+              <span>{{ opt.label }}</span>
+              <span class="font-mono text-[11px] opacity-75">({{ opt.count }})</span>
+            </button>
+          }
+        </div>
+
+        <div class="relative w-full md:w-72">
+          <mat-icon class="absolute left-3 top-2 text-stone-400 text-[18px]">search</mat-icon>
+          <input
+            type="text"
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+            placeholder="Search block, cultivar, village..."
+            class="w-full pl-9 pr-8 py-1.5 text-xs bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700"
+          />
+          @if (searchQuery()) {
+            <button
+              type="button"
+              (click)="searchQuery.set('')"
+              class="absolute right-2.5 top-1.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+              aria-label="Clear block search"
+            >
+              <mat-icon class="text-[16px]">close</mat-icon>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Main Spatial Workspace: 8-Col D3 Map + 4-Col Inspector Drawer -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 8 Columns: D3.js Orchard Spatial Map Canvas -->
+        <section class="lg:col-span-8 bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70">
+            <div class="flex items-center gap-2 text-xs font-bold text-stone-900">
+              <mat-icon class="text-[18px] text-emerald-800">map</mat-icon>
+              <span>Orchard Block Survey Grid (1,865m – 1,965m ASL)</span>
+            </div>
+            <div class="text-[11px] text-stone-500 font-mono tabular-nums">
+              Showing {{ matchingBlockIds().size }} of {{ blocks().length }} blocks &middot; Click any block to inspect
+            </div>
+          </div>
+
+          <!-- D3 SVG Map Container -->
+          <div class="relative bg-[#f7f6f1] select-none">
+            <svg
+              #mapSvg
+              viewBox="0 0 1000 600"
+              class="w-full h-[420px] sm:h-[520px] block touch-none"
+              role="img"
+              aria-label="Interactive D3 orchard block map showing spray status and treatment history"
+            ></svg>
+
+            <!-- Floating Pan/Zoom Controls -->
+            <div class="absolute top-3 right-3 flex flex-col bg-white/95 backdrop-blur-xs rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+              <button
+                type="button"
+                (click)="zoomIn()"
+                class="p-2 text-stone-700 hover:bg-stone-100 hover:text-stone-950 transition-colors cursor-pointer border-b border-stone-200"
+                title="Zoom In"
+                aria-label="Zoom In"
+              >
+                <mat-icon class="text-[18px]">add</mat-icon>
+              </button>
+              <button
+                type="button"
+                (click)="zoomOut()"
+                class="p-2 text-stone-700 hover:bg-stone-100 hover:text-stone-950 transition-colors cursor-pointer border-b border-stone-200"
+                title="Zoom Out"
+                aria-label="Zoom Out"
+              >
+                <mat-icon class="text-[18px]">remove</mat-icon>
+              </button>
+              <button
+                type="button"
+                (click)="resetZoom()"
+                class="p-2 text-stone-700 hover:bg-stone-100 hover:text-stone-950 transition-colors cursor-pointer"
+                title="Reset Map Fit"
+                aria-label="Reset Map Fit"
+              >
+                <mat-icon class="text-[18px]">center_focus_strong</mat-icon>
+              </button>
+            </div>
+
+            <!-- Hover Tooltip -->
+            @if (hoveredBlock(); as hb) {
+              <div
+                class="pointer-events-none absolute z-20 w-60 bg-stone-900/95 text-white rounded-xl p-3 shadow-lg border border-stone-700 text-xs transition-opacity"
+                [style.left.px]="tooltipPosition().x"
+                [style.top.px]="tooltipPosition().y"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono font-bold text-emerald-300">{{ hb.code }}</span>
+                  <span class="font-semibold text-[11px] text-stone-200">{{ hb.currentStatus }}</span>
+                </div>
+                <div class="font-bold text-white mt-0.5 leading-snug">{{ hb.name }}</div>
+                <div class="text-[11px] text-stone-300 mt-1">
+                  {{ hb.variety }} &middot; {{ hb.kanals }} Kanals
+                </div>
+                <div class="mt-2 pt-2 border-t border-stone-700/80 grid grid-cols-2 gap-1.5 text-[10px] text-stone-300 font-mono">
+                  <div>
+                    <span class="text-stone-400 block">Last Spray</span>
+                    <span class="text-white font-semibold">{{ hb.lastSprayedDate }}</span>
+                  </div>
+                  <div>
+                    <span class="text-stone-400 block">Rounds Logged</span>
+                    <span class="text-white font-semibold">{{ hb.history.length }}</span>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Map Legend Bar -->
+          <div class="px-4 sm:px-5 py-3 border-t border-stone-200 bg-white flex flex-wrap items-center justify-between gap-3 text-[11px]">
+            @if (mapMode() === 'status') {
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                @for (item of statusLegend; track item.status) {
+                  <div class="flex items-center gap-1.5 text-stone-700 font-medium">
+                    <span
+                      class="w-3 h-3 rounded-xs border shrink-0"
+                      [style.background-color]="item.fill"
+                      [style.border-color]="item.stroke"
+                    ></span>
+                    <mat-icon class="text-[14px] text-stone-500">{{ item.icon }}</mat-icon>
+                    <span>{{ item.status }}</span>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="flex items-center gap-3">
+                <span class="font-semibold text-stone-700">Seasonal Spray Rounds:</span>
+                <div class="flex items-center gap-1.5 font-mono text-stone-600">
+                  <span>1 round</span>
+                  <div class="w-28 h-2.5 rounded-full bg-gradient-to-r from-[#f7fcb9] via-[#78c679] to-[#005a32] border border-stone-300"></div>
+                  <span>5+ rounds</span>
+                </div>
+              </div>
+            }
+
+            <div class="flex items-center gap-3 text-stone-500">
+              <span class="inline-flex items-center gap-1">
+                <span class="w-3 h-0.5 bg-stone-500 inline-block"></span>
+                Tractor Lane
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="w-3 h-0.5 bg-sky-500 inline-block"></span>
+                Spring Canal
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right 4 Columns: Selected Block Inspector & Spray History -->
+        <aside class="lg:col-span-4 bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          @if (selectedBlock(); as block) {
+            <!-- Inspector Header -->
+            <div class="p-5 border-b border-stone-200 bg-stone-50/60">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2 text-xs">
+                    <span class="font-mono font-bold text-stone-900">{{ block.code }}</span>
+                    <span class="text-stone-400">&middot;</span>
+                    <span class="text-stone-500 font-medium">{{ block.sector }}</span>
+                  </div>
+                  <h2 class="text-lg font-extrabold text-stone-900 leading-snug mt-0.5">
+                    {{ block.name }}
+                  </h2>
+                  <p class="text-xs text-stone-600 mt-0.5">
+                    {{ block.orchardName }} &middot; {{ block.villageName }}
+                  </p>
+                </div>
+
+                <div
+                  class="inline-flex items-center gap-1 text-xs font-bold shrink-0"
+                  [class]="getStatusBadgeClass(block.currentStatus)"
+                >
+                  <mat-icon class="text-[16px]">{{ getStatusIcon(block.currentStatus) }}</mat-icon>
+                  <span>{{ block.currentStatus }}</span>
+                </div>
+              </div>
+
+              <!-- Quick Status Update & Actions -->
+              <div class="mt-4 pt-3.5 border-t border-stone-200/80 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="block-status-select" class="text-[11px] font-semibold text-stone-600">
+                    Update Block Status
+                  </label>
+                  <select
+                    id="block-status-select"
+                    [value]="block.currentStatus"
+                    (change)="onStatusChange(block.id, $event)"
+                    class="px-2.5 py-1 text-xs font-semibold bg-white border border-stone-200 rounded-lg text-stone-800 focus:outline-none focus:border-emerald-700 cursor-pointer"
+                  >
+                    <option value="Completed">Completed</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Spray Due">Spray Due</option>
+                    <option value="Weather Hold">Weather Hold</option>
+                  </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    (click)="toggleLogForm()"
+                    class="px-3 py-2 text-xs font-bold rounded-xl border transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                    [class]="showLogForm() ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-800 border-stone-300 hover:bg-stone-50'"
+                  >
+                    <mat-icon class="text-[16px]">{{ showLogForm() ? 'close' : 'add_task' }}</mat-icon>
+                    <span>{{ showLogForm() ? 'Close Form' : 'Log Spray' }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="bookBlockSpray(block)"
+                    class="px-3 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <mat-icon class="text-[16px]">event_available</mat-icon>
+                    <span>Book Run</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  (click)="generateBlockPdfReport(block)"
+                  [disabled]="generatingPdf()"
+                  class="w-full px-3 py-2 text-xs font-bold text-stone-800 bg-white hover:bg-stone-100 disabled:opacity-60 border border-stone-300 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <mat-icon class="text-[16px] text-rose-700">{{ generatingPdf() ? 'hourglass_top' : 'picture_as_pdf' }}</mat-icon>
+                  <span>{{ generatingPdf() ? 'Generating PDF Report...' : 'Export Block PDF Report' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Inline Log Spray Form (Reactive Form) -->
+            @if (showLogForm()) {
+              <form
+                [formGroup]="logForm"
+                (ngSubmit)="submitSprayLog(block)"
+                class="p-4 bg-emerald-50/40 border-b border-stone-200 space-y-3 text-xs"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-stone-900 flex items-center gap-1.5">
+                    <mat-icon class="text-[16px] text-emerald-800">science</mat-icon>
+                    <span>Record Spray Application for {{ block.code }}</span>
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="log-spray-date" class="block text-[11px] font-semibold text-stone-600 mb-1">Date</label>
+                    <input
+                      id="log-spray-date"
+                      type="date"
+                      formControlName="date"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label for="log-spray-status" class="block text-[11px] font-semibold text-stone-600 mb-1">Run Status</label>
+                    <select
+                      id="log-spray-status"
+                      formControlName="status"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-semibold"
+                    >
+                      <option value="Completed">Completed</option>
+                      <option value="En Route">En Route</option>
+                      <option value="Scheduled">Scheduled</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="log-spray-stage" class="block text-[11px] font-semibold text-stone-600 mb-1">Phenological Stage</label>
+                  <select
+                    id="log-spray-stage"
+                    formControlName="stage"
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs"
+                  >
+                    @for (s of appleStages; track s) {
+                      <option [value]="s">{{ s }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div>
+                  <label for="log-spray-treatment" class="block text-[11px] font-semibold text-stone-600 mb-1">Treatment Program</label>
+                  <select
+                    id="log-spray-treatment"
+                    formControlName="treatmentType"
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs"
+                  >
+                    @for (t of treatmentTypes; track t) {
+                      <option [value]="t">{{ t }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="log-spray-chemical" class="block text-[11px] font-semibold text-stone-600 mb-1">Chemical Product</label>
+                    <input
+                      id="log-spray-chemical"
+                      type="text"
+                      formControlName="chemicalProduct"
+                      placeholder="e.g. Captan 50% WP"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label for="log-spray-dosage" class="block text-[11px] font-semibold text-stone-600 mb-1">Dosage / 100L</label>
+                    <input
+                      id="log-spray-dosage"
+                      type="text"
+                      formControlName="dosage"
+                      placeholder="200g / 100L"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label for="log-spray-tankeys" class="block text-[11px] font-semibold text-stone-600 mb-1">Tankeys</label>
+                    <input
+                      id="log-spray-tankeys"
+                      type="number"
+                      formControlName="tankeysUsed"
+                      min="1"
+                      max="10"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label for="log-spray-pressure" class="block text-[11px] font-semibold text-stone-600 mb-1">Pressure (Bar)</label>
+                    <input
+                      id="log-spray-pressure"
+                      type="number"
+                      step="0.5"
+                      formControlName="pressureBar"
+                      min="15"
+                      max="45"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label for="log-spray-driver" class="block text-[11px] font-semibold text-stone-600 mb-1">Driver</label>
+                    <select
+                      id="log-spray-driver"
+                      formControlName="driverName"
+                      class="w-full px-2 py-1.5 rounded-lg border border-stone-200 bg-white text-xs"
+                    >
+                      @for (d of sprayService.availableDrivers(); track d.id) {
+                        <option [value]="d.name">{{ d.name }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="log-spray-notes" class="block text-[11px] font-semibold text-stone-600 mb-1">Field Notes</label>
+                  <input
+                    id="log-spray-notes"
+                    type="text"
+                    formControlName="notes"
+                    placeholder="Canopy penetration, hose route, or weather notes..."
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  [disabled]="logForm.invalid"
+                  class="w-full py-2 px-3 bg-emerald-800 hover:bg-emerald-900 disabled:bg-stone-300 text-white font-bold rounded-xl transition-colors cursor-pointer"
+                >
+                  Save to Block History
+                </button>
+              </form>
+            }
+
+            <!-- Block Telemetry Grid -->
+            <div class="grid grid-cols-2 divide-x divide-y divide-stone-200 border-b border-stone-200 text-xs">
+              <div class="p-3.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block">
+                  Cultivar &amp; Canopy
+                </span>
+                <span class="font-bold text-stone-900 mt-0.5 block">{{ block.variety }}</span>
+                <span class="text-[11px] text-stone-500 font-mono tabular-nums">
+                  {{ block.kanals }} Kanals &middot; {{ block.trees }} trees
+                </span>
+              </div>
+
+              <div class="p-3.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block">
+                  Elevation &amp; Hose
+                </span>
+                <span class="font-bold text-stone-900 mt-0.5 block font-mono tabular-nums">
+                  {{ block.elevationMeters }}m ASL
+                </span>
+                <span class="text-[11px] text-stone-500 font-mono tabular-nums">
+                  {{ block.hoseRequiredMeters }}m reinforced pipe
+                </span>
+              </div>
+
+              <div class="p-3.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block">
+                  Last Sprayed
+                </span>
+                <span class="font-bold text-stone-900 mt-0.5 block font-mono tabular-nums">
+                  {{ block.lastSprayedDate }}
+                </span>
+                <span class="text-[11px] text-stone-500">
+                  Scab Risk: <strong class="text-stone-800">{{ block.scabRisk }}</strong>
+                </span>
+              </div>
+
+              <div class="p-3.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block">
+                  Next Stage &amp; Rig
+                </span>
+                <span class="font-bold text-stone-900 mt-0.5 block line-clamp-1">
+                  {{ block.nextRecommendedStage }}
+                </span>
+                <span class="text-[11px] text-stone-500">
+                  {{ block.assignedDriver || 'Unassigned' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- D3.js Spray History Timeline -->
+            <div class="p-4 border-b border-stone-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                  <mat-icon class="text-[15px] text-emerald-800">timeline</mat-icon>
+                  <span>Seasonal Spray Timeline (2026)</span>
+                </span>
+                <span class="text-[11px] font-mono text-stone-500 tabular-nums">
+                  {{ block.history.length }} rounds
+                </span>
+              </div>
+              <svg
+                #timelineSvg
+                viewBox="0 0 360 96"
+                class="w-full h-24 block"
+                role="img"
+                aria-label="Chronological D3 timeline of spray treatments for the selected block"
+              ></svg>
+            </div>
+
+            <!-- Chronological Spray History List -->
+            <div class="p-4">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-stone-700">
+                  Application History Log
+                </h3>
+                <input
+                  type="text"
+                  [value]="historySearch()"
+                  (input)="onHistorySearch($event)"
+                  placeholder="Filter chemical..."
+                  class="w-36 px-2.5 py-1 text-[11px] border border-stone-200 rounded-lg bg-stone-50 focus:bg-white focus:outline-none focus:border-emerald-700"
+                />
+              </div>
+
+              <div class="divide-y divide-stone-200 max-h-96 overflow-y-auto pr-1">
+                @for (entry of visibleHistory(); track entry.id) {
+                  <div class="py-3 first:pt-0 last:pb-0 text-xs space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono font-bold text-stone-900 tabular-nums">{{ entry.date }}</span>
+                      <span
+                        class="text-[11px] font-bold"
+                        [class]="entry.status === 'Completed' ? 'text-emerald-800' : entry.status === 'En Route' ? 'text-amber-800' : 'text-sky-800'"
+                      >
+                        {{ entry.status }}
+                      </span>
+                    </div>
+
+                    <div class="font-semibold text-stone-900 leading-snug">
+                      {{ entry.chemicalProduct }}
+                    </div>
+                    <div class="text-[11px] text-stone-600">
+                      {{ entry.stage }}
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-500 font-mono tabular-nums pt-0.5">
+                      <span>{{ entry.dosage }}</span>
+                      <span>&middot;</span>
+                      <span>{{ entry.tankeysUsed }} tankeys</span>
+                      <span>&middot;</span>
+                      <span>{{ entry.pressureBar }} bar</span>
+                    </div>
+
+                    <div class="text-[11px] text-stone-500 flex flex-wrap items-center gap-x-2">
+                      <span>Operator: <strong class="text-stone-700">{{ entry.driverName }}</strong></span>
+                      @if (entry.windMph !== undefined) {
+                        <span>&middot; {{ entry.windMph }} MPH wind</span>
+                      }
+                      @if (entry.humidityPct !== undefined) {
+                        <span>&middot; {{ entry.humidityPct }}% RH</span>
+                      }
+                    </div>
+
+                    @if (entry.notes) {
+                      <p class="text-[11px] text-stone-600 bg-stone-50 rounded-lg px-2.5 py-1.5 border border-stone-200/70 mt-1">
+                        {{ entry.notes }}
+                      </p>
+                    }
+                  </div>
+                } @empty {
+                  <div class="py-6 text-center text-xs text-stone-500">
+                    No spray history entries match your filter.
+                  </div>
+                }
+              </div>
+
+              @if (filteredHistory().length > 4) {
+                <button
+                  type="button"
+                  (click)="showAllHistory.set(!showAllHistory())"
+                  class="mt-3 w-full py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                >
+                  {{ showAllHistory() ? 'Show Recent 4 Entries' : 'Show All ' + filteredHistory().length + ' Entries' }}
+                </button>
+              }
+            </div>
+          }
+        </aside>
+      </div>
+    </div>

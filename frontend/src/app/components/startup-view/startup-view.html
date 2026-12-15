@@ -1,0 +1,278 @@
+<div class="space-y-12 pb-16">
+      
+      <!-- HERO BANNER -->
+      <div class="bg-gradient-to-r from-stone-900 via-neutral-900 to-amber-950 text-white rounded-3xl p-7 sm:p-10 border border-stone-800 shadow-xl">
+        <div class="max-w-3xl space-y-4">
+          <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400">
+            <mat-icon class="text-[18px] w-4.5 h-4.5 flex items-center justify-center">lightbulb</mat-icon>
+            <span>Village Apple Orchard Business Blueprint &amp; Self-Hosted Stack</span>
+          </div>
+
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+            How to Launch Your Apple Orchard <br/>
+            <span class="text-amber-400">Tractor Trolley Tankey</span> Spray Service
+          </h1>
+
+          <p class="text-sm sm:text-base text-stone-300 leading-relaxed">
+            A practical roadmap designed specifically for village apple growers and tractor owners. Master trolley-mounted tankey logistics within your 4 km local radius, collect advance booking deposits in Indian Rupees (₹) to guarantee positive cash flow, dispatch assigned drivers, and deploy your own self-hosted Node.js + PostgreSQL backend.
+          </p>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE REVENUE & PROFITABILITY CALCULATOR IN RUPEES (₹) -->
+      <section class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-xs space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-4">
+          <div>
+            <span class="text-xs font-semibold text-amber-700 uppercase tracking-wider">01. Village Unit Economics (INR)</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">Monthly Tankey Spray Profitability Model</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Model your income based on monthly tankey loads sprayed across village apple orchards</p>
+          </div>
+          <span class="text-xs font-bold text-amber-900 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
+            Currency: Indian Rupee (₹) Only
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          
+          <!-- Left: Sliders -->
+          <div class="lg:col-span-7 space-y-6">
+            
+            <!-- Tankey Loads / Month Slider -->
+            <div class="space-y-2">
+              <div class="flex justify-between text-xs">
+                <span class="font-bold text-stone-700">Target Tankey Loads Sprayed / Month (1,500L Tankeys)</span>
+                <span class="font-mono font-bold text-amber-700 text-sm tabular-nums">{{ targetTankeys() }} Tankeys (~{{ targetTankeys() * 5 }} Kanals)</span>
+              </div>
+              <input
+                type="range"
+                min="30"
+                max="300"
+                step="5"
+                [value]="targetTankeys()"
+                (input)="updateTankeys($event)"
+                class="w-full accent-amber-600"
+              />
+              <div class="flex justify-between text-[11px] text-stone-400">
+                <span>30 Tankeys (1 Village)</span>
+                <span>120 Tankeys (Peak Scab Season)</span>
+                <span>300 Tankeys (Full multi-village run)</span>
+              </div>
+            </div>
+
+            <!-- Price / Tankey Slider -->
+            <div class="space-y-2">
+              <div class="flex justify-between text-xs">
+                <span class="font-bold text-stone-700">Service Fee Charged per Tankey Load (₹)</span>
+                <span class="font-mono font-bold text-stone-900 text-sm tabular-nums">{{ formatInr(pricePerTankey()) }} / Tankey</span>
+              </div>
+              <input
+                type="range"
+                min="1000"
+                max="2500"
+                step="50"
+                [value]="pricePerTankey()"
+                (input)="updatePrice($event)"
+                class="w-full accent-amber-600"
+              />
+              <div class="flex justify-between text-[11px] text-stone-400">
+                <span>₹1,000 (Introductory Rate)</span>
+                <span>₹1,550 (Standard 1,500L Tankey)</span>
+                <span>₹2,500 (Priority / 300m Pipe Reach)</span>
+              </div>
+            </div>
+
+            <!-- Operating Cost Slider -->
+            <div class="space-y-2">
+              <div class="flex justify-between text-xs">
+                <span class="font-bold text-stone-700">Direct Variable Operating Cost / Tankey (Diesel, Gun Operator &amp; Helper Labor)</span>
+                <span class="font-mono font-bold text-stone-600 tabular-nums">{{ formatInr(costPerTankey()) }} / Tankey</span>
+              </div>
+              <input
+                type="range"
+                min="250"
+                max="800"
+                step="25"
+                [value]="costPerTankey()"
+                (input)="updateCost($event)"
+                class="w-full accent-amber-600"
+              />
+              <div class="flex justify-between text-[11px] text-stone-400">
+                <span>₹250 (Short distance, 1 helper)</span>
+                <span>₹450 (Average diesel + 2 helpers)</span>
+                <span>₹800 (Steep terrace long hose haul)</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Right: P&L Summary Output Card -->
+          <div class="lg:col-span-5 bg-stone-900 text-white rounded-3xl p-6 border border-stone-800 space-y-5 shadow-xl">
+            <span class="text-xs font-bold uppercase tracking-wider text-stone-400 block">Projected Monthly Financials</span>
+            
+            <div class="space-y-1">
+              <div class="text-3xl sm:text-4xl font-extrabold text-amber-400 font-mono tracking-tight tabular-nums">
+                {{ formatInr(netMonthlyProfit()) }}
+              </div>
+              <div class="text-xs text-stone-400">Net Estimated Monthly Operating Profit in ₹</div>
+            </div>
+
+            <div class="space-y-2.5 text-xs text-stone-300 pt-3 border-t border-stone-800">
+              <div class="flex justify-between">
+                <span class="text-stone-400">Gross Application Revenue:</span>
+                <span class="font-mono font-semibold text-white tabular-nums">{{ formatInr(grossMonthlyRevenue()) }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-stone-400">Advance Deposits Secured (30% upfront):</span>
+                <span class="font-mono text-emerald-400 font-bold tabular-nums">{{ formatInr(Math.round(grossMonthlyRevenue() * 0.3)) }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-stone-400">Variable Direct Expenses (Diesel + Labor):</span>
+                <span class="font-mono text-stone-300 tabular-nums">-{{ formatInr(monthlyVariableCosts()) }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-stone-400">Fixed Monthly Overhead (Tractor Servicing):</span>
+                <span class="font-mono text-stone-300 tabular-nums">-{{ formatInr(monthlyOverhead()) }}</span>
+              </div>
+              <div class="flex justify-between pt-2 border-t border-stone-800 text-amber-400 font-bold">
+                <span>Annualized 7-Month Apple Season:</span>
+                <span class="font-mono tabular-nums">{{ formatInr(netMonthlyProfit() * 7) }} Net</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 4 STRATEGIC PILLARS -->
+      <section class="space-y-6">
+        <div>
+          <span class="text-xs font-semibold text-amber-700 uppercase tracking-wider">02. Execution Roadmap</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">The 4 Strategic Pillars for Your Apple Spray Business</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <!-- Pillar 1: Rig Setup & Tractor Mechanics -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <mat-icon>build</mat-icon>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-stone-900">1. Tractor &amp; Trolley Rig Calibration</h3>
+                <span class="text-xs text-stone-500">Hardware configured solely for apple orchards</span>
+              </div>
+            </div>
+
+            <ul class="space-y-2.5 text-xs text-stone-600">
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Trolley Tankey Tank (1,000L - 1,500L):</strong> Sturdy agricultural trolley trailer with reinforced axle. Must feature continuous PTO hydraulic jet agitation so wettable powders (Mancozeb/Captan) never settle.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Heavy-Duty HTP Triple Piston Pump:</strong> Calibrate to 30-35 Bar operating pressure to throw fine penetrating mist up into 25-30 ft traditional apple tree crowns.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>200m - 300m High-Pressure Hose Reel:</strong> Keep tractor safely parked on the village lane or orchard edge. Pull hose into steep hill terraces to eliminate tractor soil compaction.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Dual Ceramic Guns &amp; PPE:</strong> Dual ceramic core spray lances plus full respirator masks and chemical suits for your 2-man pipe team.</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Pillar 2: Advance Payments & 4 km Territory -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <mat-icon>payments</mat-icon>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-stone-900">2. Advance Bookings in ₹ &amp; 4 km Radius</h3>
+                <span class="text-xs text-stone-500">Securing zero unpaid balances and tight routes</span>
+              </div>
+            </div>
+
+            <ul class="space-y-2.5 text-xs text-stone-600">
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Mandatory 30% Advance Deposit in ₹:</strong> Collect advance payment via UPI (GPay/PhonePe) or instant voucher before the tractor moves. This prevents canceled bookings when rain clouds clear and funds your daily diesel upfront.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Focus on 0 - 4 KM Core Territory:</strong> Keep transit time under 15 minutes between orchards. Group neighboring growers on the same morning to spray consecutive tankeys without idling.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Distance Expansion Surcharge:</strong> When expanding to orchards beyond 4.0 km, charge ₹120/km to cover tractor road travel.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Max 4 Rig Bookings / Day:</strong> Rig availability hard limit guarantees that every client gets thorough, unhurried canopy coverage.</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Pillar 3: Driver Dispatch & Operations -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <mat-icon>engineering</mat-icon>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-stone-900">3. Driver Role &amp; Spray Field Telemetry</h3>
+                <span class="text-xs text-stone-500">Assign jobs to drivers and monitor field execution</span>
+              </div>
+            </div>
+
+            <ul class="space-y-2.5 text-xs text-stone-600">
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Dedicated Driver Cockpit:</strong> Operators see assigned orchard locations, grower phone, required tankeys, and hose pipe length.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Status Automation:</strong> Driver marks "En Route" -> Grower receives automatic notification that tractor is coming.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Pressure &amp; Chemical Log:</strong> Every spray run logs actual operating Bar pressure (30-35 Bar), diesel used, and chemical batch.</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Pillar 4: Self-Hosted PostgreSQL & Prisma -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-6 space-y-4 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <mat-icon>storage</mat-icon>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-stone-900">4. Self-Hosted Server &amp; Database</h3>
+                <span class="text-xs text-stone-500">Independent deployment with your own PostgreSQL</span>
+              </div>
+            </div>
+
+            <ul class="space-y-2.5 text-xs text-stone-600">
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Prisma Schema (PostgreSQL):</strong> Complete schema defined in <code class="bg-stone-100 px-1 py-0.5 rounded text-stone-900">prisma/schema.prisma</code> with RBAC roles (Admin, Driver, Grower).</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>One-Command Migration:</strong> Initial SQL script in <code class="bg-stone-100 px-1 py-0.5 rounded text-stone-900">prisma/migrations/0_init/migration.sql</code> ready for your own VPS / Docker / cloud server.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <mat-icon class="text-emerald-600 text-[16px] w-4 h-4 shrink-0 mt-0.5">check_circle</mat-icon>
+                <span><strong>Full Ownership:</strong> No external database vendor lock-in. Your grower records, financials in ₹, and driver logs stay completely on your server.</span>
+              </li>
+            </ul>
+          </div>
+
+        </div>
+      </section>
+
+    </div>

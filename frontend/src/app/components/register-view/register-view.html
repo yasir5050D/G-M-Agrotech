@@ -1,0 +1,184 @@
+<div class="max-w-xl mx-auto space-y-6 pb-16">
+      
+      <!-- HEADER BANNER -->
+      <div class="text-center space-y-2">
+        <img
+          src="/src/assets/images/gm_agrotech_logo_1796634086147.jpg"
+          alt="G&M Agrotech Solutions logo"
+          class="w-14 h-14 rounded-2xl object-cover mx-auto shadow-md border border-stone-200"
+          referrerpolicy="no-referrer"
+        />
+        <h1 class="text-2xl sm:text-3xl font-black text-stone-900">
+          Register Your Apple Orchard
+        </h1>
+        <p class="text-xs sm:text-sm text-stone-600 max-w-md mx-auto">
+          Create an orchard grower account to schedule tractor &amp; trolley spray runs, lock daily morning/afternoon slots, and view spray history.
+        </p>
+      </div>
+
+      <!-- MAIN CARD -->
+      <div class="bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-lg space-y-5 text-xs">
+
+
+        @if (errorMessage()) {
+          <div class="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2.5 animate-in fade-in duration-150">
+            <mat-icon class="text-sm shrink-0 text-red-600 mt-0.5">error</mat-icon>
+            <div class="flex-1 leading-relaxed">
+              {{ errorMessage() }}
+            </div>
+          </div>
+        }
+
+        <!-- GROWER REGISTRATION FORM -->
+        <form [formGroup]="growerForm" (ngSubmit)="onSubmit()" class="space-y-4">
+          
+          <!-- GROWER NAME & PHONE -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="grower-name" class="block font-bold text-stone-700 mb-1">
+                Grower / Orchardist Full Name *
+              </label>
+              <input
+                id="grower-name"
+                type="text"
+                formControlName="name"
+                placeholder="e.g. Ghulam Mohammad Dar"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs bg-white text-stone-900"
+              />
+              @if (growerForm.get('name')?.touched && growerForm.get('name')?.invalid) {
+                <span class="text-[11px] text-red-600 block mt-1">Full name is required</span>
+              }
+            </div>
+
+            <div>
+              <label for="grower-phone" class="block font-bold text-stone-700 mb-1">
+                Mobile / WhatsApp Number *
+              </label>
+              <input
+                id="grower-phone"
+                type="tel"
+                formControlName="phone"
+                placeholder="+91 94191 55667"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs bg-white text-stone-900"
+              />
+              @if (growerForm.get('phone')?.touched && growerForm.get('phone')?.invalid) {
+                <span class="text-[11px] text-red-600 block mt-1">Mobile number is required</span>
+              }
+            </div>
+          </div>
+
+          <!-- EMAIL & PASSWORD -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="grower-email" class="block font-bold text-stone-700 mb-1">
+                Email Address (Login ID) *
+              </label>
+              <input
+                id="grower-email"
+                type="email"
+                formControlName="email"
+                placeholder="grower@orchard.in"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs bg-white text-stone-900"
+              />
+              @if (growerForm.get('email')?.touched && growerForm.get('email')?.invalid) {
+                <span class="text-[11px] text-red-600 block mt-1">Valid email address is required</span>
+              }
+            </div>
+
+            <div>
+              <label for="grower-password" class="block font-bold text-stone-700 mb-1">
+                Account Password *
+              </label>
+              <input
+                id="grower-password"
+                type="password"
+                formControlName="password"
+                placeholder="••••••••"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs bg-white text-stone-900"
+              />
+              @if (growerForm.get('password')?.touched && growerForm.get('password')?.invalid) {
+                <span class="text-[11px] text-red-600 block mt-1">Password must be at least 4 characters</span>
+              }
+            </div>
+          </div>
+
+          <!-- ORCHARD / VILLAGE DETAILS -->
+          <div class="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-3">
+            <div class="flex items-center gap-1.5 text-emerald-950 font-bold text-[11px] uppercase tracking-wide">
+              <mat-icon class="text-sm text-emerald-700">park</mat-icon>
+              <span>Orchard Location Details</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="grower-village" class="block font-bold text-stone-700 mb-1">
+                  Village Location (0-4 km Zone) *
+                </label>
+                <div class="relative">
+                  <select
+                    id="grower-village"
+                    formControlName="villageName"
+                    class="w-full px-3.5 py-2 rounded-xl border border-stone-300 bg-white text-xs font-medium text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 appearance-none pr-8 cursor-pointer"
+                  >
+                    @for (v of sprayService.villages(); track v.id) {
+                      <option [value]="v.name">
+                        {{ v.name }} ({{ v.distanceKm }} km) — {{ v.isWithinCurrentZone ? 'Free Transit' : 'Extended' }}
+                      </option>
+                    }
+                  </select>
+                  <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-stone-500">
+                    <mat-icon class="text-sm">expand_more</mat-icon>
+                  </div>
+                </div>
+                <span class="text-[10px] text-stone-500 mt-1 block">Core apple orchard service belt</span>
+              </div>
+
+              <div>
+                <label for="grower-farm" class="block font-bold text-stone-700 mb-1">
+                  Farm / Orchard Name (Optional)
+                </label>
+                <input
+                  id="grower-farm"
+                  type="text"
+                  formControlName="farmName"
+                  placeholder="e.g. Dar Apple Orchards"
+                  class="w-full px-3.5 py-2 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBMIT BUTTON -->
+          <div class="pt-2">
+            <button
+              type="submit"
+              [disabled]="growerForm.invalid || isSubmitting()"
+              class="w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-99"
+            >
+              @if (isSubmitting()) {
+                <mat-icon class="text-sm animate-spin">refresh</mat-icon>
+                <span>Creating Grower Account...</span>
+              } @else {
+                <mat-icon class="text-sm">how_to_reg</mat-icon>
+                <span>Register Orchard &amp; Access Bookings</span>
+              }
+            </button>
+          </div>
+
+        </form>
+
+        <!-- FOOTER LOGIN LINK -->
+        <div class="pt-4 border-t border-stone-100 text-center text-stone-600 text-xs">
+          Already registered as a Grower or Staff?
+          <button
+            type="button"
+            (click)="sprayService.activeTab.set('login')"
+            class="font-bold text-emerald-700 hover:underline ml-1 cursor-pointer"
+          >
+            Sign In Here
+          </button>
+        </div>
+
+      </div>
+
+    </div>

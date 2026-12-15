@@ -1,0 +1,382 @@
+<div class="space-y-10 pb-16">
+      
+      <!-- HEADER TITLE BAR -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Tractor &amp; Trolley Tankey Sprayer Sizing</span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Apple Orchard Tankey &amp; Chemical Mix Calculator</h1>
+          <p class="text-sm text-slate-600 mt-1">
+            Calibrated for HTP pump tractor trolley sprayers. Accurately calculate total water volume, number of tankey loads, and chemical dosage per 100 Liters.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            (click)="printBatchSheet()"
+            class="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors flex items-center gap-1.5 shadow-xs"
+          >
+            <mat-icon class="text-[16px] w-4 h-4 flex items-center justify-center">print</mat-icon>
+            <span>Print Operator Tankey Sheet</span>
+          </button>
+          <button
+            (click)="resetDefaults()"
+            class="px-3 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- MAIN WORKSPACE -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- LEFT: INPUTS -->
+        <div class="lg:col-span-6 space-y-6 bg-white p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-xs">
+          
+          <form [formGroup]="calcForm" class="space-y-6">
+            
+            <!-- SECTION 1: ORCHARD & TANKEY CAPACITY -->
+            <div class="space-y-4">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <mat-icon class="text-emerald-700 text-[18px]">agriculture</mat-icon>
+                <span>1. Orchard Sizing &amp; Trolley Tankey</span>
+              </div>
+
+              <!-- Tree Type -->
+              <div>
+                <label for="calc-tree-type" class="block text-xs font-bold text-slate-700 mb-1">Apple Tree Structure &amp; Height</label>
+                <select
+                  id="calc-tree-type"
+                  formControlName="appleTreeType"
+                  class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                >
+                  <option value="Traditional Tall Apple Trees (Large Canopy, 25-30 ft)">
+                    Traditional Tall Apple Trees (25-30 ft · ~22L water/tree)
+                  </option>
+                  <option value="Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)">
+                    Semi-Dwarf Apple Trees (12-18 ft · ~14L water/tree)
+                  </option>
+                  <option value="High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)">
+                    High-Density Trellis Apple Trees (8-12 ft · ~7L water/tree)
+                  </option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Orchard Kanals -->
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label for="calc-kanals" class="text-xs font-bold text-slate-700">Orchard Area (Kanals)</label>
+                    <span class="text-xs font-mono font-bold text-emerald-700 tabular-nums">{{ calcForm.value.kanals }} Kanals</span>
+                  </div>
+                  <input
+                    id="calc-kanals"
+                    type="number"
+                    formControlName="kanals"
+                    min="1"
+                    max="500"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <!-- Quick chips -->
+                  <div class="flex items-center gap-1.5 mt-2">
+                    @for (preset of [4, 8, 12, 16, 24]; track preset) {
+                      <button
+                        type="button"
+                        (click)="calcForm.patchValue({ kanals: preset })"
+                        class="text-[11px] font-mono px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-200 text-slate-700 transition-colors"
+                      >
+                        {{ preset }}k
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Trolley Tankey Capacity -->
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label for="calc-tankey-cap" class="text-xs font-bold text-slate-700">Trolley Tankey Capacity</label>
+                    <span class="text-xs font-mono font-bold text-slate-800 tabular-nums">{{ calcForm.value.tankeyCapacityLiters }} Liters</span>
+                  </div>
+                  <select
+                    id="calc-tankey-cap"
+                    formControlName="tankeyCapacityLiters"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold"
+                  >
+                    <option [value]="1000">1,000 Liters (Standard Village Tankey)</option>
+                    <option [value]="1500">1,500 Liters (Heavy-Duty Double Axle)</option>
+                    <option [value]="2000">2,000 Liters (High-Capacity Estate Tankey)</option>
+                  </select>
+                  <p class="text-[11px] text-slate-400 mt-1">Mounted on tractor-drawn trolley</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION 2: CHEMICAL DOSAGE PER 100L -->
+            <div class="space-y-4 pt-2">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <mat-icon class="text-emerald-700 text-[18px]">biotech</mat-icon>
+                <span>2. Apple Chemical Dose (Per 100 Liters Water)</span>
+              </div>
+
+              <!-- Presets -->
+              <div>
+                <label for="calc-preset" class="block text-xs font-bold text-slate-700 mb-1">Apple Chemical Preset</label>
+                <select
+                  id="calc-preset"
+                  (change)="onSelectChemicalPreset($event)"
+                  class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                >
+                  <option value="">Custom Apple Mix...</option>
+                  @for (chem of chemicalPresets; track chem.name) {
+                    <option [value]="chem.name">
+                      {{ chem.name }} — {{ chem.defaultDosePer100L }} {{ chem.unit }} / 100L ({{ chem.stage }})
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="calc-dose" class="block text-xs font-bold text-slate-700 mb-1">Dose Per 100L Water</label>
+                  <input
+                    id="calc-dose"
+                    type="number"
+                    step="1"
+                    formControlName="chemicalDosePer100L"
+                    min="1"
+                    max="5000"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label for="calc-unit" class="block text-xs font-bold text-slate-700 mb-1">Unit of Measure</label>
+                  <select
+                    id="calc-unit"
+                    formControlName="chemicalUnit"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  >
+                    <option value="grams">Grams (WP/WDG Powders)</option>
+                    <option value="ml">Milliliters (Liquid / SC / Oil)</option>
+                    <option value="kg">Kilograms (kg)</option>
+                    <option value="liters">Liters (L)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION 3: HTP PUMP & HOSE ROLLOUT -->
+            <div class="space-y-4 pt-2">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-100">
+                <mat-icon class="text-emerald-700 text-[18px]">tune</mat-icon>
+                <span>3. Hose Pipe Rollout &amp; HTP Pressure</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="calc-pipe-len" class="block text-xs font-bold text-slate-700 mb-1">Hose Pipe Length (Meters)</label>
+                  <select
+                    id="calc-pipe-len"
+                    formControlName="hosePipeLengthMeters"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  >
+                    <option [value]="100">100 Meters (Orchard near road)</option>
+                    <option [value]="200">200 Meters (Terraces &amp; slope)</option>
+                    <option [value]="300">300 Meters (Deep hillside rows)</option>
+                  </select>
+                  <p class="text-[11px] text-slate-400 mt-1">Allows tractor to stay on main path</p>
+                </div>
+
+                <div>
+                  <label for="calc-pressure" class="block text-xs font-bold text-slate-700 mb-1">HTP Pump Operating Pressure</label>
+                  <select
+                    id="calc-pressure"
+                    formControlName="operatingPressureBar"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  >
+                    <option [value]="30">30 Bar (435 PSI - Standard Wash)</option>
+                    <option [value]="35">35 Bar (507 PSI - Tall Tree Tops)</option>
+                    <option [value]="40">40 Bar (580 PSI - Maximum Reach)</option>
+                  </select>
+                  <p class="text-[11px] text-slate-400 mt-1">Driven by tractor PTO shaft</p>
+                </div>
+              </div>
+            </div>
+
+          </form>
+
+        </div>
+
+        <!-- RIGHT: LIVE RESULTS & BATCH SHEET -->
+        <div class="lg:col-span-6 space-y-6">
+          
+          <!-- MARQUEE METRICS -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Water Needed</span>
+              <div class="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 tabular-nums">
+                {{ results().totalWaterNeededLiters.toLocaleString() }} <span class="text-xs font-sans text-slate-500 font-semibold">Liters</span>
+              </div>
+              <div class="text-[11px] text-slate-500">{{ calcForm.value.kanals }} kanals orchard</div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Tankey Loads Required</span>
+              <div class="text-xl sm:text-2xl font-mono font-extrabold text-emerald-700 tabular-nums">
+                {{ results().tankeysRequired }} <span class="text-xs font-sans text-slate-500 font-semibold">Loads</span>
+              </div>
+              <div class="text-[11px] text-slate-500">&#64; {{ calcForm.value.tankeyCapacityLiters }}L per tankey</div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-1 col-span-2 sm:col-span-1">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Chemical Needed</span>
+              <div class="text-xl sm:text-2xl font-mono font-extrabold text-slate-900 tabular-nums truncate">
+                {{ results().totalChemicalDisplay }}
+              </div>
+              <div class="text-[11px] text-slate-500">For complete orchard</div>
+            </div>
+
+          </div>
+
+          <!-- TANKEY BATCH RECIPE BREAKDOWN -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <mat-icon class="text-emerald-700 text-[18px]">receipt_long</mat-icon>
+                <h3 class="text-sm font-bold text-slate-900">Tractor Trolley Tankey Batching Sheet</h3>
+              </div>
+              <span class="text-xs text-slate-500 font-medium">Field Mixing Plan</span>
+            </div>
+
+            <div class="p-5 space-y-4">
+              
+              <!-- Full Tankey Batch Recipe -->
+              <div class="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200/80 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center">
+                      {{ results().fullTankeys }}x
+                    </span>
+                    <span class="text-sm font-bold text-emerald-950">Full Tankey Fill ({{ calcForm.value.tankeyCapacityLiters }} Liters)</span>
+                  </div>
+                  <span class="text-xs font-mono font-bold text-emerald-800">
+                    {{ (results().totalWaterNeededLiters / results().tankeysRequired).toFixed(0) }}L per load
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-xs pt-1">
+                  <div class="bg-white p-2.5 rounded-lg border border-emerald-200/60">
+                    <span class="text-slate-500 block text-[11px]">Water Fill to Tankey:</span>
+                    <span class="font-mono font-bold text-slate-900 text-sm tabular-nums">{{ calcForm.value.tankeyCapacityLiters }} Liters</span>
+                  </div>
+                  <div class="bg-white p-2.5 rounded-lg border border-emerald-200/60">
+                    <span class="text-slate-500 block text-[11px]">Chemical to Add per Tankey:</span>
+                    <span class="font-mono font-bold text-emerald-700 text-sm tabular-nums">{{ results().chemicalPerFullTankeyDisplay }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Partial Tankey if needed -->
+              @if (results().hasPartialTankey) {
+                <div class="p-4 bg-amber-50/60 rounded-xl border border-amber-200/80 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-6 h-6 rounded-full bg-amber-600 text-white font-bold text-xs flex items-center justify-center">
+                        1x
+                      </span>
+                      <span class="text-sm font-bold text-amber-950">Final Partial Tankey Fill</span>
+                    </div>
+                    <span class="text-xs font-mono font-bold text-amber-800">Final Row Completion</span>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-3 text-xs pt-1">
+                    <div class="bg-white p-2.5 rounded-lg border border-amber-200/80">
+                      <span class="text-slate-500 block text-[11px]">Water Fill:</span>
+                      <span class="font-mono font-bold text-slate-900 text-sm tabular-nums">{{ results().partialTankeyLiters }} Liters</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-lg border border-amber-200/80">
+                      <span class="text-slate-500 block text-[11px]">Chemical to Add:</span>
+                      <span class="font-mono font-bold text-amber-800 text-sm tabular-nums">{{ results().chemicalPerPartialTankeyDisplay }}</span>
+                    </div>
+                  </div>
+                </div>
+              }
+
+            </div>
+          </div>
+
+          <!-- HTP PUMP & SPRAY GUN OPERATOR TIPS -->
+          <div class="bg-slate-900 text-white p-5 rounded-2xl border border-slate-800 shadow-sm space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div class="flex items-center gap-2">
+                <mat-icon class="text-emerald-400 text-[18px]">speed</mat-icon>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-300">HTP High-Pressure Pump Status</span>
+              </div>
+              <span class="text-xs font-mono font-bold text-emerald-400 tabular-nums">{{ calcForm.value.operatingPressureBar }} Bar</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div class="space-y-1">
+                <span class="text-slate-400">Est. Spraying Time:</span>
+                <p class="font-mono text-emerald-400 text-base font-bold tabular-nums">~{{ results().sprayGunSprayTimeHours }} Hours</p>
+                <p class="text-slate-400 text-[11px]">Based on dual high-pressure orchard guns.</p>
+              </div>
+
+              <div class="bg-slate-800/90 p-3 rounded-xl border border-slate-700 space-y-1">
+                <span class="text-slate-400 block text-[10px]">Hose Friction Note:</span>
+                <p class="text-[11px] text-slate-200 leading-relaxed">{{ results().hosePressureLossNotes }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- MIXING CHECKLIST FOR TANKEY SPRAYERS -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div class="flex items-center gap-2">
+                <mat-icon class="text-emerald-700 text-[18px]">checklist</mat-icon>
+                <h3 class="text-sm font-bold text-slate-900">Trolley Tankey Mixing &amp; Safety Sequence</h3>
+              </div>
+              <span class="text-[11px] text-slate-400">Avoid Settling &amp; Pipe Clogs</span>
+            </div>
+
+            <div class="space-y-2 text-xs">
+              <label for="step-1" class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                <input id="step-1" type="checkbox" class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500" />
+                <div>
+                  <span class="font-bold text-slate-900">1. Fill Tankey 60% &amp; Engage Tractor PTO Agitator:</span>
+                  <p class="text-slate-500 text-[11px]">Run hydraulic agitator so water is circulating before any chemical is added.</p>
+                </div>
+              </label>
+
+              <label for="step-2" class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                <input id="step-2" type="checkbox" class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500" />
+                <div>
+                  <span class="font-bold text-slate-900">2. Pre-Slurry Wettable Powders (WP/WDG) in a Bucket:</span>
+                  <p class="text-slate-500 text-[11px]">Never dump dry powder directly into the tankey. Make a smooth liquid slurry in a 10L bucket first, then pour through the top basket filter.</p>
+                </div>
+              </label>
+
+              <label for="step-3" class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                <input id="step-3" type="checkbox" class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500" />
+                <div>
+                  <span class="font-bold text-slate-900">3. Add Liquid Fungicides &amp; Top Off Tankey:</span>
+                  <p class="text-slate-500 text-[11px]">Pour liquid formulations, add calcium or stickers, and fill water to full mark.</p>
+                </div>
+              </label>
+
+              <label for="step-4" class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                <input id="step-4" type="checkbox" class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500" />
+                <div>
+                  <span class="font-bold text-slate-900">4. Check Hose Pipe Unroll &amp; Test Gun Jet:</span>
+                  <p class="text-slate-500 text-[11px]">Ensure the {{ calcForm.value.hosePipeLengthMeters }}m pipe has no sharp kinks on stone walls. Test pressure relief valve before spraying.</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>

@@ -1,0 +1,209 @@
+<div class="space-y-12 pb-16">
+      
+      <!-- HERO -->
+      <section class="card-3d-dark bg-gradient-to-r from-stone-900 to-emerald-950 text-white rounded-3xl p-8 sm:p-14 border border-stone-800 space-y-4">
+        <div class="inline-flex items-center gap-2.5 pr-3.5 pl-1.5 py-1.5 bg-stone-950/60 border border-emerald-600/40 rounded-xl text-xs font-bold text-emerald-300">
+          <img
+            src="/src/assets/images/gm_agrotech_logo_1796634086147.jpg"
+            alt="G&M Agrotech Solutions logo"
+            class="w-6 h-6 rounded-md object-cover shrink-0"
+            referrerpolicy="no-referrer"
+          />
+          <span>G&amp;M Agrotech Solutions &middot; Tehsil Keller, District Shopian</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-black text-white leading-tight">
+          Contact Us
+        </h1>
+        <p class="text-base text-stone-300 max-w-2xl leading-relaxed">
+          Reach our depot in Tehsil Keller, District Shopian to book an orchard spray run, ask about Self Spray or Our Person Spraying rates, or submit an inquiry below.
+        </p>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- CONTACT INQUIRY FORM -->
+        <div class="card-3d lg:col-span-7 bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 space-y-6">
+          <div>
+            <h2 class="text-lg font-bold text-stone-900">Send an Inquiry or Spray Request</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Our depot manager typically replies via call or WhatsApp within 15 minutes.</p>
+          </div>
+
+          @if (submitted()) {
+            <div class="p-6 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-900 space-y-2 animate-in fade-in">
+              <div class="flex items-center gap-2 font-bold text-sm">
+                <mat-icon class="text-emerald-700">check_circle</mat-icon>
+                <span>Inquiry Dispatched Successfully!</span>
+              </div>
+              <p class="text-xs text-emerald-800">
+                Thank you, <strong>{{ lastSubmittedName() }}</strong>. Depot manager Haji Mohammad Ashraf (+91 94190 88214) has received your request and will contact you shortly to coordinate tractor rig availability.
+              </p>
+              <button
+                type="button"
+                (click)="submitted.set(false)"
+                class="mt-2 text-xs font-bold text-emerald-800 underline hover:text-emerald-950"
+              >
+                Send another message
+              </button>
+            </div>
+          } @else {
+            <form [formGroup]="contactForm" (ngSubmit)="onSubmit()" class="space-y-4 text-xs">
+              
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="contact-name" class="block font-bold text-stone-700 mb-1">Your Full Name *</label>
+                  <input
+                    id="contact-name"
+                    type="text"
+                    formControlName="name"
+                    placeholder="e.g. Ghulam Mohammad Dar"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs"
+                  />
+                  @if (contactForm.get('name')?.touched && contactForm.get('name')?.invalid) {
+                    <span class="text-[11px] text-red-600 block mt-1">Please enter your name</span>
+                  }
+                </div>
+
+                <div>
+                  <label for="contact-phone" class="block font-bold text-stone-700 mb-1">Mobile / WhatsApp Number *</label>
+                  <input
+                    id="contact-phone"
+                    type="tel"
+                    formControlName="phone"
+                    placeholder="+91 94190 XXXXX"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs"
+                  />
+                  @if (contactForm.get('phone')?.touched && contactForm.get('phone')?.invalid) {
+                    <span class="text-[11px] text-red-600 block mt-1">Please enter a valid phone number</span>
+                  }
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="contact-village" class="block font-bold text-stone-700 mb-1">Village / Sector *</label>
+                  <select
+                    id="contact-village"
+                    formControlName="village"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs"
+                  >
+                    @for (v of sprayService.villages(); track v.id) {
+                      <option [value]="v.name">{{ v.name }} ({{ v.distanceKm }} KM)</option>
+                    }
+                  </select>
+                </div>
+
+                <div>
+                  <label for="contact-kanals" class="block font-bold text-stone-700 mb-1">Orchard Size (Kanals)</label>
+                  <input
+                    id="contact-kanals"
+                    type="number"
+                    formControlName="kanals"
+                    placeholder="e.g. 14 Kanals"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="contact-subject" class="block font-bold text-stone-700 mb-1">Reason for Inquiry</label>
+                <select
+                  id="contact-subject"
+                  formControlName="subject"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs"
+                >
+                  <option value="Booking Inquiry">Emergency Spray Slot Booking (Next 48 Hours)</option>
+                  <option value="Rate Card">Rate Card &amp; Multi-Tankey Discount</option>
+                  <option value="Season Pass">Season 7-Round Apple Pass Subscription</option>
+                  <option value="Agronomist Advice">Fungicide / Chemical Dose Recommendation</option>
+                  <option value="Terrace Hose Access">Deep Hill Terrace Hose Reach Assessment (250m+)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="contact-message" class="block font-bold text-stone-700 mb-1">Message / Specific Requirements</label>
+                <textarea
+                  id="contact-message"
+                  formControlName="message"
+                  rows="4"
+                  placeholder="Tell us about tree maturity, preferred date, or water source availability..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs resize-none"
+                ></textarea>
+              </div>
+
+              <button
+                type="submit"
+                [disabled]="contactForm.invalid"
+                class="w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-2 shadow-xs"
+              >
+                <mat-icon class="text-sm">send</mat-icon>
+                <span>Submit Inquiry to Fleet Depot</span>
+              </button>
+
+            </form>
+          }
+
+        </div>
+
+        <!-- CONTACT INFO & DEPOT CARDS -->
+        <div class="lg:col-span-5 space-y-6 text-xs">
+          
+          <div appCard3d [tiltMax]="6" class="card-3d p-6 bg-white rounded-2xl border border-stone-200 space-y-4">
+            <h3 class="text-sm font-bold text-stone-900 border-b border-stone-100 pb-2 flex items-center gap-2">
+              <mat-icon class="text-emerald-700 text-base">phone_in_talk</mat-icon>
+              <span>Direct Phone Lines</span>
+            </h3>
+
+            <div class="space-y-3">
+              <div class="p-3 bg-stone-50 rounded-xl border border-stone-200/80">
+                <span class="text-[10px] uppercase font-bold text-stone-400 block">Depot Operations Manager</span>
+                <span class="font-bold text-stone-900 text-sm">Haji Mohammad Ashraf</span>
+                <a href="tel:+919419088214" class="block text-emerald-700 font-mono font-bold mt-0.5 hover:underline">+91 94190 88214</a>
+              </div>
+
+              <div class="p-3 bg-stone-50 rounded-xl border border-stone-200/80">
+                <span class="text-[10px] uppercase font-bold text-stone-400 block">Emergency Spray &amp; Driver Lead</span>
+                <span class="font-bold text-stone-900 text-sm">Bilal Ahmad Wani (Rig #1)</span>
+                <a href="tel:+919419088214" class="block text-emerald-700 font-mono font-bold mt-0.5 hover:underline">+91 94190 88214</a>
+              </div>
+
+              <div class="p-3 bg-stone-50 rounded-xl border border-stone-200/80">
+                <span class="text-[10px] uppercase font-bold text-stone-400 block">Basin Zone Lead Driver</span>
+                <span class="font-bold text-stone-900 text-sm">Ghulam Hassan Mir (Rig #2)</span>
+                <a href="tel:+919797033190" class="block text-emerald-700 font-mono font-bold mt-0.5 hover:underline">+91 97970 33190</a>
+              </div>
+            </div>
+          </div>
+
+          <div appCard3d [tiltMax]="6" class="card-3d p-6 bg-white rounded-2xl border border-stone-200 space-y-3">
+            <h3 class="text-sm font-bold text-stone-900 border-b border-stone-100 pb-2 flex items-center gap-2">
+              <mat-icon class="text-amber-700 text-base">schedule</mat-icon>
+              <span>Operational Hours (Spray Season)</span>
+            </h3>
+            <p class="text-stone-600">
+              During peak apple spray season (March through October), our depot and phone lines operate 7 days a week:
+            </p>
+            <div class="space-y-1.5 text-stone-700">
+              <div class="flex justify-between"><span>Morning Runs:</span> <strong>06:00 AM – 12:00 PM</strong></div>
+              <div class="flex justify-between"><span>Afternoon Runs:</span> <strong>15:30 PM – 19:30 PM</strong></div>
+              <div class="flex justify-between"><span>Night Chemical Prep:</span> <strong>20:00 PM – 22:00 PM</strong></div>
+            </div>
+          </div>
+
+          <div appCard3d [tiltMax]="6" class="card-3d-dark p-6 bg-stone-900 text-white rounded-2xl border border-stone-800 space-y-2">
+            <div class="flex items-center gap-2 font-bold text-xs text-emerald-400">
+              <mat-icon class="text-sm">pin_drop</mat-icon>
+              <span>Location &amp; Depot Address</span>
+            </div>
+            <p class="text-white font-bold text-sm">
+              Tehsil Keller, District Shopian
+            </p>
+            <p class="text-stone-300 text-xs">
+              G&amp;M Agrotech Solutions Staging Depot, Main Road Keller, Tehsil Keller, District Shopian, Jammu &amp; Kashmir – 192302
+            </p>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>

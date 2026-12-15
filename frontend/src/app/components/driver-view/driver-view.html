@@ -1,0 +1,462 @@
+<div class="space-y-6 pb-16">
+      
+      <!-- DRIVER WORKSTATION HEADER -->
+      <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+        <div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="text-[11px] font-bold tracking-wider uppercase text-emerald-800">
+              Field Operator Cockpit &middot; {{ currentDriver().status }}
+            </div>
+            <h1 class="text-2xl font-extrabold text-stone-900 tracking-tight">
+              {{ currentDriver().name }}
+            </h1>
+            <p class="text-xs text-stone-600">
+              {{ currentDriver().tractorModel }} &middot; {{ currentDriver().trolleyNumber }} &middot; {{ currentDriver().assignedZone }} &middot; {{ currentDriver().experienceYears }} yrs (★ {{ currentDriver().rating }})
+            </p>
+          </div>
+        </div>
+
+        <!-- 4-COLUMN HAIRLINE OPERATOR METRICS -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 border-t border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 text-xs">
+          <div class="p-4 space-y-0.5">
+            <span class="text-stone-500 block text-[11px] font-semibold">Assigned Today</span>
+            <span class="text-xl font-mono font-extrabold text-emerald-800 block tabular-nums">{{ assignedJobs().length }} Runs</span>
+          </div>
+
+          <div class="p-4 space-y-0.5">
+            <span class="text-stone-500 block text-[11px] font-semibold">Completed Runs</span>
+            <span class="text-xl font-mono font-extrabold text-stone-900 block tabular-nums">{{ currentDriver().completedJobsCount }} Total</span>
+          </div>
+
+          <div class="p-4 space-y-0.5">
+            <span class="text-stone-500 block text-[11px] font-semibold">HTP Pressure</span>
+            <span class="text-xl font-mono font-extrabold text-stone-900 block tabular-nums">30–35 Bar</span>
+          </div>
+
+          <div class="p-4 space-y-0.5">
+            <span class="text-stone-500 block text-[11px] font-semibold">Field Collection</span>
+            <span class="text-xl font-mono font-extrabold text-stone-900 block tabular-nums">UPI / Cash (₹)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN LAYOUT: ASSIGNED RUN MANIFEST & RIG LOGS -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- LEFT 2 COLS: ASSIGNED RUN MANIFEST -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <mat-icon class="text-emerald-800 text-lg">format_list_bulleted</mat-icon>
+                <h2 class="text-base font-bold text-stone-900">
+                  {{ isAdminOrSupervisor() ? 'Fleet Spray Run Manifest' : "Today's Spray Run Manifest" }}
+                </h2>
+              </div>
+              <span class="text-xs text-stone-500 font-mono tabular-nums">
+                {{ filteredRuns().length }} of {{ baseRuns().length }} runs
+              </span>
+            </div>
+
+            <!-- Search, Driver & Status Filters -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div class="relative" [class]="isAdminOrSupervisor() ? '' : 'sm:col-span-2'">
+                <mat-icon class="absolute left-2.5 top-2 text-stone-400 text-sm">search</mat-icon>
+                <input
+                  type="text"
+                  [value]="runsSearch()"
+                  (input)="onRunsSearch($event)"
+                  placeholder="Search token, grower, farm, village..."
+                  class="w-full pl-8 pr-7 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                @if (runsSearch()) {
+                  <button
+                    type="button"
+                    (click)="runsSearch.set(''); runsPage.set(1)"
+                    class="absolute right-2 top-1.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+                    aria-label="Clear runs search"
+                  >
+                    <mat-icon class="text-sm">close</mat-icon>
+                  </button>
+                }
+              </div>
+
+              @if (isAdminOrSupervisor()) {
+                <select
+                  [value]="selectedDriverFilter()"
+                  (change)="onDriverFilterChange($event)"
+                  aria-label="Filter by tractor driver"
+                  class="px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-semibold text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                >
+                  <option value="ALL">All Fleet Drivers ({{ sprayService.availableDrivers().length }})</option>
+                  @for (drv of sprayService.availableDrivers(); track drv.id) {
+                    <option [value]="drv.id">{{ drv.name }}</option>
+                  }
+                </select>
+              }
+
+              <select
+                [value]="runsStatusFilter()"
+                (change)="onRunsStatusFilterChange($event)"
+                aria-label="Filter runs by status"
+                class="px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-semibold text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              >
+                <option value="ALL">All Run Statuses</option>
+                <option value="Advance Paid & Scheduled">Advance Paid &amp; Scheduled</option>
+                <option value="Booking Requested & Confirmed">Booking Requested &amp; Confirmed</option>
+                <option value="Tankey Filling & En Route">Tankey Filling &amp; En Route</option>
+                <option value="Quote Pending">Quote Pending</option>
+                <option value="Completed">Completed</option>
+                <option value="Invoiced & Fully Paid">Invoiced &amp; Fully Paid</option>
+              </select>
+            </div>
+          </div>
+
+          @if (filteredRuns().length === 0) {
+            <div class="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-2">
+              <mat-icon class="text-3xl text-stone-300">task_alt</mat-icon>
+              <h3 class="text-base font-bold text-stone-800">No spray runs match this filter</h3>
+              <p class="text-xs text-stone-500">Adjust your search or status filter to inspect other runs.</p>
+            </div>
+          } @else {
+            <div class="space-y-3.5">
+              @for (job of paginatedRuns(); track job.id) {
+                <div class="bg-white rounded-2xl border border-stone-200 p-5 space-y-3.5 hover:border-stone-300 transition-colors">
+                  
+                  <!-- Run Header -->
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="font-mono font-bold text-stone-800">{{ job.id }}</span>
+                        <span class="text-stone-300">&middot;</span>
+                        <span class="font-bold" [class]="getStatusColor(job.status)">{{ job.status }}</span>
+                        @if (job.slotNumber) {
+                          <span class="text-stone-300">&middot;</span>
+                          <span class="text-stone-500 font-mono">Slot #{{ job.slotNumber }}/4</span>
+                        }
+                      </div>
+                      <h3 class="text-base font-bold text-stone-900 mt-1">
+                        {{ job.clientName }} &mdash; {{ job.farmName }}
+                      </h3>
+                      <p class="text-xs text-stone-500">
+                        {{ job.villageName }} ({{ job.distanceKm }} km) &middot; {{ job.appleTreeType }}
+                      </p>
+                    </div>
+
+                    <div class="text-left sm:text-right text-xs shrink-0 font-mono tabular-nums">
+                      <div class="text-base font-extrabold text-stone-900">{{ sprayService.formatInr(job.estimatedCost) }}</div>
+                      <div class="text-[11px] text-emerald-800">Paid {{ sprayService.formatInr(job.advanceAmountPaid) }}</div>
+                    </div>
+                  </div>
+
+                  <!-- Field Specs Hairline Strip -->
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 py-2.5 border-y border-stone-100 text-xs">
+                    <div>
+                      <span class="text-stone-400 block text-[11px]">Area &amp; Trees</span>
+                      <strong class="text-stone-900 font-mono tabular-nums">{{ job.kanals }} Kanals ({{ job.treeCount }})</strong>
+                    </div>
+                    <div>
+                      <span class="text-stone-400 block text-[11px]">Tankeys</span>
+                      <strong class="text-stone-900 font-mono tabular-nums">{{ job.tankeysRequired }} &times; {{ job.tankeySizeLiters }}L</strong>
+                    </div>
+                    <div>
+                      <span class="text-stone-400 block text-[11px]">Hose Rollout</span>
+                      <strong class="text-stone-900 font-mono tabular-nums">{{ job.hosePipeLengthMeters }}m</strong>
+                    </div>
+                    <div>
+                      <span class="text-stone-400 block text-[11px]">Window</span>
+                      <strong class="text-stone-900">{{ job.preferredTimeSlot }}</strong>
+                    </div>
+                  </div>
+
+                  <!-- Chemical Recipe -->
+                  <div class="text-xs text-stone-700">
+                    <span class="text-stone-400 font-semibold">Mix:</span>
+                    <span class="font-mono text-stone-900 ml-1">{{ job.chemicalProduct }} ({{ job.dosagePer100Liters }})</span>
+                  </div>
+
+                  <!-- Operator Action Controls -->
+                  <div class="pt-2 flex flex-wrap items-center justify-between gap-2.5 border-t border-stone-100">
+                    <a
+                      [href]="'tel:' + job.phone"
+                      class="py-1.5 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <mat-icon class="text-xs">call</mat-icon>
+                      <span>{{ job.phone }}</span>
+                    </a>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      @if (job.status !== 'Tankey Filling & En Route' && job.status !== 'Completed') {
+                        <button
+                          type="button"
+                          (click)="markEnRoute(job)"
+                          class="py-1.5 px-3.5 rounded-xl bg-stone-800 hover:bg-stone-900 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <mat-icon class="text-xs">local_shipping</mat-icon>
+                          <span>En Route</span>
+                        </button>
+                      }
+
+                      @if (job.status !== 'Completed') {
+                        <button
+                          type="button"
+                          (click)="openLogModal(job)"
+                          class="py-1.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <mat-icon class="text-xs">task_alt</mat-icon>
+                          <span>Log Spray &amp; Complete</span>
+                        </button>
+                      } @else {
+                        <span class="inline-flex items-center gap-1 text-emerald-800 font-bold text-xs">
+                          <mat-icon class="text-sm">verified</mat-icon>
+                          <span>Completed</span>
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                </div>
+              }
+            </div>
+
+            <div class="bg-white rounded-2xl border border-stone-200 px-5 py-3">
+              <app-pagination-bar
+                [totalItems]="filteredRuns().length"
+                [currentPage]="safeRunsPage()"
+                [pageSize]="runsPageSize()"
+                [pageSizeOptions]="[4, 8, 15, 30]"
+                itemLabel="fleet runs"
+                selectId="driver-runs-page-size"
+                (pageChange)="runsPage.set($event)"
+                (pageSizeChange)="onRunsPageSizeChange($event)"
+              />
+            </div>
+          }
+        </div>
+
+        <!-- RIGHT COL: HTP PROTOCOL & EXECUTION LOGS -->
+        <div class="space-y-6">
+          
+          <!-- Rig Tech Checklist -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
+            <h3 class="text-sm font-bold text-stone-900 flex items-center gap-1.5 pb-2 border-b border-stone-100">
+              <mat-icon class="text-emerald-800 text-base">tune</mat-icon>
+              <span>HTP Operating Protocol</span>
+            </h3>
+
+            <dl class="divide-y divide-stone-100 text-xs">
+              <div class="py-2 flex items-center justify-between">
+                <dt class="text-stone-500">HTP Pressure</dt>
+                <dd class="text-emerald-800 font-mono font-bold">30–35 Bar</dd>
+              </div>
+              <div class="py-2 flex items-center justify-between">
+                <dt class="text-stone-500">Tractor PTO Speed</dt>
+                <dd class="text-stone-900 font-mono font-bold">540 RPM</dd>
+              </div>
+              <div class="py-2 flex items-center justify-between">
+                <dt class="text-stone-500">Hydraulic Agitation</dt>
+                <dd class="text-emerald-800 font-bold">Continuous</dd>
+              </div>
+              <div class="py-2 flex items-center justify-between">
+                <dt class="text-stone-500">Max Hose Reach</dt>
+                <dd class="text-stone-900 font-mono font-bold">300m</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Driver Log Submission History -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
+            <div class="flex items-center justify-between pb-2 border-b border-stone-100">
+              <h3 class="text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                <mat-icon class="text-stone-700 text-base">history</mat-icon>
+                <span>Execution Logs</span>
+              </h3>
+              <span class="text-xs font-mono text-stone-400">{{ filteredLogs().length }}</span>
+            </div>
+
+            <div class="relative text-xs">
+              <mat-icon class="absolute left-2.5 top-2 text-stone-400 text-sm">search</mat-icon>
+              <input
+                type="text"
+                [value]="logsSearch()"
+                (input)="onLogsSearch($event)"
+                placeholder="Search logs by token, driver, mix..."
+                class="w-full pl-8 pr-7 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              @if (logsSearch()) {
+                <button
+                  type="button"
+                  (click)="logsSearch.set(''); logsPage.set(1)"
+                  class="absolute right-2 top-1.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+                  aria-label="Clear log search"
+                >
+                  <mat-icon class="text-sm">close</mat-icon>
+                </button>
+              }
+            </div>
+
+            @if (filteredLogs().length === 0) {
+              <p class="text-xs text-stone-400 py-4 text-center">No execution logs match your search.</p>
+            } @else {
+              <div class="divide-y divide-stone-100 text-xs">
+                @for (log of paginatedLogs(); track log.id) {
+                  <div class="py-3 space-y-1">
+                    <div class="flex items-center justify-between">
+                      <strong class="text-stone-900 font-mono">{{ log.jobId }}</strong>
+                      <span class="text-[11px] text-stone-400">{{ log.loggedAt | date:'short' }}</span>
+                    </div>
+                    <div class="text-[11px] text-stone-600 font-mono tabular-nums">
+                      {{ log.actualTankeysPumped }} tankeys &middot; {{ log.operatingBarPressure }} Bar &middot; {{ log.hoseLengthDeployedMeters }}m hose &middot; {{ log.driverName }}
+                    </div>
+                    @if (log.chemicalsAppliedSummary) {
+                      <div class="text-[11px] text-emerald-800 truncate" [title]="log.chemicalsAppliedSummary">
+                        {{ log.chemicalsAppliedSummary }}
+                      </div>
+                    }
+                    @if (log.notes) {
+                      <p class="text-[11px] text-stone-500 italic">"{{ log.notes }}"</p>
+                    }
+                  </div>
+                }
+              </div>
+
+              <app-pagination-bar
+                [totalItems]="filteredLogs().length"
+                [currentPage]="safeLogsPage()"
+                [pageSize]="logsPageSize()"
+                [pageSizeOptions]="[3, 6, 12]"
+                [compact]="true"
+                itemLabel="logs"
+                selectId="driver-logs-page-size"
+                (pageChange)="logsPage.set($event)"
+                (pageSizeChange)="onLogsPageSizeChange($event)"
+              />
+            }
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- EXECUTION LOG MODAL -->
+      @if (selectedJobForLog(); as job) {
+        <div class="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-lg w-full border border-stone-200 shadow-2xl p-6 sm:p-8 space-y-4 animate-in fade-in">
+            <div class="flex items-center justify-between pb-3 border-b border-stone-200">
+              <div>
+                <h3 class="text-base font-black text-stone-900">Record Spray Execution Log</h3>
+                <span class="text-xs text-stone-500">{{ job.id }} &middot; {{ job.clientName }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="selectedJobForLog.set(null)"
+                class="p-1 rounded-lg text-stone-400 hover:text-stone-700 cursor-pointer"
+                aria-label="Close modal"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+
+            <form [formGroup]="logForm" (ngSubmit)="submitLog()" class="space-y-4 text-xs">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="actualTankeysPumped" class="block font-bold text-stone-700 mb-1">Tankeys Pumped *</label>
+                  <input
+                    id="actualTankeysPumped"
+                    type="number"
+                    formControlName="actualTankeysPumped"
+                    class="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold text-stone-900 bg-white"
+                  />
+                </div>
+                <div>
+                  <label for="operatingBarPressure" class="block font-bold text-stone-700 mb-1">HTP Pressure (Bar) *</label>
+                  <input
+                    id="operatingBarPressure"
+                    type="number"
+                    formControlName="operatingBarPressure"
+                    class="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold text-stone-900 bg-white"
+                  />
+                  <span class="text-[10px] text-stone-500">Target: 30-35 Bar</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="hoseLengthDeployedMeters" class="block font-bold text-stone-700 mb-1">Hose Length Deployed</label>
+                  <select
+                    id="hoseLengthDeployedMeters"
+                    formControlName="hoseLengthDeployedMeters"
+                    class="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-stone-900 bg-white cursor-pointer"
+                  >
+                    <option [value]="100">100 Meters</option>
+                    <option [value]="150">150 Meters</option>
+                    <option [value]="200">200 Meters</option>
+                    <option [value]="250">250 Meters</option>
+                    <option [value]="300">300 Meters (Terraced)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="dieselConsumedLitres" class="block font-bold text-stone-700 mb-1">Diesel Consumed (L)</label>
+                  <input
+                    id="dieselConsumedLitres"
+                    type="number"
+                    formControlName="dieselConsumedLitres"
+                    class="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-stone-900 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="chemicalsAppliedSummary" class="block font-bold text-stone-700 mb-1">Chemicals &amp; Agitation Notes</label>
+                <textarea
+                  id="chemicalsAppliedSummary"
+                  rows="2"
+                  formControlName="chemicalsAppliedSummary"
+                  class="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-stone-900 bg-white"
+                ></textarea>
+              </div>
+
+              <div>
+                <label for="driverNotesField" class="block font-bold text-stone-700 mb-1">Field Observations / Grower Remarks</label>
+                <input
+                  id="driverNotesField"
+                  type="text"
+                  formControlName="notes"
+                  class="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-stone-900 bg-white"
+                  placeholder="e.g. Upper 28-ft central leader thoroughly drenched, uniform canopy fog."
+                />
+              </div>
+
+              <!-- Balance Collection Notice in INR -->
+              <div class="p-3 bg-stone-50 rounded-xl border border-stone-200 flex items-center justify-between">
+                <div>
+                  <span class="text-stone-500 block text-[11px] font-medium">Balance to Collect from Grower:</span>
+                  <strong class="text-stone-900 text-sm font-black">{{ sprayService.formatInr(job.estimatedCost - job.advanceAmountPaid) }}</strong>
+                </div>
+                <span class="text-xs font-bold text-stone-800">
+                  Cash / UPI (₹ INR)
+                </span>
+              </div>
+
+              <div class="flex items-center justify-end gap-3 pt-3 border-t border-stone-200">
+                <button
+                  type="button"
+                  (click)="selectedJobForLog.set(null)"
+                  class="py-2.5 px-4 rounded-xl border border-stone-300 text-stone-700 font-bold hover:bg-stone-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="py-2.5 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <mat-icon class="text-sm">verified</mat-icon>
+                  <span>Submit Log &amp; Mark Completed</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+
+    </div>

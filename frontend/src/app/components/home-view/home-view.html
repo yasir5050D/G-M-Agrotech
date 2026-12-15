@@ -1,0 +1,379 @@
+<div class="space-y-16 pb-16">
+      
+      <!-- 1. HERO: GROUNDED EDITORIAL AGRICULTURAL PLATFORM -->
+      <section class="card-3d-dark relative bg-stone-900 text-white rounded-3xl overflow-hidden border border-stone-800">
+        <div class="grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[440px]">
+          
+          <!-- Left Column: Copy & Primary Action -->
+          <div class="lg:col-span-7 p-8 sm:p-12 lg:p-14 flex flex-col justify-between space-y-8 z-10">
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-400">
+                <span>G&amp;M Agrotech Solutions</span>
+              </div>
+
+              <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.12]" style="text-wrap: balance">
+                Healthy Orchards, Effortless Spraying.
+              </h1>
+
+              <p class="text-stone-300 text-base leading-relaxed max-w-xl">
+                Reliable high-pressure orchard spraying at your doorstep—choose Self Spray or Our Person Spraying.
+              </p>
+            </div>
+
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center gap-3">
+                @if (!sprayService.isLoggedIn()) {
+                  <button
+                    type="button"
+                    (click)="sprayService.openBookingModal()"
+                    class="px-6 py-3 text-sm font-bold text-stone-950 bg-emerald-400 hover:bg-emerald-300 rounded-xl transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <mat-icon class="text-lg">login</mat-icon>
+                    <span>Sign In to Book</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="sprayService.activeTab.set('register')"
+                    class="px-5 py-3 text-sm font-semibold text-white bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Register Orchard
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    (click)="sprayService.openBookingModal()"
+                    class="px-6 py-3 text-sm font-bold text-stone-950 bg-emerald-400 hover:bg-emerald-300 rounded-xl transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <mat-icon class="text-lg">event_available</mat-icon>
+                    <span>Book Spray Run</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="sprayService.activeTab.set('rates')"
+                    class="px-5 py-3 text-sm font-semibold text-white bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    View Rates (₹)
+                  </button>
+                }
+              </div>
+
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-400 pt-3 border-t border-stone-800/80">
+                <span>Self Spray ₹{{ sprayService.rateCard().ratePerLiterInr.toFixed(2) }}/L</span>
+                <span aria-hidden="true" class="text-stone-700">&middot;</span>
+                <span>Our Person ₹{{ sprayService.rateCard().operatorRatePerLiterInr.toFixed(2) }}/L</span>
+                <span aria-hidden="true" class="text-stone-700">&middot;</span>
+                <span>Free 0–4 km Transit</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Orchard Spray Tanker Photography -->
+          <div class="lg:col-span-5 relative min-h-[300px] lg:min-h-full bg-gradient-to-br from-emerald-950 via-stone-900 to-stone-950 border-t lg:border-t-0 lg:border-l border-stone-800">
+            <img
+              src="/src/assets/images/vst932_charlie_1500l_1796395691461.jpg"
+              alt="G&M Agrotech Solutions orchard spray tanker"
+              class="w-full h-full object-cover object-center"
+              referrerpolicy="no-referrer"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/15 to-transparent"></div>
+            <div class="absolute bottom-5 left-6 right-6 text-xs flex items-center justify-between text-white/95 gap-2">
+              <span class="font-bold">G&amp;M Agrotech Solutions</span>
+              <span class="text-emerald-400 font-semibold shrink-0">Orchard Spraying</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 2. THREE FIELD CAPABILITIES -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div appCard3d [tiltMax]="7" class="card-3d bg-white p-6 rounded-2xl border border-stone-200 space-y-2.5">
+          <div class="card-3d-pop-sm flex items-center gap-2.5 text-stone-900 font-bold text-base">
+            <mat-icon class="text-emerald-800 text-xl">speed</mat-icon>
+            <h3>35-Bar Canopy Reach</h3>
+          </div>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            Penetrates 25–30 ft tall Red Delicious crowns where hand pumps fail, eliminating upper-canopy apple scab hotspots.
+          </p>
+        </div>
+
+        <div appCard3d [tiltMax]="7" class="card-3d bg-white p-6 rounded-2xl border border-stone-200 space-y-2.5">
+          <div class="card-3d-pop-sm flex items-center gap-2.5 text-stone-900 font-bold text-base">
+            <mat-icon class="text-emerald-800 text-xl">linear_scale</mat-icon>
+            <h3>250m Hillside Hose Rollout</h3>
+          </div>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            The tractor stays parked on the village road while our hose crew reaches steep terraced blocks with zero root compaction.
+          </p>
+        </div>
+
+        <div appCard3d [tiltMax]="7" class="card-3d bg-white p-6 rounded-2xl border border-stone-200 space-y-2.5">
+          <div class="card-3d-pop-sm flex items-center gap-2.5 text-stone-900 font-bold text-base">
+            <mat-icon class="text-emerald-800 text-xl">sync</mat-icon>
+            <h3>Continuous PTO Agitation</h3>
+          </div>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            Hydraulic return keeps Mancozeb, Captan, and mineral oil evenly suspended from the first tree sprayed to the last.
+          </p>
+        </div>
+      </section>
+
+      <!-- 3. TANKEY RATES — THREE SEPARATE CARDS WITH SPRAY OPTION SWITCH & HOVER-REVEALED ACTION -->
+      <section class="space-y-5">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-extrabold text-stone-900 tracking-tight">
+              Tankey Rates (₹{{ sprayService.getPerLiterRate(selectedSprayOption()).toFixed(2) }} / Litre)
+            </h2>
+            <p class="text-xs text-stone-500 mt-0.5">
+              Choose Self Spray (₹{{ sprayService.rateCard().ratePerLiterInr.toFixed(2) }}/L) or Our Person Spraying (₹{{ sprayService.rateCard().operatorRatePerLiterInr.toFixed(2) }}/L) &middot; Free mobilization within 4 km
+            </p>
+          </div>
+
+          <div class="inline-flex items-center p-1 bg-stone-100 rounded-xl border border-stone-200 self-start md:self-auto">
+            <button
+              type="button"
+              (click)="selectedSprayOption.set('self_spray')"
+              class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              [class]="selectedSprayOption() === 'self_spray'
+                ? 'bg-white text-stone-900 shadow-xs border border-stone-200'
+                : 'text-stone-600 hover:text-stone-900'"
+            >
+              <mat-icon class="text-[15px] text-emerald-700">person</mat-icon>
+              <span>Self Spray &middot; ₹{{ sprayService.rateCard().ratePerLiterInr.toFixed(2) }}/L</span>
+            </button>
+            <button
+              type="button"
+              (click)="selectedSprayOption.set('operator_spray')"
+              class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              [class]="selectedSprayOption() === 'operator_spray'
+                ? 'bg-emerald-800 text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'"
+            >
+              <mat-icon class="text-[15px]">engineering</mat-icon>
+              <span>Our Person Spraying &middot; ₹{{ sprayService.rateCard().operatorRatePerLiterInr.toFixed(2) }}/L</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Card 1: 1,000L Narrow Rig -->
+          <div appCard3d [tiltMax]="8" class="card-3d group bg-white rounded-2xl border border-stone-200 hover:border-emerald-700/60 p-6 flex flex-col justify-between gap-6">
+            <div class="space-y-3">
+              <div class="card-3d-pop-sm flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-base font-extrabold text-stone-900">1,000L Narrow Rig</h3>
+                  <p class="text-xs text-stone-500 mt-0.5">For 4–8 Kanals &middot; 150m hose</p>
+                </div>
+                <mat-icon class="text-stone-400 group-hover:text-emerald-700 transition-colors">water_drop</mat-icon>
+              </div>
+
+              <div class="card-3d-pop pt-3 border-t border-stone-100 space-y-1">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="text-3xl font-black font-mono text-stone-900 tabular-nums">
+                    {{ sprayService.formatInr(sprayService.getTankeyRate(1000, selectedSprayOption())) }}
+                  </span>
+                  <span class="text-xs text-stone-500">/ load</span>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-stone-500 pt-1">
+                  <span>Self Spray: <strong class="font-mono text-stone-700">{{ sprayService.formatInr(sprayService.rateCard().ratePer1000LTankeyInr) }}</strong></span>
+                  <span>Our Person: <strong class="font-mono text-emerald-800">{{ sprayService.formatInr(sprayService.rateCard().operatorRatePer1000LTankeyInr) }}</strong></span>
+                </div>
+              </div>
+
+              <p class="text-xs text-stone-600 leading-relaxed">
+                Compact single-axle sprayer built for narrow village lanes and smaller hillside orchard blocks.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              (click)="sprayService.openBookingModal({ tankeySizeLiters: 1000, sprayServiceOption: selectedSprayOption() })"
+              class="card-3d-pop w-full py-2.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer opacity-0 translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 shadow-md"
+            >
+              <mat-icon class="text-[16px]">{{ sprayService.isLoggedIn() ? 'event_available' : 'login' }}</mat-icon>
+              <span>{{ sprayService.isLoggedIn() ? 'Book 1,000L (' + sprayService.getSprayOptionLabel(selectedSprayOption()) + ')' : 'Sign In to Book Spray Run' }}</span>
+            </button>
+          </div>
+
+          <!-- Card 2: 1,500L Standard Tankey (Popular) -->
+          <div appCard3d [tiltMax]="8" class="card-3d-featured group bg-white rounded-2xl border border-emerald-200 hover:border-emerald-700 p-6 flex flex-col justify-between gap-6">
+            <div class="space-y-3">
+              <div class="card-3d-pop-sm flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-base font-extrabold text-stone-900">1,500L Standard Tankey</h3>
+                    <span class="text-[11px] font-bold text-emerald-800">Popular</span>
+                  </div>
+                  <p class="text-xs text-stone-500 mt-0.5">For 6–10 Kanals &middot; 250m hose</p>
+                </div>
+                <img
+                  src="/src/assets/images/gm_agrotech_logo_1796634086147.jpg"
+                  alt="G&M Agrotech Solutions logo"
+                  class="w-8 h-8 rounded-lg object-cover shrink-0 shadow-xs"
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+
+              <div class="card-3d-pop pt-3 border-t border-stone-100 space-y-1">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="text-3xl font-black font-mono text-emerald-800 tabular-nums">
+                    {{ sprayService.formatInr(sprayService.getTankeyRate(1500, selectedSprayOption())) }}
+                  </span>
+                  <span class="text-xs text-stone-500">/ load</span>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-stone-500 pt-1">
+                  <span>Self Spray: <strong class="font-mono text-stone-700">{{ sprayService.formatInr(sprayService.rateCard().ratePer1500LTankeyInr) }}</strong></span>
+                  <span>Our Person: <strong class="font-mono text-emerald-800">{{ sprayService.formatInr(sprayService.rateCard().operatorRatePer1500LTankeyInr) }}</strong></span>
+                </div>
+              </div>
+
+              <p class="text-xs text-stone-600 leading-relaxed">
+                Our most popular 1,500L orchard tanker with high-pressure pump for thorough full-canopy coverage.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              (click)="sprayService.openBookingModal({ tankeySizeLiters: 1500, sprayServiceOption: selectedSprayOption() })"
+              class="card-3d-pop w-full py-2.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer opacity-0 translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 shadow-md"
+            >
+              <mat-icon class="text-[16px]">{{ sprayService.isLoggedIn() ? 'event_available' : 'login' }}</mat-icon>
+              <span>{{ sprayService.isLoggedIn() ? 'Book 1,500L (' + sprayService.getSprayOptionLabel(selectedSprayOption()) + ')' : 'Sign In to Book Spray Run' }}</span>
+            </button>
+          </div>
+
+          <!-- Card 3: 2,000L Heavy Tankey -->
+          <div appCard3d [tiltMax]="8" class="card-3d group bg-white rounded-2xl border border-stone-200 hover:border-emerald-700/60 p-6 flex flex-col justify-between gap-6">
+            <div class="space-y-3">
+              <div class="card-3d-pop-sm flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-base font-extrabold text-stone-900">2,000L Heavy Tankey</h3>
+                  <p class="text-xs text-stone-500 mt-0.5">For 15+ Kanals &middot; Dual guns</p>
+                </div>
+                <mat-icon class="text-stone-400 group-hover:text-emerald-700 transition-colors">local_shipping</mat-icon>
+              </div>
+
+              <div class="card-3d-pop pt-3 border-t border-stone-100 space-y-1">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="text-3xl font-black font-mono text-stone-900 tabular-nums">
+                    {{ sprayService.formatInr(sprayService.getTankeyRate(2000, selectedSprayOption())) }}
+                  </span>
+                  <span class="text-xs text-stone-500">/ load</span>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-stone-500 pt-1">
+                  <span>Self Spray: <strong class="font-mono text-stone-700">{{ sprayService.formatInr(sprayService.rateCard().ratePer2000LTankeyInr) }}</strong></span>
+                  <span>Our Person: <strong class="font-mono text-emerald-800">{{ sprayService.formatInr(sprayService.rateCard().operatorRatePer2000LTankeyInr) }}</strong></span>
+                </div>
+              </div>
+
+              <p class="text-xs text-stone-600 leading-relaxed">
+                High-volume estate tanker with dual spray lances and up to 300m hose reach for large contiguous blocks.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              (click)="sprayService.openBookingModal({ tankeySizeLiters: 2000, sprayServiceOption: selectedSprayOption() })"
+              class="card-3d-pop w-full py-2.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer opacity-0 translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto transition-all duration-200 shadow-md"
+            >
+              <mat-icon class="text-[16px]">{{ sprayService.isLoggedIn() ? 'event_available' : 'login' }}</mat-icon>
+              <span>{{ sprayService.isLoggedIn() ? 'Book 2,000L (' + sprayService.getSprayOptionLabel(selectedSprayOption()) + ')' : 'Sign In to Book Spray Run' }}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. SEASONAL APPLE SPRAY SCHEDULE -->
+      <section class="card-3d bg-white rounded-2xl border border-stone-200 p-6 sm:p-7 space-y-4">
+        <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-stone-900 tracking-tight">Seasonal Apple Spray Calendar</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Standard 7-stage protection schedule for Kashmir Valley orchards</p>
+          </div>
+          <button
+            type="button"
+            (click)="sprayService.openBookingModal()"
+            class="text-xs font-bold text-emerald-800 hover:underline cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1"
+          >
+            <mat-icon class="text-[15px]">event_available</mat-icon>
+            <span>Book Stage &rarr;</span>
+          </button>
+        </div>
+
+        <div class="divide-y divide-stone-100 text-xs">
+          <div class="py-2.5 flex items-center justify-between gap-4">
+            <div>
+              <strong class="text-stone-900 font-semibold">Dormant Oil Wash</strong>
+              <span class="text-stone-500 block">San Jose Scale &amp; Red Mite eggs (HMO 2%)</span>
+            </div>
+            <span class="font-mono text-stone-500 shrink-0">Mar</span>
+          </div>
+          <div class="py-2.5 flex items-center justify-between gap-4">
+            <div>
+              <strong class="text-stone-900 font-semibold">Green Tip &amp; Pink Bud</strong>
+              <span class="text-stone-500 block">Primary Apple Scab &amp; Blossom Blight cover</span>
+            </div>
+            <span class="font-mono text-stone-500 shrink-0">Apr</span>
+          </div>
+          <div class="py-2.5 flex items-center justify-between gap-4">
+            <div>
+              <strong class="text-stone-900 font-semibold">Petal Fall (75%)</strong>
+              <span class="text-stone-500 block">Calyx black rot &amp; aphid control</span>
+            </div>
+            <span class="font-mono text-stone-500 shrink-0">May</span>
+          </div>
+          <div class="py-2.5 flex items-center justify-between gap-4">
+            <div>
+              <strong class="text-stone-900 font-semibold">Walnut &amp; Fruit Development</strong>
+              <span class="text-stone-500 block">Codling Moth, Spider Mite &amp; Calcium Chloride</span>
+            </div>
+            <span class="font-mono text-stone-500 shrink-0">Jun – Aug</span>
+          </div>
+          <div class="py-2.5 flex items-center justify-between gap-4">
+            <div>
+              <strong class="text-stone-900 font-semibold">Pre-Harvest &amp; Dormant Copper</strong>
+              <span class="text-stone-500 block">Stop-Drop finish &amp; post-harvest stem canker wash</span>
+            </div>
+            <span class="font-mono text-stone-500 shrink-0">Sep – Nov</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. GROWER TESTIMONIALS -->
+      <section class="space-y-5">
+        <div class="flex items-end justify-between">
+          <div>
+            <h2 class="text-xl font-extrabold text-stone-900 tracking-tight">Verified Grower Results</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Recent harvest feedback from local apple growers</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          @for (f of sprayService.feedbacks(); track f.id) {
+            <div appCard3d [tiltMax]="7" class="card-3d bg-white p-6 rounded-2xl border border-stone-200 space-y-3 flex flex-col justify-between">
+              <div class="space-y-2.5">
+                <div class="card-3d-pop-sm flex items-center justify-between text-xs">
+                  <div>
+                    <h3 class="font-bold text-stone-900">{{ f.growerName }}</h3>
+                    <span class="text-stone-500 text-[11px]">{{ f.villageName }}</span>
+                  </div>
+                  <span class="font-mono text-xs font-bold text-amber-600">★ {{ f.rating }}.0</span>
+                </div>
+                <p class="text-xs text-stone-700 leading-relaxed">
+                  "{{ f.reviewText }}"
+                </p>
+              </div>
+
+              <div class="pt-2.5 border-t border-stone-100 text-[11px] text-stone-500 flex items-center justify-between">
+                <span class="truncate max-w-[190px]">{{ f.treatmentDone }}</span>
+                <span class="font-mono text-stone-700 font-semibold shrink-0">{{ f.tankeyCount }} Tankeys</span>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+    </div>
