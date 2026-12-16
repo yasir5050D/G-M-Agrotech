@@ -32,7 +32,6 @@
   "dependencies": {
     "@google/genai": "^1.40.0",
     "@prisma/client": "^6.6.0",
-    "agrispray-pro-monorepo": "file:..",
     "cors": "^2.8.6",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
