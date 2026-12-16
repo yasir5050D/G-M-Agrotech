@@ -1,6 +1,6 @@
 import {
   PlatformLocation
-} from "./chunk-PYQPY3VY.js";
+} from "./chunk-X7QYSILJ.js";
 import {
   ApplicationRef,
   Attribute,
@@ -47,7 +47,7 @@ import {
   ɵɵgetInheritedFactory,
   ɵɵinjectAttribute,
   ɵɵstyleProp
-} from "./chunk-QPIGPWJF.js";
+} from "./chunk-RREHHUC3.js";
 import {
   DOCUMENT,
   DestroyRef,
@@ -64,16 +64,16 @@ import {
   ɵɵdefineInjectable,
   ɵɵdefineInjector,
   ɵɵinject
-} from "./chunk-LTXM4OSL.js";
+} from "./chunk-Q2475OB6.js";
 import {
   Subject
-} from "./chunk-LNGSIEWV.js";
+} from "./chunk-GEBJETWL.js";
 import {
   __spreadProps,
   __spreadValues
 } from "./chunk-FDMHZOCR.js";
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/_location-chunk.mjs
+// node_modules/@angular/common/fesm2022/_location-chunk.mjs
 function joinWithSlash(start, end) {
   if (!start) return end;
   if (!end) return start;
@@ -378,7 +378,7 @@ function _stripOrigin(baseHref) {
   return baseHref;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/_common_module-chunk.mjs
+// node_modules/@angular/common/fesm2022/_common_module-chunk.mjs
 var HashLocationStrategy = class _HashLocationStrategy extends LocationStrategy {
   _platformLocation;
   _baseHref = "";
@@ -3214,7 +3214,7 @@ var CommonModule = class _CommonModule {
   }], null, null);
 })();
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/_platform_navigation-chunk.mjs
+// node_modules/@angular/common/fesm2022/_platform_navigation-chunk.mjs
 var PRECOMMIT_HANDLER_SUPPORTED = new InjectionToken("", {
   factory: () => {
     return typeof window !== "undefined" && typeof window.NavigationPrecommitController !== "undefined";
@@ -3240,7 +3240,7 @@ var PlatformNavigation = class _PlatformNavigation {
   }], null, null);
 })();
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/common.mjs
+// node_modules/@angular/common/fesm2022/common.mjs
 var NavigationAdapterForLocation = class _NavigationAdapterForLocation extends Location {
   navigation = inject(PlatformNavigation);
   destroyRef = inject(DestroyRef);
@@ -4683,4 +4683,4 @@ export {
   PRECONNECT_CHECK_BLOCKLIST,
   NgOptimizedImage
 };
-//# sourceMappingURL=chunk-7IKLQX2B.js.map
+//# sourceMappingURL=chunk-ESGHL6RH.js.map

@@ -1,8 +1,10 @@
 import { Router } from 'express';
-import { getNotifications } from '../controllers/notifications.controller.js';
+import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../controllers/notifications.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 
 export const notificationsRouter = Router();
 
 // GET /api/notifications (Authenticated, scoped to user unless ADMIN)
 notificationsRouter.get('/', requireAuth, getNotifications);
+notificationsRouter.patch('/read-all', requireAuth, markAllNotificationsRead);
+notificationsRouter.patch('/:id/read', requireAuth, markNotificationRead);

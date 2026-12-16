@@ -100,26 +100,30 @@ export class RatesView {
 
     const val = this.rateForm.value;
     const current = this.rates();
-    this.sprayService.updateRateCard({
-      ...current,
-      ratePerLiterInr: Number(val.ratePerLiterInr) || 1.75,
-      ratePer1000LTankeyInr: Number(val.ratePer1000LTankeyInr) || 1750,
-      ratePer1500LTankeyInr: Number(val.ratePer1500LTankeyInr) || 2625,
-      ratePer2000LTankeyInr: Number(val.ratePer2000LTankeyInr) || 3500,
-      operatorRatePerLiterInr: Number(val.operatorRatePerLiterInr) || 3.00,
-      operatorRatePer1000LTankeyInr: Number(val.operatorRatePer1000LTankeyInr) || 3000,
-      operatorRatePer1500LTankeyInr: Number(val.operatorRatePer1500LTankeyInr) || 4500,
-      operatorRatePer2000LTankeyInr: Number(val.operatorRatePer2000LTankeyInr) || 6000,
-      ratePerTraditionalTreeInr: Number(val.ratePerTraditionalTreeInr) || 20,
-      ratePerSemiDwarfTreeInr: Number(val.ratePerSemiDwarfTreeInr) || 14,
-      ratePerHighDensityTreeInr: Number(val.ratePerHighDensityTreeInr) || 9,
-      ratePerKanalInr: Number(val.ratePerKanalInr) || 2200,
-      pipeLabor200mInr: Number(val.pipeLabor200mInr) || 150,
-      pipeLabor300mInr: Number(val.pipeLabor300mInr) || 300,
-      mobilizationPerKmBeyond4Km: Number(val.mobilizationPerKmBeyond4Km) || 120
-    });
-
-    this.isEditing.set(false);
-    await this.alert.success('Tariff Schedule Updated', 'All standard INR unit prices have been published.');
+    try {
+      await this.sprayService.updateRateCard({
+        ...current,
+        ratePerLiterInr: Number(val.ratePerLiterInr) || 1.75,
+        ratePer1000LTankeyInr: Number(val.ratePer1000LTankeyInr) || 1750,
+        ratePer1500LTankeyInr: Number(val.ratePer1500LTankeyInr) || 2625,
+        ratePer2000LTankeyInr: Number(val.ratePer2000LTankeyInr) || 3500,
+        operatorRatePerLiterInr: Number(val.operatorRatePerLiterInr) || 3.00,
+        operatorRatePer1000LTankeyInr: Number(val.operatorRatePer1000LTankeyInr) || 3000,
+        operatorRatePer1500LTankeyInr: Number(val.operatorRatePer1500LTankeyInr) || 4500,
+        operatorRatePer2000LTankeyInr: Number(val.operatorRatePer2000LTankeyInr) || 6000,
+        ratePerTraditionalTreeInr: Number(val.ratePerTraditionalTreeInr) || 20,
+        ratePerSemiDwarfTreeInr: Number(val.ratePerSemiDwarfTreeInr) || 14,
+        ratePerHighDensityTreeInr: Number(val.ratePerHighDensityTreeInr) || 9,
+        ratePerKanalInr: Number(val.ratePerKanalInr) || 2200,
+        pipeLabor200mInr: Number(val.pipeLabor200mInr) || 150,
+        pipeLabor300mInr: Number(val.pipeLabor300mInr) || 300,
+        mobilizationPerKmBeyond4Km: Number(val.mobilizationPerKmBeyond4Km) || 120
+      });
+      this.isEditing.set(false);
+      await this.alert.success('Tariff Schedule Updated', 'All standard INR unit prices have been published.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save tariff rates.';
+      await this.alert.error('Rate Update Failed', message);
+    }
   }
 }

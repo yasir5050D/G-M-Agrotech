@@ -20,6 +20,7 @@ const adminCreateUserSchema = z.object({
   phone: z.string().trim().min(7).max(30), villageName: z.string().trim().max(120).optional(),
   farmName: z.string().trim().max(160).optional(), rigLabel: z.string().trim().max(120).optional(),
   trolleyNumber: z.string().trim().max(60).optional(), tankeyCapacity: z.number().int().min(500).max(5000).optional(),
+  assignedZone: z.string().trim().max(120).optional(),
 });
 
 function sanitizeUser(user: {
@@ -125,6 +126,7 @@ export async function adminCreateUser(req: AuthenticatedRequest, res: Response) 
           rigLabel: parsed.data.rigLabel || '1,500L Standard Orchard Rig',
           trolleyNumber: parsed.data.trolleyNumber || 'JK-03-TR-NEW',
           tankeyCapacity: parsed.data.tankeyCapacity || 1500,
+          assignedZone: parsed.data.assignedZone,
         } } : undefined,
       },
       include: { driverProfile: true },

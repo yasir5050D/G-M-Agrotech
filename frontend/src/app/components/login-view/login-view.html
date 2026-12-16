@@ -38,28 +38,6 @@
           </div>
         }
 
-        <!-- GOOGLE SIGN-IN -->
-        <button
-          type="button"
-          (click)="onGoogleSignIn()"
-          [disabled]="isLoading() || isGoogleLoading()"
-          class="w-full py-3 px-4 bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-900 font-bold rounded-xl text-xs border border-stone-300 transition-colors flex items-center justify-center gap-2.5 shadow-xs cursor-pointer"
-        >
-          @if (isGoogleLoading()) {
-            <mat-icon class="text-sm animate-spin text-emerald-700">refresh</mat-icon>
-            <span>Connecting Google Account...</span>
-          } @else {
-            <mat-icon class="text-sm text-emerald-700">verified_user</mat-icon>
-            <span>Continue with Google</span>
-          }
-        </button>
-
-        <div class="flex items-center gap-3 text-[11px] text-stone-400">
-          <span class="h-px flex-1 bg-stone-200"></span>
-          <span class="uppercase font-semibold tracking-wider">or with email</span>
-          <span class="h-px flex-1 bg-stone-200"></span>
-        </div>
-
         <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="space-y-4">
           
           <div>
@@ -113,7 +91,7 @@
 
           <button
             type="submit"
-            [disabled]="loginForm.invalid || isLoading() || isGoogleLoading()"
+            [disabled]="loginForm.invalid || isLoading()"
             class="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
           >
             @if (isLoading()) {

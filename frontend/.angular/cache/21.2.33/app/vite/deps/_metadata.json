@@ -1,145 +1,124 @@
 {
-  "hash": "4eb0c781",
-  "configHash": "635fb7be",
+  "hash": "eeec11cc",
+  "configHash": "fa89580f",
   "lockfileHash": "94de62f0",
-  "browserHash": "4e421a70",
+  "browserHash": "13fde53b",
   "optimized": {
+    "@angular/cdk/bidi": {
+      "src": "../../../../../../node_modules/@angular/cdk/fesm2022/bidi.mjs",
+      "file": "@angular_cdk_bidi.js",
+      "fileHash": "1370826f",
+      "needsInterop": false
+    },
+    "@angular/common": {
+      "src": "../../../../../../node_modules/@angular/common/fesm2022/common.mjs",
+      "file": "@angular_common.js",
+      "fileHash": "81adacc0",
+      "needsInterop": false
+    },
+    "@angular/common/http": {
+      "src": "../../../../../../node_modules/@angular/common/fesm2022/http.mjs",
+      "file": "@angular_common_http.js",
+      "fileHash": "a787e2fe",
+      "needsInterop": false
+    },
     "@angular/core": {
       "src": "../../../../../../node_modules/@angular/core/fesm2022/core.mjs",
       "file": "@angular_core.js",
-      "fileHash": "9c82e715",
+      "fileHash": "13bd612a",
+      "needsInterop": false
+    },
+    "@angular/core/rxjs-interop": {
+      "src": "../../../../../../node_modules/@angular/core/fesm2022/rxjs-interop.mjs",
+      "file": "@angular_core_rxjs-interop.js",
+      "fileHash": "893553bc",
+      "needsInterop": false
+    },
+    "@angular/forms": {
+      "src": "../../../../../../node_modules/@angular/forms/fesm2022/forms.mjs",
+      "file": "@angular_forms.js",
+      "fileHash": "4e41483b",
+      "needsInterop": false
+    },
+    "@angular/material/icon": {
+      "src": "../../../../../../node_modules/@angular/material/fesm2022/icon.mjs",
+      "file": "@angular_material_icon.js",
+      "fileHash": "40c82386",
       "needsInterop": false
     },
     "@angular/platform-browser": {
       "src": "../../../../../../node_modules/@angular/platform-browser/fesm2022/platform-browser.mjs",
       "file": "@angular_platform-browser.js",
-      "fileHash": "f400a917",
-      "needsInterop": false
-    },
-    "@angular/material/icon": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/@angular/material/fesm2022/icon.mjs",
-      "file": "@angular_material_icon.js",
-      "fileHash": "1e5bd6c9",
+      "fileHash": "a4b1fdc3",
       "needsInterop": false
     },
     "@angular/router": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/@angular/router/fesm2022/router.mjs",
+      "src": "../../../../../../node_modules/@angular/router/fesm2022/router.mjs",
       "file": "@angular_router.js",
-      "fileHash": "ce85bbed",
-      "needsInterop": false
-    },
-    "rxjs": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/rxjs/dist/esm5/index.js",
-      "file": "rxjs.js",
-      "fileHash": "2aaed7e0",
-      "needsInterop": false
-    },
-    "@angular/common": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/common.mjs",
-      "file": "@angular_common.js",
-      "fileHash": "0ee1dec3",
-      "needsInterop": false
-    },
-    "@angular/common/http": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/http.mjs",
-      "file": "@angular_common_http.js",
-      "fileHash": "28c0a672",
-      "needsInterop": false
-    },
-    "firebase/auth": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/firebase/auth/dist/esm/index.esm.js",
-      "file": "firebase_auth.js",
-      "fileHash": "d81b7aed",
-      "needsInterop": false
-    },
-    "firebase/firestore": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/firebase/firestore/dist/esm/index.esm.js",
-      "file": "firebase_firestore.js",
-      "fileHash": "a0e00765",
-      "needsInterop": false
-    },
-    "sweetalert2": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/sweetalert2/dist/sweetalert2.esm.all.js",
-      "file": "sweetalert2.js",
-      "fileHash": "b5510acd",
-      "needsInterop": false
-    },
-    "@angular/cdk/bidi": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/@angular/cdk/fesm2022/bidi.mjs",
-      "file": "@angular_cdk_bidi.js",
-      "fileHash": "ed8691d1",
-      "needsInterop": false
-    },
-    "@angular/forms": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/@angular/forms/fesm2022/forms.mjs",
-      "file": "@angular_forms.js",
-      "fileHash": "44d76f16",
-      "needsInterop": false
-    },
-    "@angular/core/rxjs-interop": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/@angular/core/fesm2022/rxjs-interop.mjs",
-      "file": "@angular_core_rxjs-interop.js",
-      "fileHash": "39692d13",
+      "fileHash": "6ddf1f05",
       "needsInterop": false
     },
     "d3": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/d3/dist/d3.mjs",
+      "src": "../../../../../../node_modules/d3/dist/d3.mjs",
       "file": "d3.js",
-      "fileHash": "b8d59e1f",
+      "fileHash": "cb062d21",
       "needsInterop": false
     },
     "jspdf": {
-      "src": "D:/Projects/G&M Agrotech/frontend/node_modules/jspdf/dist/jspdf.es.min.js",
+      "src": "../../../../../../node_modules/jspdf/dist/jspdf.es.min.js",
       "file": "jspdf.js",
-      "fileHash": "90c326ff",
+      "fileHash": "bffdc495",
+      "needsInterop": false
+    },
+    "rxjs": {
+      "src": "../../../../../../node_modules/rxjs/dist/esm5/index.js",
+      "file": "rxjs.js",
+      "fileHash": "050e90f2",
+      "needsInterop": false
+    },
+    "sweetalert2": {
+      "src": "../../../../../../node_modules/sweetalert2/dist/sweetalert2.esm.all.js",
+      "file": "sweetalert2.js",
+      "fileHash": "4e036009",
       "needsInterop": false
     }
   },
   "chunks": {
-    "purify.es-NGYRJ5O6": {
-      "file": "purify__es-NGYRJ5O6.js"
+    "html2canvas.esm-BBUAMIE2": {
+      "file": "html2canvas__esm-BBUAMIE2.js"
     },
-    "index.es-SMKVSZ5G": {
-      "file": "index__es-SMKVSZ5G.js"
+    "purify.es-3L2R5AT4": {
+      "file": "purify__es-3L2R5AT4.js"
     },
-    "chunk-YEQYFEU3": {
-      "file": "chunk-YEQYFEU3.js"
+    "index.es-CWNX65TM": {
+      "file": "index__es-CWNX65TM.js"
     },
-    "html2canvas.esm-Q7BT6XWS": {
-      "file": "html2canvas__esm-Q7BT6XWS.js"
+    "chunk-WUUVWCMF": {
+      "file": "chunk-WUUVWCMF.js"
     },
-    "chunk-EPPUOV5R": {
-      "file": "chunk-EPPUOV5R.js"
+    "chunk-462BHWEQ": {
+      "file": "chunk-462BHWEQ.js"
     },
-    "chunk-FESEGOYE": {
-      "file": "chunk-FESEGOYE.js"
+    "chunk-PZ3J6HSI": {
+      "file": "chunk-PZ3J6HSI.js"
     },
-    "chunk-7IKLQX2B": {
-      "file": "chunk-7IKLQX2B.js"
+    "chunk-JFW7OWVX": {
+      "file": "chunk-JFW7OWVX.js"
     },
-    "chunk-7OHQLRDP": {
-      "file": "chunk-7OHQLRDP.js"
+    "chunk-ESGHL6RH": {
+      "file": "chunk-ESGHL6RH.js"
     },
-    "chunk-PYQPY3VY": {
-      "file": "chunk-PYQPY3VY.js"
+    "chunk-X7QYSILJ": {
+      "file": "chunk-X7QYSILJ.js"
     },
-    "chunk-QPIGPWJF": {
-      "file": "chunk-QPIGPWJF.js"
+    "chunk-RREHHUC3": {
+      "file": "chunk-RREHHUC3.js"
     },
-    "chunk-LTXM4OSL": {
-      "file": "chunk-LTXM4OSL.js"
+    "chunk-Q2475OB6": {
+      "file": "chunk-Q2475OB6.js"
     },
-    "chunk-L23ABJEJ": {
-      "file": "chunk-L23ABJEJ.js"
-    },
-    "chunk-LNGSIEWV": {
-      "file": "chunk-LNGSIEWV.js"
-    },
-    "chunk-5OS2EIAO": {
-      "file": "chunk-5OS2EIAO.js"
-    },
-    "chunk-LCMED7TC": {
-      "file": "chunk-LCMED7TC.js"
+    "chunk-GEBJETWL": {
+      "file": "chunk-GEBJETWL.js"
     },
     "chunk-FDMHZOCR": {
       "file": "chunk-FDMHZOCR.js"

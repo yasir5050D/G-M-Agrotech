@@ -90,6 +90,7 @@ export interface RateCard {
   freeZoneRadiusKm: number;
   mobilizationPerKmBeyond4Km: number;
   advanceDepositPercent: number;
+  maxDailyBookingsLimit?: number;
 }
 
 export type JobStatus =

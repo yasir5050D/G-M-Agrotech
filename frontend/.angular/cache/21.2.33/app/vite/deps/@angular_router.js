@@ -1,6 +1,7 @@
 import {
   Title
-} from "./chunk-FESEGOYE.js";
+} from "./chunk-PZ3J6HSI.js";
+import "./chunk-JFW7OWVX.js";
 import {
   HashLocationStrategy,
   Location,
@@ -10,12 +11,11 @@ import {
   PathLocationStrategy,
   PlatformNavigation,
   ViewportScroller
-} from "./chunk-7IKLQX2B.js";
-import "./chunk-7OHQLRDP.js";
+} from "./chunk-ESGHL6RH.js";
 import {
   LOCATION_INITIALIZED,
   PlatformLocation
-} from "./chunk-PYQPY3VY.js";
+} from "./chunk-X7QYSILJ.js";
 import {
   APP_BOOTSTRAP_LISTENER,
   ApplicationRef,
@@ -66,7 +66,7 @@ import {
   ɵɵloadQuery,
   ɵɵqueryRefresh,
   ɵɵsanitizeUrlOrResourceUrl
-} from "./chunk-QPIGPWJF.js";
+} from "./chunk-RREHHUC3.js";
 import {
   DOCUMENT,
   DestroyRef,
@@ -95,8 +95,7 @@ import {
   ɵɵdefineInjectable,
   ɵɵdefineInjector,
   ɵɵinject
-} from "./chunk-LTXM4OSL.js";
-import "./chunk-L23ABJEJ.js";
+} from "./chunk-Q2475OB6.js";
 import {
   BehaviorSubject,
   EMPTY,
@@ -126,14 +125,13 @@ import {
   takeUntil,
   tap,
   throwError
-} from "./chunk-LNGSIEWV.js";
-import "./chunk-5OS2EIAO.js";
+} from "./chunk-GEBJETWL.js";
 import {
   __spreadProps,
   __spreadValues
 } from "./chunk-FDMHZOCR.js";
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/router/fesm2022/_router-chunk.mjs
+// node_modules/@angular/router/fesm2022/_router-chunk.mjs
 var PRIMARY_OUTLET = "primary";
 var RouteTitleKey = /* @__PURE__ */ Symbol("RouteTitle");
 var ParamsAsMap = class {
@@ -4536,7 +4534,7 @@ function validateCommands(commands) {
   }
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/router/fesm2022/_router_module-chunk.mjs
+// node_modules/@angular/router/fesm2022/_router_module-chunk.mjs
 var ReactiveRouterState = class _ReactiveRouterState {
   router = inject(Router);
   stateManager = inject(StateManager);
@@ -5994,7 +5992,7 @@ function provideRouterInitializer() {
   }];
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/router/fesm2022/router.mjs
+// node_modules/@angular/router/fesm2022/router.mjs
 function mapToCanMatch(providers) {
   return providers.map((provider) => (...params) => inject(provider).canMatch(...params));
 }

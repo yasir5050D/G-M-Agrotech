@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { assignDriver, createBooking, getAvailability, listBookings, updateBookingStatus } from '../controllers/bookings.controller.js';
+import { assignDriver, createBooking, deleteBooking, getAvailability, listBookings, updateBookingStatus } from '../controllers/bookings.controller.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 export const bookingsRouter = Router();
@@ -18,3 +18,6 @@ bookingsRouter.patch('/:id/assign-driver', requireAuth, requireRole('ADMIN'), as
 
 // PATCH /api/bookings/:id/status (DRIVER or ADMIN)
 bookingsRouter.patch('/:id/status', requireAuth, requireRole('ADMIN', 'DRIVER'), updateBookingStatus);
+
+// DELETE /api/bookings/:id (ADMIN ONLY)
+bookingsRouter.delete('/:id', requireAuth, requireRole('ADMIN'), deleteBooking);

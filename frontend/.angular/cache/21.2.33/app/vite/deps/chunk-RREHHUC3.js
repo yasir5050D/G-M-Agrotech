@@ -63,11 +63,16 @@ import {
   PendingTasksInternal,
   QUERIES,
   R3Injector,
+  REACTIVE_NODE,
   REACTIVE_TEMPLATE_CONSUMER,
   RENDERER,
+  ResourceValueError,
   RuntimeError,
   SCHEDULE_IN_ROOT_ZONE,
+  SCHEDULE_IN_ROOT_ZONE_DEFAULT,
   SECURITY_SCHEMA,
+  SIGNAL,
+  SIGNAL_NODE,
   SVG_NAMESPACE,
   SecurityContext,
   TVIEW,
@@ -104,6 +109,7 @@ import {
   assertLessThan,
   assertNgModuleType,
   assertNodeInjector,
+  assertNotDefined,
   assertNotEqual,
   assertNotInReactiveContext,
   assertNotReactive,
@@ -122,14 +128,21 @@ import {
   assertTNodeForTView,
   attachInjectFlag,
   checkSecurityContext,
+  computed,
   concatStringsWithSpace,
+  consumerAfterComputation,
+  consumerBeforeComputation,
+  consumerDestroy,
+  consumerPollProducersForChange,
   convertToBitFlags,
+  createComputed,
   createInjectorWithoutInjectorInstances,
   cyclicDependencyError,
   cyclicDependencyErrorWithDetails,
   debugStringifyTypeForError,
   decreaseElementDepthCount,
   deepForEach,
+  emitAfterRenderEffectPhaseCreatedEvent,
   emitInjectEvent,
   emitInjectorToCreateInstanceEvent,
   emitInstanceCreatedByInjectorEvent,
@@ -142,6 +155,7 @@ import {
   flatten,
   formatRuntimeError,
   forwardRef,
+  getActiveConsumer,
   getBindingIndex,
   getBindingRoot,
   getBindingsEnabled,
@@ -166,6 +180,7 @@ import {
   getNamespace,
   getNativeByIndex,
   getNativeByTNode,
+  getNativeByTNodeOrNull,
   getNgModuleDef,
   getNgModuleDefOrThrow,
   getNullInjector,
@@ -176,6 +191,7 @@ import {
   getSelectedTNode,
   getTNode,
   getTView,
+  hasI18n,
   increaseElementDepthCount,
   incrementBindingIndex,
   initNgDevMode,
@@ -198,6 +214,7 @@ import {
   isInSkipHydrationBlock,
   isLContainer,
   isLView,
+  isProjectionTNode,
   isRefreshingViews,
   isRootView,
   isSkipHydrationRootTNode,
@@ -217,6 +234,8 @@ import {
   newArray,
   nextBindingIndex,
   nextContextImpl,
+  producerAccessed,
+  provideEnvironmentInitializer,
   providerToFactory,
   removeFromArray,
   removeLViewOnDestroy,
@@ -228,6 +247,7 @@ import {
   runInInjectorProfilerContext,
   scheduleCallbackWithMicrotask,
   scheduleCallbackWithRafRace,
+  setActiveConsumer,
   setBindingIndex,
   setBindingRootForHostBindings,
   setCurrentDirectiveIndex,
@@ -241,8 +261,10 @@ import {
   setIsInCheckNoChangesMode,
   setIsRefreshingViews,
   setSelectedIndex,
+  setThrowInvalidWriteToSignalError,
   signal,
   signalAsReadonlyFn,
+  signalSetFn,
   store,
   storeCleanupWithContext,
   storeLViewOnDestroy,
@@ -269,38 +291,23 @@ import {
   ɵɵnamespaceSVG,
   ɵɵresetView,
   ɵɵrestoreView
-} from "./chunk-LTXM4OSL.js";
-import {
-  REACTIVE_NODE,
-  SIGNAL,
-  SIGNAL_NODE,
-  consumerAfterComputation,
-  consumerBeforeComputation,
-  consumerDestroy,
-  consumerPollProducersForChange,
-  createComputed,
-  getActiveConsumer,
-  producerAccessed,
-  setActiveConsumer,
-  setThrowInvalidWriteToSignalError,
-  signalSetFn
-} from "./chunk-L23ABJEJ.js";
+} from "./chunk-Q2475OB6.js";
 import {
   Subject,
   Subscription,
   map
-} from "./chunk-LNGSIEWV.js";
+} from "./chunk-GEBJETWL.js";
 import {
   __spreadProps,
   __spreadValues
 } from "./chunk-FDMHZOCR.js";
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/core/fesm2022/_attribute-chunk.mjs
+// node_modules/@angular/core/fesm2022/_attribute-chunk.mjs
 var Attribute = {
   JSACTION: "jsaction"
 };
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs
+// node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs
 function noSideEffects(fn) {
   return {
     toString: fn
@@ -893,6 +900,9 @@ function toTNodeTypeAsString(tNodeType) {
 }
 function isTNodeShape(value) {
   return value != null && typeof value === "object" && (value.insertBeforeIndex === null || typeof value.insertBeforeIndex === "number" || Array.isArray(value.insertBeforeIndex));
+}
+function isLetDeclaration(tNode) {
+  return !!(tNode.type & 128);
 }
 function hasClassInput(tNode) {
   return (tNode.flags & 8) !== 0;
@@ -1938,6 +1948,19 @@ function getComponentAtNodeIndex(nodeIndex, lView) {
   const tNode = lView[TVIEW].data[nodeIndex];
   return isComponentHost(tNode) ? lView[tNode.directiveStart + tNode.componentOffset] : null;
 }
+function discoverLocalRefs(lView, nodeIndex) {
+  const tNode = lView[TVIEW].data[nodeIndex];
+  if (tNode && tNode.localNames) {
+    const result = {};
+    let localIndex = tNode.index + 1;
+    for (let i = 0; i < tNode.localNames.length; i += 2) {
+      result[tNode.localNames[i]] = lView[localIndex];
+      localIndex++;
+    }
+    return result;
+  }
+  return null;
+}
 function getRootView(componentOrLView) {
   ngDevMode && assertDefined(componentOrLView, "component");
   let lView = isLView(componentOrLView) ? componentOrLView : readPatchedLView(componentOrLView);
@@ -2004,6 +2027,24 @@ function getInjector(elementOrDir) {
   const tNode = lView[TVIEW].data[context.nodeIndex];
   return new NodeInjector(tNode, lView);
 }
+function getInjectionTokens(element) {
+  const context = getLContext(element);
+  const lView = context ? context.lView : null;
+  if (lView === null) return [];
+  const tView = lView[TVIEW];
+  const tNode = tView.data[context.nodeIndex];
+  const providerTokens = [];
+  const startIndex = tNode.providerIndexes & 1048575;
+  const endIndex = tNode.directiveEnd;
+  for (let i = startIndex; i < endIndex; i++) {
+    let value = tView.data[i];
+    if (isDirectiveDefHack(value)) {
+      value = value.type;
+    }
+    providerTokens.push(value);
+  }
+  return providerTokens;
+}
 function getDirectives(node) {
   if (node instanceof Text) {
     return [];
@@ -2060,6 +2101,18 @@ function getDirectiveMetadata$1(directiveOrComponentInstance) {
   }
   return null;
 }
+function getLocalRefs(target) {
+  const context = getLContext(target);
+  if (context === null) return {};
+  if (context.localRefs === void 0) {
+    const lView = context.lView;
+    if (lView === null) {
+      return {};
+    }
+    context.localRefs = discoverLocalRefs(lView, context.nodeIndex);
+  }
+  return context.localRefs || {};
+}
 function getHostElement(componentOrDirective) {
   return getLContext(componentOrDirective).native;
 }
@@ -2101,6 +2154,9 @@ function getListeners(element) {
 function sortListeners(a, b) {
   if (a.name == b.name) return 0;
   return a.name < b.name ? -1 : 1;
+}
+function isDirectiveDefHack(obj) {
+  return obj.type !== void 0 && obj.declaredInputs !== void 0 && obj.resolveHostDirectives !== void 0;
 }
 function assertDomElement(value) {
   if (typeof Element !== "undefined" && !(value instanceof Element)) {
@@ -2387,6 +2443,20 @@ function getIntersectionObserverKey(options) {
   return `${options.rootMargin}/${typeof options.threshold === "number" ? options.threshold : options.threshold?.join("\n")}`;
 }
 var DEFER_BLOCK_SSR_ID_ATTRIBUTE = "ngb";
+function setJSActionAttributes(nativeElement, eventTypes, parentDeferBlockId = null) {
+  if (eventTypes.length === 0 || nativeElement.nodeType !== Node.ELEMENT_NODE) {
+    return;
+  }
+  const existingAttr = nativeElement.getAttribute(Attribute.JSACTION);
+  const parts = eventTypes.reduce((prev, curr) => {
+    return (existingAttr?.indexOf(curr) ?? -1) === -1 ? prev + curr + ":;" : prev;
+  }, "");
+  nativeElement.setAttribute(Attribute.JSACTION, `${existingAttr ?? ""}${parts}`);
+  const blockName = parentDeferBlockId ?? "";
+  if (blockName !== "" && parts.length > 0) {
+    nativeElement.setAttribute(DEFER_BLOCK_SSR_ID_ATTRIBUTE, blockName);
+  }
+}
 var sharedStashFunction = (rEl, eventType, listenerFn) => {
   const el = rEl;
   const eventListenerMap = el.__jsaction_fns ?? /* @__PURE__ */ new Map();
@@ -2695,6 +2765,9 @@ function isIncrementalHydrationEnabled(injector) {
   });
 }
 var incrementalHydrationEnabledWarned = false;
+function resetIncrementalHydrationEnabledWarnedForTests() {
+  incrementalHydrationEnabledWarned = false;
+}
 function warnIncrementalHydrationNotConfigured() {
   if (!incrementalHydrationEnabledWarned) {
     incrementalHydrationEnabledWarned = true;
@@ -2743,6 +2816,27 @@ function isDisconnectedNode$1(hydrationInfo, index) {
 function canHydrateNode(lView, tNode) {
   const hydrationInfo = lView[HYDRATION];
   return hydrationInfo !== null && !isInSkipHydrationBlock() && !isDetachedByI18n(tNode) && !isDisconnectedNode$1(hydrationInfo, tNode.index - HEADER_OFFSET);
+}
+function processTextNodeBeforeSerialization(context, node) {
+  const el = node;
+  const corruptedTextNodes = context.corruptedTextNodes;
+  if (el.textContent === "") {
+    corruptedTextNodes.set(el, "ngetn");
+  } else if (el.nextSibling?.nodeType === Node.TEXT_NODE) {
+    corruptedTextNodes.set(el, "ngtns");
+  }
+}
+function convertHydrateTriggersToJsAction(triggers) {
+  let actionList = [];
+  if (triggers !== null) {
+    if (triggers.has(4)) {
+      actionList.push(...hoverEventNames);
+    }
+    if (triggers.has(3)) {
+      actionList.push(...interactionEventNames);
+    }
+  }
+  return actionList;
 }
 function getParentBlockHydrationQueue(deferBlockId, injector) {
   const dehydratedBlockRegistry = injector.get(DEHYDRATED_BLOCK_REGISTRY);
@@ -2939,7 +3033,19 @@ var NO_ERRORS_SCHEMA = {
   name: "no-errors-schema"
 };
 var shouldThrowErrorOnUnknownElement = false;
+function ɵsetUnknownElementStrictMode(shouldThrow) {
+  shouldThrowErrorOnUnknownElement = shouldThrow;
+}
+function ɵgetUnknownElementStrictMode() {
+  return shouldThrowErrorOnUnknownElement;
+}
 var shouldThrowErrorOnUnknownProperty = false;
+function ɵsetUnknownPropertyStrictMode(shouldThrow) {
+  shouldThrowErrorOnUnknownProperty = shouldThrow;
+}
+function ɵgetUnknownPropertyStrictMode() {
+  return shouldThrowErrorOnUnknownProperty;
+}
 function validateElementIsKnown(lView, tNode) {
   const tView = lView[TVIEW];
   if (tView.schemas === null) return;
@@ -3640,6 +3746,13 @@ var NG_REFLECT_ATTRS_FLAG_DEFAULT = false;
 var NG_REFLECT_ATTRS_FLAG = new InjectionToken(typeof ngDevMode === "undefined" || ngDevMode ? "NG_REFLECT_FLAG" : "", {
   factory: () => NG_REFLECT_ATTRS_FLAG_DEFAULT
 });
+function provideNgReflectAttributes() {
+  const providers = typeof ngDevMode === "undefined" || ngDevMode ? [{
+    provide: NG_REFLECT_ATTRS_FLAG,
+    useValue: true
+  }] : [];
+  return makeEnvironmentProviders(providers);
+}
 function normalizeDebugBindingName(name) {
   name = camelCaseToDashCase(name.replace(/[$@]/g, "_"));
   return `ng-reflect-${name}`;
@@ -5549,6 +5662,42 @@ function setAllInputsForProperty(tNode, tView, lView, publicName, value) {
   }
   return hasMatch;
 }
+function setDirectiveInput(tNode, tView, lView, target, publicName, value) {
+  let hostIndex = null;
+  let hostDirectivesStart = null;
+  let hostDirectivesEnd = null;
+  let hasSet = false;
+  if (ngDevMode && !tNode.directiveToIndex?.has(target.type)) {
+    throw new Error(`Node does not have a directive with type ${target.type.name}`);
+  }
+  const data = tNode.directiveToIndex.get(target.type);
+  if (typeof data === "number") {
+    hostIndex = data;
+  } else {
+    [hostIndex, hostDirectivesStart, hostDirectivesEnd] = data;
+  }
+  if (hostDirectivesStart !== null && hostDirectivesEnd !== null && tNode.hostDirectiveInputs?.hasOwnProperty(publicName)) {
+    const hostDirectiveInputs = tNode.hostDirectiveInputs[publicName];
+    for (let i = 0; i < hostDirectiveInputs.length; i += 2) {
+      const index = hostDirectiveInputs[i];
+      if (index >= hostDirectivesStart && index <= hostDirectivesEnd) {
+        ngDevMode && assertIndexInRange(lView, index);
+        const def = tView.data[index];
+        const hostDirectivePublicName = hostDirectiveInputs[i + 1];
+        writeToDirectiveInput(def, lView[index], hostDirectivePublicName, value);
+        hasSet = true;
+      } else if (index > hostDirectivesEnd) {
+        break;
+      }
+    }
+  }
+  if (hostIndex !== null && target.inputs.hasOwnProperty(publicName)) {
+    ngDevMode && assertIndexInRange(lView, hostIndex);
+    writeToDirectiveInput(target, lView[hostIndex], publicName, value);
+    hasSet = true;
+  }
+  return hasSet;
+}
 function renderComponent(hostLView, componentHostIdx) {
   ngDevMode && assertEqual(isCreationMode(hostLView), true, "Should be run in creation mode");
   const componentView = getComponentLViewByIndex(componentHostIdx, hostLView);
@@ -6259,6 +6408,12 @@ var ViewRef = class {
     updateAncestorTraversalFlagsOnAttach(this._lView);
   }
 };
+function isViewDirty(view) {
+  return requiresRefreshOrTraversal(view._lView) || !!(view._lView[FLAGS] & 64);
+}
+function markForRefresh(view) {
+  markViewForRefresh(view._lView);
+}
 var TemplateRef = class {
   _declarationLView;
   _declarationTContainer;
@@ -6389,6 +6544,14 @@ function validateNodeExists(node, lView = null, tNode = null) {
 ${footer}`);
   }
 }
+function nodeNotFoundError(lView, tNode) {
+  const header = "During serialization, Angular was unable to find an element in the DOM:\n\n";
+  const expected = `${describeExpectedDom(lView, tNode, false)}
+
+`;
+  const footer = getHydrationErrorFooter();
+  throw new RuntimeError(-502, header + expected + footer);
+}
 function nodeNotFoundAtPathError(host, path) {
   const header = `During hydration Angular was unable to locate a node using the "${path}" path, starting from the ${describeRNode(host)} node.
 
@@ -6396,6 +6559,14 @@ function nodeNotFoundAtPathError(host, path) {
   const footer = getHydrationErrorFooter();
   markRNodeAsHavingHydrationMismatch(host);
   throw new RuntimeError(-502, header + footer);
+}
+function unsupportedProjectionOfDomNodes(rNode) {
+  const header = "During serialization, Angular detected DOM nodes that were created outside of Angular context and provided as projectable nodes (likely via `ViewContainerRef.createComponent` or `createComponent` APIs). Hydration is not supported for such cases, consider refactoring the code to avoid this pattern or using `ngSkipHydration` on the host element of the component.\n\n";
+  const actual = `${describeDomFromNode(rNode)}
+
+`;
+  const message = header + actual + getHydrationAttributeNote();
+  return new RuntimeError(-503, message);
 }
 function invalidSkipHydrationHost(rNode) {
   const header = "The `ngSkipHydration` flag is applied on a node that doesn't act as a component host. Hydration can be skipped only on per-component basis.\n\n";
@@ -6822,9 +6993,32 @@ function loadIcuContainerVisitor() {
   }
   return icuContainerIteratorStart;
 }
+function createIcuIterator(tIcu, lView) {
+  const state = {
+    stack: [],
+    index: -1,
+    lView
+  };
+  ngDevMode && assertTIcu(tIcu);
+  enterIcu(state, tIcu, lView);
+  return icuContainerIteratorNext.bind(null, state);
+}
 var REF_EXTRACTOR_REGEXP = (() => {
   return new RegExp(`^(\\d+)*(${REFERENCE_NODE_BODY}|${REFERENCE_NODE_HOST})*(.*)`);
 })();
+function compressNodeLocation(referenceNode, path) {
+  const result = [referenceNode];
+  for (const segment of path) {
+    const lastIdx = result.length - 1;
+    if (lastIdx > 0 && result[lastIdx - 1] === segment) {
+      const value = result[lastIdx] || 1;
+      result[lastIdx] = value + 1;
+    } else {
+      result.push(segment, "");
+    }
+  }
+  return result.join("");
+}
 function decompressNodeLocation(path) {
   const matches = path.match(REF_EXTRACTOR_REGEXP);
   const [_, refNodeId, refNodeName, rest] = matches;
@@ -6841,6 +7035,12 @@ function isFirstElementInNgContainer(tNode) {
 }
 function getNoOffsetIndex(tNode) {
   return tNode.index - HEADER_OFFSET;
+}
+function isDisconnectedNode(tNode, lView) {
+  return !(tNode.type & (16 | 128)) && !!lView[tNode.index] && isDisconnectedRNode(unwrapRNode(lView[tNode.index]));
+}
+function isDisconnectedRNode(rNode) {
+  return !!rNode && !rNode.isConnected;
 }
 function locateI18nRNodeByIndex(hydrationInfo, noOffsetIndex) {
   const i18nNodes = hydrationInfo.i18nNodes;
@@ -6946,6 +7146,66 @@ function locateRNodeByPath(path, lView) {
   }
   return navigateToNode(ref, navigationInstructions);
 }
+function navigateBetween(start, finish) {
+  if (start === finish) {
+    return [];
+  } else if (start.parentElement == null || finish.parentElement == null) {
+    return null;
+  } else if (start.parentElement === finish.parentElement) {
+    return navigateBetweenSiblings(start, finish);
+  } else {
+    const parent = finish.parentElement;
+    const parentPath = navigateBetween(start, parent);
+    const childPath = navigateBetween(parent.firstChild, finish);
+    if (!parentPath || !childPath) return null;
+    return [...parentPath, NODE_NAVIGATION_STEP_FIRST_CHILD, ...childPath];
+  }
+}
+function navigateBetweenSiblings(start, finish) {
+  const nav = [];
+  let node = null;
+  for (node = start; node != null && node !== finish; node = node.nextSibling) {
+    nav.push(NODE_NAVIGATION_STEP_NEXT_SIBLING);
+  }
+  return node == null ? null : nav;
+}
+function calcPathBetween(from, to, fromNodeName) {
+  const path = navigateBetween(from, to);
+  return path === null ? null : compressNodeLocation(fromNodeName, path);
+}
+function calcPathForNode(tNode, lView, excludedParentNodes) {
+  let parentTNode = tNode.parent;
+  let parentIndex;
+  let parentRNode;
+  let referenceNodeName;
+  while (parentTNode !== null && (isDisconnectedNode(parentTNode, lView) || excludedParentNodes?.has(parentTNode.index))) {
+    parentTNode = parentTNode.parent;
+  }
+  if (parentTNode === null || !(parentTNode.type & 3)) {
+    parentIndex = referenceNodeName = REFERENCE_NODE_HOST;
+    parentRNode = lView[DECLARATION_COMPONENT_VIEW][HOST];
+  } else {
+    parentIndex = parentTNode.index;
+    parentRNode = unwrapRNode(lView[parentIndex]);
+    referenceNodeName = renderStringify(parentIndex - HEADER_OFFSET);
+  }
+  let rNode = unwrapRNode(lView[tNode.index]);
+  if (tNode.type & (12 | 32)) {
+    const firstRNode = getFirstNativeNode(lView, tNode);
+    if (firstRNode) {
+      rNode = firstRNode;
+    }
+  }
+  let path = calcPathBetween(parentRNode, rNode, referenceNodeName);
+  if (path === null && parentRNode !== rNode) {
+    const body = parentRNode.ownerDocument.body;
+    path = calcPathBetween(body, rNode, REFERENCE_NODE_BODY);
+    if (path === null) {
+      throw nodeNotFoundError(lView, tNode);
+    }
+  }
+  return path;
+}
 function gatherDeferBlocksCommentNodes(doc, node) {
   const commentNodesIterator = doc.createNodeIterator(node, NodeFilter.SHOW_COMMENT, {
     acceptNode
@@ -6981,6 +7241,130 @@ function prepareI18nBlockForHydration(lView, index, parentTNode, subTemplateInde
 }
 function enablePrepareI18nBlockForHydrationImpl() {
   _prepareI18nBlockForHydrationImpl = prepareI18nBlockForHydrationImpl;
+}
+function isI18nHydrationEnabled(injector) {
+  injector = injector ?? inject(Injector);
+  return injector.get(IS_I18N_HYDRATION_ENABLED, false);
+}
+function getOrComputeI18nChildren(tView, context) {
+  let i18nChildren = context.i18nChildren.get(tView);
+  if (i18nChildren === void 0) {
+    i18nChildren = collectI18nChildren(tView);
+    context.i18nChildren.set(tView, i18nChildren);
+  }
+  return i18nChildren;
+}
+function collectI18nChildren(tView) {
+  const children = /* @__PURE__ */ new Set();
+  function collectI18nViews(node) {
+    children.add(node.index);
+    switch (node.kind) {
+      case 1:
+      case 2: {
+        for (const childNode of node.children) {
+          collectI18nViews(childNode);
+        }
+        break;
+      }
+      case 3: {
+        for (const caseNodes of node.cases) {
+          for (const caseNode of caseNodes) {
+            collectI18nViews(caseNode);
+          }
+        }
+        break;
+      }
+    }
+  }
+  for (let i = HEADER_OFFSET; i < tView.bindingStartIndex; i++) {
+    const tI18n = tView.data[i];
+    if (!tI18n || !tI18n.ast) {
+      continue;
+    }
+    for (const node of tI18n.ast) {
+      collectI18nViews(node);
+    }
+  }
+  return children.size === 0 ? null : children;
+}
+function trySerializeI18nBlock(lView, index, context) {
+  if (!context.isI18nHydrationEnabled) {
+    return null;
+  }
+  const tView = lView[TVIEW];
+  const tI18n = tView.data[index];
+  if (!tI18n || !tI18n.ast) {
+    return null;
+  }
+  const parentTNode = tView.data[tI18n.parentTNodeIndex];
+  if (parentTNode && isI18nInSkipHydrationBlock(parentTNode)) {
+    return null;
+  }
+  const serializedI18nBlock = {
+    caseQueue: [],
+    disconnectedNodes: /* @__PURE__ */ new Set(),
+    disjointNodes: /* @__PURE__ */ new Set()
+  };
+  serializeI18nBlock(lView, serializedI18nBlock, context, tI18n.ast);
+  return serializedI18nBlock.caseQueue.length === 0 && serializedI18nBlock.disconnectedNodes.size === 0 && serializedI18nBlock.disjointNodes.size === 0 ? null : serializedI18nBlock;
+}
+function serializeI18nBlock(lView, serializedI18nBlock, context, nodes) {
+  let prevRNode = null;
+  for (const node of nodes) {
+    const nextRNode = serializeI18nNode(lView, serializedI18nBlock, context, node);
+    if (nextRNode) {
+      if (isDisjointNode(prevRNode, nextRNode)) {
+        serializedI18nBlock.disjointNodes.add(node.index - HEADER_OFFSET);
+      }
+      prevRNode = nextRNode;
+    }
+  }
+  return prevRNode;
+}
+function isDisjointNode(prevNode, nextNode) {
+  return prevNode && prevNode.nextSibling !== nextNode;
+}
+function serializeI18nNode(lView, serializedI18nBlock, context, node) {
+  const maybeRNode = unwrapRNode(lView[node.index]);
+  if (!maybeRNode || isDisconnectedRNode(maybeRNode)) {
+    serializedI18nBlock.disconnectedNodes.add(node.index - HEADER_OFFSET);
+    return null;
+  }
+  const rNode = maybeRNode;
+  switch (node.kind) {
+    case 0: {
+      processTextNodeBeforeSerialization(context, rNode);
+      break;
+    }
+    case 1:
+    case 2: {
+      serializeI18nBlock(lView, serializedI18nBlock, context, node.children);
+      break;
+    }
+    case 3: {
+      const currentCase = lView[node.currentCaseLViewIndex];
+      if (currentCase != null) {
+        const caseIdx = currentCase < 0 ? ~currentCase : currentCase;
+        serializedI18nBlock.caseQueue.push(caseIdx);
+        serializeI18nBlock(lView, serializedI18nBlock, context, node.cases[caseIdx]);
+      }
+      break;
+    }
+  }
+  return getFirstNativeNodeForI18nNode(lView, node);
+}
+function getFirstNativeNodeForI18nNode(lView, node) {
+  const tView = lView[TVIEW];
+  const maybeTNode = tView.data[node.index];
+  if (isTNodeShape(maybeTNode)) {
+    return getFirstNativeNode(lView, maybeTNode);
+  } else if (node.kind === 3) {
+    const icuIterator = createIcuIterator(maybeTNode, lView);
+    let rNode = icuIterator();
+    return rNode ?? unwrapRNode(lView[node.index]);
+  } else {
+    return unwrapRNode(lView[node.index]) ?? null;
+  }
 }
 function setCurrentNode(state, node) {
   state.currentNode = node;
@@ -8142,17 +8526,58 @@ function storeListenerCleanup(indexOrTargetGetter, tView, lView, eventName, list
   lCleanup.push(listenerFn, cleanup);
   tCleanup && tCleanup.push(eventName, indexOrTargetGetter, index, (index + 1) * (isOutput ? -1 : 1));
 }
+function createOutputListener(tNode, lView, listenerFn, targetDef, eventName) {
+  const wrappedListener = wrapListener(tNode, lView, listenerFn);
+  const hasBound = listenToDirectiveOutput(tNode, lView, targetDef, eventName, wrappedListener);
+  if (!hasBound && ngDevMode) {
+    throw new RuntimeError(316, `${stringifyForError(targetDef.type)} does not have an output with a public name of "${eventName}".`);
+  }
+}
+function listenToDirectiveOutput(tNode, lView, target, eventName, listenerFn) {
+  let hostIndex = null;
+  let hostDirectivesStart = null;
+  let hostDirectivesEnd = null;
+  let hasOutput2 = false;
+  if (ngDevMode && !tNode.directiveToIndex?.has(target.type)) {
+    throw new Error(`Node does not have a directive with type ${target.type.name}`);
+  }
+  const data = tNode.directiveToIndex.get(target.type);
+  if (typeof data === "number") {
+    hostIndex = data;
+  } else {
+    [hostIndex, hostDirectivesStart, hostDirectivesEnd] = data;
+  }
+  if (hostDirectivesStart !== null && hostDirectivesEnd !== null && tNode.hostDirectiveOutputs?.hasOwnProperty(eventName)) {
+    const hostDirectiveOutputs = tNode.hostDirectiveOutputs[eventName];
+    for (let i = 0; i < hostDirectiveOutputs.length; i += 2) {
+      const index = hostDirectiveOutputs[i];
+      if (index >= hostDirectivesStart && index <= hostDirectivesEnd) {
+        ngDevMode && assertIndexInRange(lView, index);
+        hasOutput2 = true;
+        listenToOutput(tNode, lView, index, hostDirectiveOutputs[i + 1], eventName, listenerFn);
+      } else if (index > hostDirectivesEnd) {
+        break;
+      }
+    }
+  }
+  if (target.outputs.hasOwnProperty(eventName)) {
+    ngDevMode && assertIndexInRange(lView, hostIndex);
+    hasOutput2 = true;
+    listenToOutput(tNode, lView, hostIndex, eventName, eventName, listenerFn);
+  }
+  return hasOutput2;
+}
 function listenToOutput(tNode, lView, directiveIndex, lookupName, eventName, listenerFn) {
   ngDevMode && assertIndexInRange(lView, directiveIndex);
   const instance = lView[directiveIndex];
   const tView = lView[TVIEW];
   const def = tView.data[directiveIndex];
   const propertyName = def.outputs[lookupName];
-  const output = instance[propertyName];
-  if (ngDevMode && !isOutputSubscribable(output)) {
+  const output2 = instance[propertyName];
+  if (ngDevMode && !isOutputSubscribable(output2)) {
     throw new Error(`@Output ${propertyName} not initialized in '${instance.constructor.name}'.`);
   }
-  const subscription = output.subscribe(listenerFn);
+  const subscription = output2.subscribe(listenerFn);
   storeListenerCleanup(tNode.index, tView, lView, eventName, listenerFn, subscription, true);
 }
 function isOutputSubscribable(value) {
@@ -8312,6 +8737,114 @@ function hasOutput(directiveDef, name) {
   return name in directiveDef.outputs;
 }
 var BINDING = /* @__PURE__ */ Symbol("BINDING");
+var INPUT_BINDING_METADATA = {
+  kind: "input",
+  requiredVars: 1
+};
+var OUTPUT_BINDING_METADATA = {
+  kind: "output",
+  requiredVars: 0
+};
+function inputBindingUpdate(targetDirectiveIdx, publicName, value) {
+  const lView = getLView();
+  const bindingIndex = nextBindingIndex();
+  if (bindingUpdated(lView, bindingIndex, value)) {
+    const tView = lView[TVIEW];
+    const tNode = getSelectedTNode();
+    const componentLView = getComponentLViewByIndex(tNode.index, lView);
+    markViewDirty(componentLView, 1);
+    const targetDef = tView.directiveRegistry[targetDirectiveIdx];
+    if (ngDevMode && !targetDef) {
+      throw new RuntimeError(315, `Input binding to property "${publicName}" does not have a target.`);
+    }
+    const hasSet = setDirectiveInput(tNode, tView, lView, targetDef, publicName, value);
+    if (ngDevMode) {
+      if (!hasSet) {
+        throw new RuntimeError(315, `${stringifyForError(targetDef.type)} does not have an input with a public name of "${publicName}".`);
+      }
+      storePropertyBindingMetadata(tView.data, tNode, publicName, bindingIndex);
+    }
+  }
+}
+function inputBinding(publicName, value) {
+  if (publicName === "formField") {
+    const binding2 = {
+      [BINDING]: INPUT_BINDING_METADATA,
+      create: () => {
+        controlCreateInternal();
+      },
+      update: () => {
+        inputBindingUpdate(binding2.targetIdx, publicName, value());
+        controlUpdateInternal();
+      }
+    };
+    return binding2;
+  }
+  const binding = {
+    [BINDING]: INPUT_BINDING_METADATA,
+    update: () => inputBindingUpdate(binding.targetIdx, publicName, value())
+  };
+  return binding;
+}
+function outputBinding(eventName, listener) {
+  const binding = {
+    [BINDING]: OUTPUT_BINDING_METADATA,
+    create: () => {
+      const lView = getLView();
+      const tNode = getCurrentTNode();
+      const tView = lView[TVIEW];
+      const targetDef = tView.directiveRegistry[binding.targetIdx];
+      createOutputListener(tNode, lView, listener, targetDef, eventName);
+    }
+  };
+  return binding;
+}
+function twoWayBinding(publicName, value) {
+  const input2 = inputBinding(publicName, value);
+  const output2 = outputBinding(publicName + "Change", (eventValue) => value.set(eventValue));
+  ngDevMode && assertNotDefined(input2.create, "Unexpected `create` callback in inputBinding");
+  ngDevMode && assertNotDefined(output2.update, "Unexpected `update` callback in outputBinding");
+  const binding = {
+    [BINDING]: {
+      kind: "twoWay",
+      requiredVars: input2[BINDING].requiredVars + output2[BINDING].requiredVars
+    },
+    set targetIdx(idx) {
+      input2.targetIdx = idx;
+      output2.targetIdx = idx;
+    },
+    create: output2.create,
+    update: input2.update
+  };
+  return binding;
+}
+function getClosestComponentName(node) {
+  let currentNode = node;
+  while (currentNode) {
+    const lView = readPatchedLView(currentNode);
+    if (lView !== null) {
+      for (let i = HEADER_OFFSET; i < lView.length; i++) {
+        const current = lView[i];
+        if (!isLView(current) && !isLContainer(current) || current[HOST] !== currentNode) {
+          continue;
+        }
+        const tView = lView[TVIEW];
+        const tNode = getTNode(tView, i);
+        if (isComponentHost(tNode)) {
+          const def = tView.data[tNode.directiveStart + tNode.componentOffset];
+          const name = getComponentName(def);
+          if (name !== null) {
+            return name;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    currentNode = currentNode.parentNode;
+  }
+  return null;
+}
 function getComponentName(def) {
   return def.debugInfo?.className || def.type.name || null;
 }
@@ -9301,8 +9834,23 @@ function maybeQueueResolutionOfComponentResources(type, metadata) {
     componentDefPendingResolution.add(type);
   }
 }
+function isComponentDefPendingResolution(type) {
+  return componentDefPendingResolution.has(type);
+}
 function componentNeedsResolution(component) {
   return !!(component.templateUrl && !component.hasOwnProperty("template") || component.styleUrls?.length || component.styleUrl);
+}
+function clearResolutionOfComponentResourcesQueue() {
+  const old = componentResourceResolutionQueue;
+  componentResourceResolutionQueue = /* @__PURE__ */ new Map();
+  return old;
+}
+function restoreComponentResolutionQueue(queue) {
+  componentDefPendingResolution.clear();
+  for (const type of queue.keys()) {
+    componentDefPendingResolution.add(type);
+  }
+  componentResourceResolutionQueue = queue;
 }
 function isComponentResourceResolutionQueueEmpty() {
   return componentResourceResolutionQueue.size === 0;
@@ -9328,6 +9876,12 @@ function registerNgModuleType(ngModuleType, id) {
   assertSameOrNotExisting(id, existing, ngModuleType);
   modules.set(id, ngModuleType);
 }
+function getRegisteredNgModuleType(id) {
+  return modules.get(id);
+}
+function setAllowDuplicateNgModuleIdsForTest(allowDuplicates) {
+  checkForDuplicateNgModules = !allowDuplicates;
+}
 var NgModuleRef$1 = class NgModuleRef {
 };
 var NgModuleFactory$1 = class NgModuleFactory {
@@ -9335,6 +9889,7 @@ var NgModuleFactory$1 = class NgModuleFactory {
 function createNgModule(ngModule, parentInjector) {
   return new NgModuleRef2(ngModule, parentInjector ?? null, []);
 }
+var createNgModuleRef = createNgModule;
 var NgModuleRef2 = class extends NgModuleRef$1 {
   ngModuleType;
   _parent;
@@ -10157,6 +10712,14 @@ function assertDeferredDependenciesLoaded(tDetails) {
 function isTDeferBlockDetails(value) {
   return value !== null && typeof value === "object" && typeof value.primaryTmplIndex === "number";
 }
+function isDeferBlock(tView, tNode) {
+  let tDetails = null;
+  const slotIndex = getDeferBlockDataIndex(tNode.index);
+  if (HEADER_OFFSET < slotIndex && slotIndex < tView.bindingStartIndex) {
+    tDetails = getTDeferBlockDetails(tView, tNode);
+  }
+  return !!tDetails && isTDeferBlockDetails(tDetails);
+}
 function trackTriggerForDebugging(tView, tNode, textRepresentation) {
   const tDetails = getTDeferBlockDetails(tView, tNode);
   tDetails.debug ??= {};
@@ -10621,6 +11184,20 @@ function ɵɵdeferEnableTimerScheduling(tView, tDetails, placeholderConfigIndex,
   if (applyDeferBlockStateWithSchedulingImpl === null) {
     applyDeferBlockStateWithSchedulingImpl = applyDeferBlockStateWithScheduling;
   }
+}
+var ASYNC_COMPONENT_METADATA_FN = "__ngAsyncComponentMetadataFn__";
+function getAsyncClassMetadataFn(type) {
+  const componentClass = type;
+  return componentClass[ASYNC_COMPONENT_METADATA_FN] ?? null;
+}
+function setClassMetadataAsync(type, dependencyLoaderFn, metadataSetterFn) {
+  const componentClass = type;
+  componentClass[ASYNC_COMPONENT_METADATA_FN] = () => Promise.all(dependencyLoaderFn()).then((dependencies) => {
+    metadataSetterFn(...dependencies);
+    componentClass[ASYNC_COMPONENT_METADATA_FN] = null;
+    return dependencies;
+  });
+  return componentClass[ASYNC_COMPONENT_METADATA_FN];
 }
 function setClassMetadata(type, decorators, ctorParameters, propDecorators) {
   return noSideEffects(() => {
@@ -14044,6 +14621,9 @@ function getLocaleData(normalizedLocale) {
   }
   return LOCALE_DATA[normalizedLocale];
 }
+function unregisterAllLocaleData() {
+  LOCALE_DATA = /* @__PURE__ */ Object.create(null);
+}
 var LocaleDataIndex;
 (function(LocaleDataIndex2) {
   LocaleDataIndex2[LocaleDataIndex2["LocaleId"] = 0] = "LocaleId";
@@ -16905,6 +17485,9 @@ function setJitOptions(options) {
 function getJitOptions() {
   return jitOptions;
 }
+function resetJitOptions() {
+  jitOptions = null;
+}
 var moduleQueue = [];
 function enqueueModuleForDelayedScoping(moduleType, ngModule) {
   moduleQueue.push({
@@ -17168,6 +17751,12 @@ function getAnnotation(type, name) {
 }
 var ownerNgModule = /* @__PURE__ */ new WeakMap();
 var verifiedNgModule = /* @__PURE__ */ new WeakMap();
+function resetCompiledComponents() {
+  ownerNgModule = /* @__PURE__ */ new WeakMap();
+  verifiedNgModule = /* @__PURE__ */ new WeakMap();
+  moduleQueue.length = 0;
+  GENERATED_COMP_IDS.clear();
+}
 function computeCombinedExports(type) {
   type = resolveForwardRef(type);
   const ngModuleDef = getNgModuleDef(type);
@@ -17692,6 +18281,8 @@ var Compiler = class _Compiler {
   }], null, null);
 })();
 var COMPILER_OPTIONS = new InjectionToken(typeof ngDevMode !== "undefined" && ngDevMode ? "compilerOptions" : "");
+var CompilerFactory = class {
+};
 var CONSECUTIVE_MICROTASK_NOTIFICATION_LIMIT = 100;
 var consecutiveMicrotaskNotifications = 0;
 var stackFromLastFewNotifications = [];
@@ -17887,6 +18478,17 @@ var ChangeDetectionSchedulerImpl = class _ChangeDetectionSchedulerImpl {
     }]
   }], () => [], null);
 })();
+function provideZonelessChangeDetection() {
+  performanceMarkFeature("NgZoneless");
+  if ((typeof ngDevMode === "undefined" || ngDevMode) && typeof Zone !== "undefined" && Zone) {
+    const message = formatRuntimeError(914, `The application is using zoneless change detection, but is still loading Zone.js. Consider removing Zone.js to get the full benefits of zoneless. In applications using the Angular CLI, Zone.js is typically included in the "polyfills" section of the angular.json file.`);
+    console.warn(message);
+  }
+  return makeEnvironmentProviders([...provideZonelessChangeDetectionInternal(), typeof ngDevMode === "undefined" || ngDevMode ? [{
+    provide: PROVIDED_ZONELESS,
+    useValue: true
+  }] : []]);
+}
 function provideZonelessChangeDetectionInternal() {
   return [{
     provide: ChangeDetectionScheduler,
@@ -17923,8 +18525,323 @@ var MissingTranslationStrategy;
   MissingTranslationStrategy2[MissingTranslationStrategy2["Warning"] = 1] = "Warning";
   MissingTranslationStrategy2[MissingTranslationStrategy2["Ignore"] = 2] = "Ignore";
 })(MissingTranslationStrategy || (MissingTranslationStrategy = {}));
+var DebugEventListener = class {
+  name;
+  callback;
+  constructor(name, callback) {
+    this.name = name;
+    this.callback = callback;
+  }
+};
+function asNativeElements(debugEls) {
+  return debugEls.map((el) => el.nativeElement);
+}
+var DebugNode = class {
+  nativeNode;
+  constructor(nativeNode) {
+    this.nativeNode = nativeNode;
+  }
+  get parent() {
+    const parent = this.nativeNode.parentNode;
+    return parent ? new DebugElement(parent) : null;
+  }
+  get injector() {
+    return getInjector(this.nativeNode);
+  }
+  get componentInstance() {
+    const nativeElement = this.nativeNode;
+    return nativeElement && (getComponent(nativeElement) || getOwningComponent(nativeElement));
+  }
+  get context() {
+    return getComponent(this.nativeNode) || getContext(this.nativeNode);
+  }
+  get listeners() {
+    return getListeners(this.nativeNode).filter((listener) => listener.type === "dom");
+  }
+  get references() {
+    return getLocalRefs(this.nativeNode);
+  }
+  get providerTokens() {
+    return getInjectionTokens(this.nativeNode);
+  }
+};
+var DebugElement = class extends DebugNode {
+  constructor(nativeNode) {
+    ngDevMode && assertDomNode(nativeNode);
+    super(nativeNode);
+  }
+  get nativeElement() {
+    return this.nativeNode.nodeType == Node.ELEMENT_NODE ? this.nativeNode : null;
+  }
+  get name() {
+    const context = getLContext(this.nativeNode);
+    const lView = context ? context.lView : null;
+    if (lView !== null) {
+      const tData = lView[TVIEW].data;
+      const tNode = tData[context.nodeIndex];
+      return tNode.value;
+    } else {
+      return this.nativeNode.nodeName;
+    }
+  }
+  get properties() {
+    const context = getLContext(this.nativeNode);
+    const lView = context ? context.lView : null;
+    if (lView === null) {
+      return {};
+    }
+    const tData = lView[TVIEW].data;
+    const tNode = tData[context.nodeIndex];
+    const properties = {};
+    copyDomProperties(this.nativeElement, properties);
+    collectPropertyBindings(properties, tNode, lView, tData);
+    return properties;
+  }
+  get attributes() {
+    const attributes = {};
+    const element = this.nativeElement;
+    if (!element) {
+      return attributes;
+    }
+    const context = getLContext(element);
+    const lView = context ? context.lView : null;
+    if (lView === null) {
+      return {};
+    }
+    const tNodeAttrs = lView[TVIEW].data[context.nodeIndex].attrs;
+    const lowercaseTNodeAttrs = [];
+    if (tNodeAttrs) {
+      let i = 0;
+      while (i < tNodeAttrs.length) {
+        const attrName = tNodeAttrs[i];
+        if (typeof attrName !== "string") break;
+        const attrValue = tNodeAttrs[i + 1];
+        attributes[attrName] = attrValue;
+        lowercaseTNodeAttrs.push(attrName.toLowerCase());
+        i += 2;
+      }
+    }
+    for (const attr of element.attributes) {
+      if (!lowercaseTNodeAttrs.includes(attr.name)) {
+        attributes[attr.name] = attr.value;
+      }
+    }
+    return attributes;
+  }
+  get styles() {
+    const element = this.nativeElement;
+    return element?.style ?? {};
+  }
+  get classes() {
+    const result = {};
+    const element = this.nativeElement;
+    const className = element.className;
+    const classes = typeof className !== "string" ? className.baseVal.split(" ") : className.split(" ");
+    classes.forEach((value) => result[value] = true);
+    return result;
+  }
+  get childNodes() {
+    const childNodes = this.nativeNode.childNodes;
+    const children = [];
+    for (let i = 0; i < childNodes.length; i++) {
+      const element = childNodes[i];
+      children.push(getDebugNode(element));
+    }
+    return children;
+  }
+  get children() {
+    const nativeElement = this.nativeElement;
+    if (!nativeElement) return [];
+    const childNodes = nativeElement.children;
+    const children = [];
+    for (let i = 0; i < childNodes.length; i++) {
+      const element = childNodes[i];
+      children.push(getDebugNode(element));
+    }
+    return children;
+  }
+  query(predicate) {
+    const results = this.queryAll(predicate);
+    return results[0] || null;
+  }
+  queryAll(predicate) {
+    const matches = [];
+    _queryAll(this, predicate, matches, true);
+    return matches;
+  }
+  queryAllNodes(predicate) {
+    const matches = [];
+    _queryAll(this, predicate, matches, false);
+    return matches;
+  }
+  triggerEventHandler(eventName, eventObj) {
+    const node = this.nativeNode;
+    const invokedListeners = [];
+    this.listeners.forEach((listener) => {
+      if (listener.name === eventName) {
+        const callback = listener.callback;
+        callback.call(node, eventObj);
+        invokedListeners.push(callback);
+      }
+    });
+    if (typeof node.eventListeners === "function") {
+      node.eventListeners(eventName).forEach((listener) => {
+        if (listener.toString().indexOf("__ngUnwrap__") !== -1) {
+          const unwrappedListener = listener("__ngUnwrap__");
+          return invokedListeners.indexOf(unwrappedListener) === -1 && unwrappedListener.call(node, eventObj);
+        }
+      });
+    }
+  }
+};
+function copyDomProperties(element, properties) {
+  if (element) {
+    let obj = Object.getPrototypeOf(element);
+    const NodePrototype = Node.prototype;
+    while (obj !== null && obj !== NodePrototype) {
+      const descriptors = Object.getOwnPropertyDescriptors(obj);
+      for (let key in descriptors) {
+        if (!key.startsWith("__") && !key.startsWith("on")) {
+          const value = element[key];
+          if (isPrimitiveValue(value)) {
+            properties[key] = value;
+          }
+        }
+      }
+      obj = Object.getPrototypeOf(obj);
+    }
+  }
+}
+function isPrimitiveValue(value) {
+  return typeof value === "string" || typeof value === "boolean" || typeof value === "number" || value === null;
+}
+function _queryAll(parentElement, predicate, matches, elementsOnly) {
+  const context = getLContext(parentElement.nativeNode);
+  const lView = context ? context.lView : null;
+  if (lView !== null) {
+    const parentTNode = lView[TVIEW].data[context.nodeIndex];
+    _queryNodeChildren(parentTNode, lView, predicate, matches, elementsOnly, parentElement.nativeNode);
+  } else {
+    _queryNativeNodeDescendants(parentElement.nativeNode, predicate, matches, elementsOnly);
+  }
+}
+function _queryNodeChildren(tNode, lView, predicate, matches, elementsOnly, rootNativeNode) {
+  ngDevMode && assertTNodeForLView(tNode, lView);
+  const nativeNode = getNativeByTNodeOrNull(tNode, lView);
+  if (tNode.type & (3 | 8)) {
+    _addQueryMatch(nativeNode, predicate, matches, elementsOnly, rootNativeNode);
+    if (isComponentHost(tNode)) {
+      const componentView = getComponentLViewByIndex(tNode.index, lView);
+      if (componentView && componentView[TVIEW].firstChild) {
+        _queryNodeChildren(componentView[TVIEW].firstChild, componentView, predicate, matches, elementsOnly, rootNativeNode);
+      }
+    } else {
+      if (tNode.child) {
+        _queryNodeChildren(tNode.child, lView, predicate, matches, elementsOnly, rootNativeNode);
+      }
+      nativeNode && _queryNativeNodeDescendants(nativeNode, predicate, matches, elementsOnly);
+    }
+    const nodeOrContainer = lView[tNode.index];
+    if (isLContainer(nodeOrContainer)) {
+      _queryNodeChildrenInContainer(nodeOrContainer, predicate, matches, elementsOnly, rootNativeNode);
+    }
+  } else if (tNode.type & 4) {
+    const lContainer = lView[tNode.index];
+    _addQueryMatch(lContainer[NATIVE], predicate, matches, elementsOnly, rootNativeNode);
+    _queryNodeChildrenInContainer(lContainer, predicate, matches, elementsOnly, rootNativeNode);
+  } else if (tNode.type & 16) {
+    const componentView = lView[DECLARATION_COMPONENT_VIEW];
+    const componentHost = componentView[T_HOST];
+    const head = componentHost.projection[tNode.projection];
+    if (Array.isArray(head)) {
+      for (let nativeNode2 of head) {
+        _addQueryMatch(nativeNode2, predicate, matches, elementsOnly, rootNativeNode);
+      }
+    } else if (head) {
+      const nextLView = componentView[PARENT];
+      const nextTNode = nextLView[TVIEW].data[head.index];
+      _queryNodeChildren(nextTNode, nextLView, predicate, matches, elementsOnly, rootNativeNode);
+    }
+  } else if (tNode.child) {
+    _queryNodeChildren(tNode.child, lView, predicate, matches, elementsOnly, rootNativeNode);
+  }
+  if (rootNativeNode !== nativeNode) {
+    const nextTNode = tNode.flags & 2 ? tNode.projectionNext : tNode.next;
+    if (nextTNode) {
+      _queryNodeChildren(nextTNode, lView, predicate, matches, elementsOnly, rootNativeNode);
+    }
+  }
+}
+function _queryNodeChildrenInContainer(lContainer, predicate, matches, elementsOnly, rootNativeNode) {
+  for (let i = CONTAINER_HEADER_OFFSET; i < lContainer.length; i++) {
+    const childView = lContainer[i];
+    const firstChild = childView[TVIEW].firstChild;
+    if (firstChild) {
+      _queryNodeChildren(firstChild, childView, predicate, matches, elementsOnly, rootNativeNode);
+    }
+  }
+}
+function _addQueryMatch(nativeNode, predicate, matches, elementsOnly, rootNativeNode) {
+  if (rootNativeNode !== nativeNode) {
+    const debugNode = getDebugNode(nativeNode);
+    if (!debugNode) {
+      return;
+    }
+    if (elementsOnly && debugNode instanceof DebugElement && predicate(debugNode) && matches.indexOf(debugNode) === -1) {
+      matches.push(debugNode);
+    } else if (!elementsOnly && predicate(debugNode) && matches.indexOf(debugNode) === -1) {
+      matches.push(debugNode);
+    }
+  }
+}
+function _queryNativeNodeDescendants(parentNode, predicate, matches, elementsOnly) {
+  const nodes = parentNode.childNodes;
+  const length = nodes.length;
+  for (let i = 0; i < length; i++) {
+    const node = nodes[i];
+    const debugNode = getDebugNode(node);
+    if (debugNode) {
+      if (elementsOnly && debugNode instanceof DebugElement && predicate(debugNode) && matches.indexOf(debugNode) === -1) {
+        matches.push(debugNode);
+      } else if (!elementsOnly && predicate(debugNode) && matches.indexOf(debugNode) === -1) {
+        matches.push(debugNode);
+      }
+      _queryNativeNodeDescendants(node, predicate, matches, elementsOnly);
+    }
+  }
+}
+function collectPropertyBindings(properties, tNode, lView, tData) {
+  let bindingIndexes = tNode.propertyBindings;
+  if (bindingIndexes !== null) {
+    for (let i = 0; i < bindingIndexes.length; i++) {
+      const bindingIndex = bindingIndexes[i];
+      const propMetadata = tData[bindingIndex];
+      const metadataParts = propMetadata.split(INTERPOLATION_DELIMITER);
+      const propertyName = metadataParts[0];
+      if (metadataParts.length > 1) {
+        let value = metadataParts[1];
+        for (let j = 1; j < metadataParts.length - 1; j++) {
+          value += renderStringify(lView[bindingIndex + j - 1]) + metadataParts[j + 1];
+        }
+        properties[propertyName] = value;
+      } else {
+        properties[propertyName] = lView[bindingIndex];
+      }
+    }
+  }
+}
+var NG_DEBUG_PROPERTY = "__ng_debug__";
+function getDebugNode(nativeNode) {
+  if (nativeNode instanceof Node) {
+    if (!nativeNode.hasOwnProperty(NG_DEBUG_PROPERTY)) {
+      nativeNode[NG_DEBUG_PROPERTY] = nativeNode.nodeType == Node.ELEMENT_NODE ? new DebugElement(nativeNode) : new DebugNode(nativeNode);
+    }
+    return nativeNode[NG_DEBUG_PROPERTY];
+  }
+  return null;
+}
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/core/fesm2022/primitives-event-dispatch.mjs
+// node_modules/@angular/core/fesm2022/primitives-event-dispatch.mjs
 var Property = {
   JSACTION: "__jsaction",
   OWNER: "__owner"
@@ -17974,6 +18891,7 @@ var BUBBLE_EVENT_TYPES = [EventType.CLICK, EventType.DBLCLICK, EventType.FOCUSIN
 var CAPTURE_EVENT_TYPES = [EventType.FOCUS, EventType.BLUR, EventType.ERROR, EventType.LOAD, EventType.TOGGLE];
 var isCaptureEventType = (eventType) => CAPTURE_EVENT_TYPES.indexOf(eventType) >= 0;
 var EARLY_EVENT_TYPES = BUBBLE_EVENT_TYPES.concat(CAPTURE_EVENT_TYPES);
+var isEarlyEventType = (eventType) => EARLY_EVENT_TYPES.indexOf(eventType) >= 0;
 function getBrowserEventType(eventType) {
   if (eventType === EventType.MOUSEENTER) {
     return EventType.MOUSEOVER;
@@ -18614,7 +19532,7 @@ function clearAppScopedEarlyEventContract(appId, dataContainer = window) {
   dataContainer._ejsas[appId] = void 0;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/core/fesm2022/core.mjs
+// node_modules/@angular/core/fesm2022/core.mjs
 var REQUIRED_UNSET_VALUE = /* @__PURE__ */ Symbol("InputSignalNode#UNSET");
 var INPUT_SIGNAL_NODE = (() => {
   return __spreadProps(__spreadValues({}, SIGNAL_NODE), {
@@ -18624,6 +19542,7 @@ var INPUT_SIGNAL_NODE = (() => {
     }
   });
 })();
+var ɵINPUT_SIGNAL_BRAND_WRITE_TYPE = /* @__PURE__ */ Symbol();
 function createInputSignal(initialValue, options) {
   const node = Object.create(INPUT_SIGNAL_NODE);
   node.value = initialValue;
@@ -18712,6 +19631,10 @@ function getDevModeNodeName(tNode) {
     return "a node";
   }
 }
+function output(opts) {
+  ngDevMode && assertInInjectionContext(output);
+  return new OutputEmitterRef();
+}
 function inputFunction(initialValue, opts) {
   ngDevMode && assertInInjectionContext(input);
   return createInputSignal(initialValue, opts);
@@ -18736,6 +19659,10 @@ var viewChild = (() => {
   viewChildFn.required = viewChildRequiredFn;
   return viewChildFn;
 })();
+function viewChildren(locator, opts) {
+  ngDevMode && assertInInjectionContext(viewChildren);
+  return createMultiResultQuerySignalFn(opts);
+}
 function contentChildFn(locator, opts) {
   ngDevMode && assertInInjectionContext(contentChild);
   return createSingleResultOptionalQuerySignalFn(opts);
@@ -18912,6 +19839,70 @@ var NgZoneChangeDetectionScheduler = class _NgZoneChangeDetectionScheduler {
 var PROVIDED_NG_ZONE = new InjectionToken(typeof ngDevMode === "undefined" || ngDevMode ? "provideZoneChangeDetection token" : "", {
   factory: () => false
 });
+function internalProvideZoneChangeDetection({
+  ngZoneFactory,
+  scheduleInRootZone
+}) {
+  ngZoneFactory ??= () => new NgZone(__spreadProps(__spreadValues({}, getNgZoneOptions()), {
+    scheduleInRootZone
+  }));
+  return [{
+    provide: ZONELESS_ENABLED,
+    useValue: false
+  }, {
+    provide: NgZone,
+    useFactory: ngZoneFactory
+  }, {
+    provide: ENVIRONMENT_INITIALIZER,
+    multi: true,
+    useFactory: () => {
+      const ngZoneChangeDetectionScheduler = inject(NgZoneChangeDetectionScheduler, {
+        optional: true
+      });
+      if ((typeof ngDevMode === "undefined" || ngDevMode) && ngZoneChangeDetectionScheduler === null) {
+        throw new RuntimeError(402, `A required Injectable was not found in the dependency injection tree. If you are bootstrapping an NgModule, make sure that the \`BrowserModule\` is imported.`);
+      }
+      return () => ngZoneChangeDetectionScheduler.initialize();
+    }
+  }, {
+    provide: ENVIRONMENT_INITIALIZER,
+    multi: true,
+    useFactory: () => {
+      const service = inject(ZoneStablePendingTask);
+      return () => {
+        service.initialize();
+      };
+    }
+  }, {
+    provide: SCHEDULE_IN_ROOT_ZONE,
+    useValue: scheduleInRootZone ?? SCHEDULE_IN_ROOT_ZONE_DEFAULT
+  }];
+}
+function provideZoneChangeDetection(options) {
+  const scheduleInRootZone = options?.scheduleInRootZone;
+  const zoneProviders = internalProvideZoneChangeDetection({
+    ngZoneFactory: () => {
+      const ngZoneOptions = getNgZoneOptions(options);
+      ngZoneOptions.scheduleInRootZone = scheduleInRootZone;
+      if (ngZoneOptions.shouldCoalesceEventChangeDetection) {
+        performanceMarkFeature("NgZone_CoalesceEvent");
+      }
+      return new NgZone(ngZoneOptions);
+    },
+    scheduleInRootZone
+  });
+  return makeEnvironmentProviders([{
+    provide: PROVIDED_NG_ZONE,
+    useValue: true
+  }, zoneProviders]);
+}
+function getNgZoneOptions(options) {
+  return {
+    enableLongStackTrace: typeof ngDevMode === "undefined" ? false : !!ngDevMode,
+    shouldCoalesceEventChangeDetection: options?.eventCoalescing ?? false,
+    shouldCoalesceRunChangeDetection: options?.runCoalescing ?? false
+  };
+}
 var ZoneStablePendingTask = class _ZoneStablePendingTask {
   subscription = new Subscription();
   initialized = false;
@@ -19327,6 +20318,9 @@ function getPlatform() {
   }
   return _platformInjector?.get(PlatformRef) ?? null;
 }
+function destroyPlatform() {
+  getPlatform()?.destroy();
+}
 function createOrReusePlatformInjector(providers = []) {
   if (_platformInjector) return _platformInjector;
   publishDefaultGlobalUtils();
@@ -19338,11 +20332,62 @@ function createOrReusePlatformInjector(providers = []) {
   runPlatformInitializers(injector);
   return injector;
 }
+function providePlatformInitializer(initializerFn) {
+  return {
+    provide: PLATFORM_INITIALIZER,
+    useValue: initializerFn,
+    multi: true
+  };
+}
 function runPlatformInitializers(injector) {
   const inits = injector.get(PLATFORM_INITIALIZER, null);
   runInInjectionContext(injector, () => {
     inits?.forEach((init) => init());
   });
+}
+function exhaustiveCheckNoChangesInterval(interval) {
+  return provideEnvironmentInitializer(() => {
+    const applicationRef = inject(ApplicationRef);
+    const errorHandler = inject(ErrorHandler);
+    const scheduler = inject(ChangeDetectionSchedulerImpl);
+    const ngZone = inject(NgZone);
+    function scheduleCheckNoChanges() {
+      ngZone.runOutsideAngular(() => {
+        setTimeout(() => {
+          if (applicationRef.destroyed) {
+            return;
+          }
+          if (scheduler.pendingRenderTaskId || scheduler.runningTick) {
+            scheduleCheckNoChanges();
+            return;
+          }
+          for (const view of applicationRef.allViews) {
+            try {
+              checkNoChangesInternal(view._lView, true);
+            } catch (e) {
+              errorHandler.handleError(e);
+            }
+          }
+          scheduleCheckNoChanges();
+        }, interval);
+      });
+    }
+    scheduleCheckNoChanges();
+  });
+}
+function provideCheckNoChangesConfig(options) {
+  return makeEnvironmentProviders(typeof ngDevMode === "undefined" || ngDevMode ? [{
+    provide: UseExhaustiveCheckNoChanges,
+    useValue: options.exhaustive
+  }, options?.interval !== void 0 ? exhaustiveCheckNoChangesInterval(options.interval) : []] : []);
+}
+function isDevMode() {
+  return typeof ngDevMode === "undefined" || !!ngDevMode;
+}
+function enableProdMode() {
+  if (typeof ngDevMode === "undefined" || ngDevMode) {
+    _global["ngDevMode"] = false;
+  }
 }
 var appsWithEventReplay = /* @__PURE__ */ new WeakSet();
 var EAGER_CONTENT_LISTENERS_KEY = "";
@@ -19447,6 +20492,43 @@ var initEventReplay = (eventDelegation, injector) => {
   });
   registerDispatcher$1(eventContract, dispatcher);
 };
+function collectDomEventsInfo(tView, lView, eventTypesToReplay) {
+  const domEventsInfo = /* @__PURE__ */ new Map();
+  const lCleanup = lView[CLEANUP];
+  const tCleanup = tView.cleanup;
+  if (!tCleanup || !lCleanup) {
+    return domEventsInfo;
+  }
+  for (let i = 0; i < tCleanup.length; ) {
+    const firstParam = tCleanup[i++];
+    const secondParam = tCleanup[i++];
+    if (typeof firstParam !== "string") {
+      continue;
+    }
+    const eventType = firstParam;
+    if (!isEarlyEventType(eventType)) {
+      continue;
+    }
+    if (isCaptureEventType(eventType)) {
+      eventTypesToReplay.capture.add(eventType);
+    } else {
+      eventTypesToReplay.regular.add(eventType);
+    }
+    const listenerElement = unwrapRNode(lView[secondParam]);
+    i++;
+    const useCaptureOrIndx = tCleanup[i++];
+    const isDomEvent = typeof useCaptureOrIndx === "boolean" || useCaptureOrIndx >= 0;
+    if (!isDomEvent) {
+      continue;
+    }
+    if (!domEventsInfo.has(listenerElement)) {
+      domEventsInfo.set(listenerElement, [eventType]);
+    } else {
+      domEventsInfo.get(listenerElement).push(eventType);
+    }
+  }
+  return domEventsInfo;
+}
 function invokeRegisteredReplayListeners(injector, event, currentTarget) {
   const blockName = (currentTarget && currentTarget.getAttribute(DEFER_BLOCK_SSR_ID_ATTRIBUTE)) ?? "";
   if (/d\d+/.test(blockName)) {
@@ -19715,6 +20797,19 @@ function provideStabilityDebugging() {
     });
   })]);
 }
+function getModuleFactory(id) {
+  const type = getRegisteredNgModuleType(id);
+  if (!type) throw noModuleError(id);
+  return new NgModuleFactory2(type);
+}
+function getNgModuleById(id) {
+  const type = getRegisteredNgModuleType(id);
+  if (!type) throw noModuleError(id);
+  return type;
+}
+function noModuleError(id) {
+  return new RuntimeError(920, ngDevMode && `No module with ID ${id} loaded`);
+}
 var ChangeDetectorRef = class {
   static __NG_ELEMENT_ID__ = injectChangeDetectorRef;
 };
@@ -19731,6 +20826,10 @@ function createViewRef(tNode, lView, isPipe2) {
   }
   return null;
 }
+var ViewRef2 = class extends ChangeDetectorRef {
+};
+var EmbeddedViewRef = class extends ViewRef2 {
+};
 var DefaultIterableDifferFactory = class {
   supports(obj) {
     return isListLikeIterable(obj);
@@ -20529,12 +21628,519 @@ function internalCreateApplication(config) {
     profiler(ProfilerEvent.BootstrapApplicationEnd);
   }
 }
+var SerializedViewCollection = class {
+  views = [];
+  indexByContent = /* @__PURE__ */ new Map();
+  add(serializedView) {
+    const viewAsString = JSON.stringify(serializedView);
+    if (!this.indexByContent.has(viewAsString)) {
+      const index = this.views.length;
+      this.views.push(serializedView);
+      this.indexByContent.set(viewAsString, index);
+      return index;
+    }
+    return this.indexByContent.get(viewAsString);
+  }
+  getAll() {
+    return this.views;
+  }
+};
+var tViewSsrId = 0;
+function getSsrId(tView) {
+  if (!tView.ssrId) {
+    tView.ssrId = `t${tViewSsrId++}`;
+  }
+  return tView.ssrId;
+}
+function calcNumRootNodes(tView, lView, tNode) {
+  const rootNodes = [];
+  collectNativeNodes(tView, lView, tNode, rootNodes);
+  return rootNodes.length;
+}
+function calcNumRootNodesInLContainer(lContainer) {
+  const rootNodes = [];
+  collectNativeNodesInLContainer(lContainer, rootNodes);
+  return rootNodes.length;
+}
+function annotateComponentLViewForHydration(lView, context) {
+  const hostElement = lView[HOST];
+  if (hostElement && !hostElement.hasAttribute(SKIP_HYDRATION_ATTR_NAME)) {
+    return annotateHostElementForHydration(hostElement, lView, null, context);
+  }
+  return null;
+}
+function annotateLContainerForHydration(lContainer, context) {
+  const componentLView = unwrapLView(lContainer[HOST]);
+  const componentLViewNghIndex = annotateComponentLViewForHydration(componentLView, context);
+  if (componentLViewNghIndex === null) {
+    return;
+  }
+  const hostElement = unwrapRNode(componentLView[HOST]);
+  const rootLView = lContainer[PARENT];
+  const rootLViewNghIndex = annotateHostElementForHydration(hostElement, rootLView, null, context);
+  const renderer = componentLView[RENDERER];
+  const finalIndex = `${componentLViewNghIndex}|${rootLViewNghIndex}`;
+  renderer.setAttribute(hostElement, NGH_ATTR_NAME, finalIndex);
+}
+function annotateForHydration(appRef, doc) {
+  const injector = appRef.injector;
+  const isI18nHydrationEnabledVal = isI18nHydrationEnabled(injector);
+  const isIncrementalHydrationEnabledVal = isIncrementalHydrationEnabled(injector);
+  const serializedViewCollection = new SerializedViewCollection();
+  const corruptedTextNodes = /* @__PURE__ */ new Map();
+  const viewRefs = appRef._views;
+  const shouldReplayEvents = injector.get(IS_EVENT_REPLAY_ENABLED, EVENT_REPLAY_ENABLED_DEFAULT);
+  const eventTypesToReplay = {
+    regular: /* @__PURE__ */ new Set(),
+    capture: /* @__PURE__ */ new Set()
+  };
+  const deferBlocks = /* @__PURE__ */ new Map();
+  appRef.injector.get(APP_ID);
+  for (const viewRef of viewRefs) {
+    const lNode = getLNodeForHydration(viewRef);
+    if (lNode !== null) {
+      const context = {
+        serializedViewCollection,
+        corruptedTextNodes,
+        isI18nHydrationEnabled: isI18nHydrationEnabledVal,
+        isIncrementalHydrationEnabled: isIncrementalHydrationEnabledVal,
+        i18nChildren: /* @__PURE__ */ new Map(),
+        eventTypesToReplay,
+        shouldReplayEvents,
+        deferBlocks
+      };
+      if (isLContainer(lNode)) {
+        annotateLContainerForHydration(lNode, context);
+      } else {
+        annotateComponentLViewForHydration(lNode, context);
+      }
+      insertCorruptedTextNodeMarkers(corruptedTextNodes, doc);
+    }
+  }
+  const serializedViews = serializedViewCollection.getAll();
+  const transferState = injector.get(TransferState);
+  transferState.set(NGH_DATA_KEY, serializedViews);
+  if (deferBlocks.size > 0) {
+    const blocks = {};
+    for (const [id, info] of deferBlocks.entries()) {
+      blocks[id] = info;
+    }
+    transferState.set(NGH_DEFER_BLOCKS_KEY, blocks);
+  }
+  return eventTypesToReplay;
+}
+function serializeLContainer(lContainer, tNode, lView, parentDeferBlockId, context) {
+  const views = [];
+  let lastViewAsString = "";
+  for (let i = CONTAINER_HEADER_OFFSET; i < lContainer.length; i++) {
+    let childLView = lContainer[i];
+    let template;
+    let numRootNodes;
+    let serializedView;
+    if (isRootView(childLView)) {
+      childLView = childLView[HEADER_OFFSET];
+      if (isLContainer(childLView)) {
+        numRootNodes = calcNumRootNodesInLContainer(childLView) + 1;
+        annotateLContainerForHydration(childLView, context);
+        const componentLView = unwrapLView(childLView[HOST]);
+        serializedView = {
+          [TEMPLATE_ID]: componentLView[TVIEW].ssrId,
+          [NUM_ROOT_NODES]: numRootNodes
+        };
+      }
+    }
+    if (!serializedView) {
+      const childTView = childLView[TVIEW];
+      if (childTView.type === 1) {
+        template = childTView.ssrId;
+        numRootNodes = 1;
+      } else {
+        template = getSsrId(childTView);
+        numRootNodes = calcNumRootNodes(childTView, childLView, childTView.firstChild);
+      }
+      serializedView = {
+        [TEMPLATE_ID]: template,
+        [NUM_ROOT_NODES]: numRootNodes
+      };
+      let isHydrateNeverBlock = false;
+      if (isDeferBlock(lView[TVIEW], tNode)) {
+        const lDetails = getLDeferBlockDetails(lView, tNode);
+        const tDetails = getTDeferBlockDetails(lView[TVIEW], tNode);
+        if (context.isIncrementalHydrationEnabled && tDetails.hydrateTriggers !== null) {
+          const deferBlockId = `d${context.deferBlocks.size}`;
+          if (tDetails.hydrateTriggers.has(7)) {
+            isHydrateNeverBlock = true;
+          }
+          let rootNodes = [];
+          collectNativeNodesInLContainer(lContainer, rootNodes);
+          const deferBlockInfo = {
+            [NUM_ROOT_NODES]: rootNodes.length,
+            [DEFER_BLOCK_STATE$1]: lDetails[DEFER_BLOCK_STATE]
+          };
+          const serializedTriggers = serializeHydrateTriggers(tDetails.hydrateTriggers);
+          if (serializedTriggers.length > 0) {
+            deferBlockInfo[DEFER_HYDRATE_TRIGGERS] = serializedTriggers;
+          }
+          if (parentDeferBlockId !== null) {
+            deferBlockInfo[DEFER_PARENT_BLOCK_ID] = parentDeferBlockId;
+          }
+          context.deferBlocks.set(deferBlockId, deferBlockInfo);
+          const node = unwrapRNode(lContainer);
+          if (node !== void 0) {
+            if (node.nodeType === Node.COMMENT_NODE) {
+              annotateDeferBlockAnchorForHydration(node, deferBlockId);
+            }
+          } else {
+            ngDevMode && validateNodeExists(node, childLView, tNode);
+            ngDevMode && validateMatchingNode(node, Node.COMMENT_NODE, null, childLView, tNode, true);
+            annotateDeferBlockAnchorForHydration(node, deferBlockId);
+          }
+          if (!isHydrateNeverBlock) {
+            annotateDeferBlockRootNodesWithJsAction(tDetails, rootNodes, deferBlockId, context);
+          }
+          parentDeferBlockId = deferBlockId;
+          serializedView[DEFER_BLOCK_ID] = deferBlockId;
+        }
+        serializedView[DEFER_BLOCK_STATE$1] = lDetails[DEFER_BLOCK_STATE];
+      }
+      if (!isHydrateNeverBlock) {
+        const childHostElement = unwrapRNode(childLView[HOST]);
+        if (childLView[TVIEW].type !== 1 || childHostElement === null || !childHostElement.hasAttribute(SKIP_HYDRATION_ATTR_NAME)) {
+          Object.assign(serializedView, serializeLView(lContainer[i], parentDeferBlockId, context));
+        }
+      }
+    }
+    const currentViewAsString = JSON.stringify(serializedView);
+    if (views.length > 0 && currentViewAsString === lastViewAsString) {
+      const previousView = views[views.length - 1];
+      previousView[MULTIPLIER] ??= 1;
+      previousView[MULTIPLIER]++;
+    } else {
+      lastViewAsString = currentViewAsString;
+      views.push(serializedView);
+    }
+  }
+  return views;
+}
+function serializeHydrateTriggers(triggerMap) {
+  const serializableDeferBlockTrigger = /* @__PURE__ */ new Set([0, 1, 2, 5]);
+  let triggers = [];
+  for (let [trigger, details] of triggerMap) {
+    if (serializableDeferBlockTrigger.has(trigger)) {
+      if (details === null) {
+        triggers.push(trigger);
+      } else if (details.type === 5) {
+        triggers.push({
+          trigger,
+          delay: details.delay
+        });
+      } else {
+        triggers.push({
+          trigger,
+          intersectionObserverOptions: details.intersectionObserverOptions
+        });
+      }
+    }
+  }
+  return triggers;
+}
+function appendSerializedNodePath(ngh, tNode, lView, excludedParentNodes) {
+  const noOffsetIndex = tNode.index - HEADER_OFFSET;
+  ngh[NODES] ??= {};
+  ngh[NODES][noOffsetIndex] ??= calcPathForNode(tNode, lView, excludedParentNodes);
+}
+function appendDisconnectedNodeIndex(ngh, tNodeOrNoOffsetIndex) {
+  const noOffsetIndex = typeof tNodeOrNoOffsetIndex === "number" ? tNodeOrNoOffsetIndex : tNodeOrNoOffsetIndex.index - HEADER_OFFSET;
+  ngh[DISCONNECTED_NODES] ??= [];
+  if (!ngh[DISCONNECTED_NODES].includes(noOffsetIndex)) {
+    ngh[DISCONNECTED_NODES].push(noOffsetIndex);
+  }
+}
+function serializeLView(lView, parentDeferBlockId = null, context) {
+  const ngh = {};
+  const tView = lView[TVIEW];
+  const i18nChildren = getOrComputeI18nChildren(tView, context);
+  const nativeElementsToEventTypes = context.shouldReplayEvents ? collectDomEventsInfo(tView, lView, context.eventTypesToReplay) : null;
+  for (let i = HEADER_OFFSET; i < tView.bindingStartIndex; i++) {
+    const tNode = tView.data[i];
+    const noOffsetIndex = i - HEADER_OFFSET;
+    const i18nData = trySerializeI18nBlock(lView, i, context);
+    if (i18nData) {
+      ngh[I18N_DATA] ??= {};
+      ngh[I18N_DATA][noOffsetIndex] = i18nData.caseQueue;
+      for (const nodeNoOffsetIndex of i18nData.disconnectedNodes) {
+        appendDisconnectedNodeIndex(ngh, nodeNoOffsetIndex);
+      }
+      for (const nodeNoOffsetIndex of i18nData.disjointNodes) {
+        const tNode2 = tView.data[nodeNoOffsetIndex + HEADER_OFFSET];
+        ngDevMode && assertTNode(tNode2);
+        appendSerializedNodePath(ngh, tNode2, lView, i18nChildren);
+      }
+      continue;
+    }
+    if (!isTNodeShape(tNode)) {
+      continue;
+    }
+    if (isDetachedByI18n(tNode)) {
+      continue;
+    }
+    if (isLContainer(lView[i]) && tNode.tView) {
+      ngh[TEMPLATES] ??= {};
+      ngh[TEMPLATES][noOffsetIndex] = getSsrId(tNode.tView);
+    }
+    if (isDisconnectedNode(tNode, lView) && isContentProjectedNode(tNode)) {
+      appendDisconnectedNodeIndex(ngh, tNode);
+      continue;
+    }
+    if (Array.isArray(tNode.projection)) {
+      for (const projectionHeadTNode of tNode.projection) {
+        if (!projectionHeadTNode) continue;
+        if (!Array.isArray(projectionHeadTNode)) {
+          if (!isProjectionTNode(projectionHeadTNode) && !isInSkipHydrationBlock2(projectionHeadTNode)) {
+            if (isDisconnectedNode(projectionHeadTNode, lView)) {
+              appendDisconnectedNodeIndex(ngh, projectionHeadTNode);
+            } else {
+              appendSerializedNodePath(ngh, projectionHeadTNode, lView, i18nChildren);
+            }
+          }
+        } else {
+          throw unsupportedProjectionOfDomNodes(unwrapRNode(lView[i]));
+        }
+      }
+    }
+    conditionallyAnnotateNodePath(ngh, tNode, lView, i18nChildren);
+    if (isLContainer(lView[i])) {
+      const hostNode = lView[i][HOST];
+      if (Array.isArray(hostNode)) {
+        const targetNode = unwrapRNode(hostNode);
+        if (!targetNode.hasAttribute(SKIP_HYDRATION_ATTR_NAME)) {
+          annotateHostElementForHydration(targetNode, hostNode, parentDeferBlockId, context);
+        }
+      }
+      ngh[CONTAINERS] ??= {};
+      ngh[CONTAINERS][noOffsetIndex] = serializeLContainer(lView[i], tNode, lView, parentDeferBlockId, context);
+    } else if (Array.isArray(lView[i]) && !isLetDeclaration(tNode)) {
+      const targetNode = unwrapRNode(lView[i][HOST]);
+      if (!targetNode.hasAttribute(SKIP_HYDRATION_ATTR_NAME)) {
+        annotateHostElementForHydration(targetNode, lView[i], parentDeferBlockId, context);
+      }
+    } else {
+      if (tNode.type & 8) {
+        ngh[ELEMENT_CONTAINERS] ??= {};
+        ngh[ELEMENT_CONTAINERS][noOffsetIndex] = calcNumRootNodes(tView, lView, tNode.child);
+      } else if (tNode.type & (16 | 128)) {
+        let nextTNode = tNode.next;
+        while (nextTNode !== null && nextTNode.type & (16 | 128)) {
+          nextTNode = nextTNode.next;
+        }
+        if (nextTNode && !isInSkipHydrationBlock2(nextTNode)) {
+          appendSerializedNodePath(ngh, nextTNode, lView, i18nChildren);
+        }
+      } else if (tNode.type & 1) {
+        const rNode = unwrapRNode(lView[i]);
+        processTextNodeBeforeSerialization(context, rNode);
+      }
+    }
+    if (nativeElementsToEventTypes && tNode.type & 2) {
+      const nativeElement = unwrapRNode(lView[i]);
+      if (nativeElementsToEventTypes.has(nativeElement)) {
+        setJSActionAttributes(nativeElement, nativeElementsToEventTypes.get(nativeElement), parentDeferBlockId);
+      }
+    }
+  }
+  return ngh;
+}
+function conditionallyAnnotateNodePath(ngh, tNode, lView, excludedParentNodes) {
+  if (isProjectionTNode(tNode)) {
+    return;
+  }
+  if (tNode.projectionNext && tNode.projectionNext !== tNode.next && !isInSkipHydrationBlock2(tNode.projectionNext)) {
+    appendSerializedNodePath(ngh, tNode.projectionNext, lView, excludedParentNodes);
+  }
+  if (tNode.prev === null && tNode.parent !== null && isDisconnectedNode(tNode.parent, lView) && !isDisconnectedNode(tNode, lView)) {
+    appendSerializedNodePath(ngh, tNode, lView, excludedParentNodes);
+  }
+}
+function componentUsesShadowDomEncapsulation(lView) {
+  const instance = lView[CONTEXT];
+  if (!instance?.constructor) return false;
+  const def = getComponentDef(instance.constructor);
+  return def?.encapsulation === ViewEncapsulation.ShadowDom || def?.encapsulation === ViewEncapsulation.ExperimentalIsolatedShadowDom;
+}
+function annotateHostElementForHydration(element, lView, parentDeferBlockId, context) {
+  const renderer = lView[RENDERER];
+  if (hasI18n(lView) && !isI18nHydrationSupportEnabled() || componentUsesShadowDomEncapsulation(lView)) {
+    renderer.setAttribute(element, SKIP_HYDRATION_ATTR_NAME, "");
+    return null;
+  } else {
+    const ngh = serializeLView(lView, parentDeferBlockId, context);
+    const index = context.serializedViewCollection.add(ngh);
+    renderer.setAttribute(element, NGH_ATTR_NAME, index.toString());
+    return index;
+  }
+}
+function annotateDeferBlockAnchorForHydration(comment, deferBlockId) {
+  comment.textContent = `ngh=${deferBlockId}`;
+}
+function insertCorruptedTextNodeMarkers(corruptedTextNodes, doc) {
+  for (const [textNode, marker] of corruptedTextNodes) {
+    textNode.after(doc.createComment(marker));
+  }
+}
+function isContentProjectedNode(tNode) {
+  let currentTNode = tNode;
+  while (currentTNode != null) {
+    if (isComponentHost(currentTNode)) {
+      return true;
+    }
+    currentTNode = currentTNode.parent;
+  }
+  return false;
+}
+function annotateDeferBlockRootNodesWithJsAction(tDetails, rootNodes, parentDeferBlockId, context) {
+  const actionList = convertHydrateTriggersToJsAction(tDetails.hydrateTriggers);
+  for (let et of actionList) {
+    context.eventTypesToReplay.regular.add(et);
+  }
+  if (actionList.length > 0) {
+    const elementNodes = rootNodes.filter((rn) => rn.nodeType === Node.ELEMENT_NODE);
+    for (let rNode of elementNodes) {
+      setJSActionAttributes(rNode, actionList, parentDeferBlockId);
+    }
+  }
+}
 function booleanAttribute(value) {
   return typeof value === "boolean" ? value : value != null && value !== "false";
 }
 function numberAttribute(value, fallbackValue = NaN) {
   const isNumberValue = !isNaN(parseFloat(value)) && !isNaN(Number(value));
   return isNumberValue ? Number(value) : fallbackValue;
+}
+var PERFORMANCE_MARK_PREFIX = "🅰️";
+var enablePerfLogging = false;
+function startMeasuring(label) {
+  if (!enablePerfLogging) {
+    return;
+  }
+  const {
+    startLabel
+  } = labels(label);
+  performance.mark(startLabel);
+}
+function stopMeasuring(label) {
+  if (!enablePerfLogging) {
+    return;
+  }
+  const {
+    startLabel,
+    labelName,
+    endLabel
+  } = labels(label);
+  performance.mark(endLabel);
+  performance.measure(labelName, startLabel, endLabel);
+  performance.clearMarks(startLabel);
+  performance.clearMarks(endLabel);
+}
+function labels(label) {
+  const labelName = `${PERFORMANCE_MARK_PREFIX}:${label}`;
+  return {
+    labelName,
+    startLabel: `start:${labelName}`,
+    endLabel: `end:${labelName}`
+  };
+}
+var warningLogged = false;
+function enableProfiling2() {
+  if (!warningLogged && (typeof performance === "undefined" || !performance.mark || !performance.measure)) {
+    warningLogged = true;
+    console.warn("Performance API is not supported on this platform");
+    return;
+  }
+  enablePerfLogging = true;
+}
+function disableProfiling() {
+  enablePerfLogging = false;
+}
+function ɵassertType(value) {
+}
+function ɵɵngDeclareDirective(decl) {
+  const compiler = getCompilerFacade({
+    usage: 1,
+    kind: "directive",
+    type: decl.type
+  });
+  return compiler.compileDirectiveDeclaration(angularCoreEnv, `ng:///${decl.type.name}/ɵfac.js`, decl);
+}
+function ɵɵngDeclareClassMetadata(decl) {
+  setClassMetadata(decl.type, decl.decorators, decl.ctorParameters ?? null, decl.propDecorators ?? null);
+}
+function ɵɵngDeclareClassMetadataAsync(decl) {
+  setClassMetadataAsync(decl.type, decl.resolveDeferredDeps, (...types) => {
+    const meta = decl.resolveMetadata(...types);
+    setClassMetadata(decl.type, meta.decorators, meta.ctorParameters, meta.propDecorators);
+  });
+}
+function ɵɵngDeclareComponent(decl) {
+  const compiler = getCompilerFacade({
+    usage: 1,
+    kind: "component",
+    type: decl.type
+  });
+  return compiler.compileComponentDeclaration(angularCoreEnv, `ng:///${decl.type.name}/ɵcmp.js`, decl);
+}
+function ɵɵngDeclareFactory(decl) {
+  const compiler = getCompilerFacade({
+    usage: 1,
+    kind: getFactoryKind(decl.target),
+    type: decl.type
+  });
+  return compiler.compileFactoryDeclaration(angularCoreEnv, `ng:///${decl.type.name}/ɵfac.js`, decl);
+}
+function getFactoryKind(target) {
+  switch (target) {
+    case FactoryTarget.Directive:
+      return "directive";
+    case FactoryTarget.Component:
+      return "component";
+    case FactoryTarget.Injectable:
+      return "injectable";
+    case FactoryTarget.Pipe:
+      return "pipe";
+    case FactoryTarget.NgModule:
+      return "NgModule";
+  }
+}
+function ɵɵngDeclareInjectable(decl) {
+  const compiler = getCompilerFacade({
+    usage: 1,
+    kind: "injectable",
+    type: decl.type
+  });
+  return compiler.compileInjectableDeclaration(angularCoreEnv, `ng:///${decl.type.name}/ɵprov.js`, decl);
+}
+function ɵɵngDeclareInjector(decl) {
+  const compiler = getCompilerFacade({
+    usage: 1,
+    kind: "NgModule",
+    type: decl.type
+  });
+  return compiler.compileInjectorDeclaration(angularCoreEnv, `ng:///${decl.type.name}/ɵinj.js`, decl);
+}
+function ɵɵngDeclareNgModule(decl) {
+  const compiler = getCompilerFacade({
+    usage: 1,
+    kind: "NgModule",
+    type: decl.type
+  });
+  return compiler.compileNgModuleDeclaration(angularCoreEnv, `ng:///${decl.type.name}/ɵmod.js`, decl);
+}
+function ɵɵngDeclarePipe(decl) {
+  const compiler = getCompilerFacade({
+    usage: 1,
+    kind: "pipe",
+    type: decl.type
+  });
+  return compiler.compilePipeDeclaration(angularCoreEnv, `ng:///${decl.type.name}/ɵpipe.js`, decl);
 }
 var NOT_SET = /* @__PURE__ */ Symbol("NOT_SET");
 var EMPTY_CLEANUP_SET = /* @__PURE__ */ new Set();
@@ -20588,6 +22194,138 @@ var AFTER_RENDER_PHASE_EFFECT_NODE = (() => __spreadProps(__spreadValues({}, SIG
     return this.signal;
   }
 }))();
+var AfterRenderEffectSequence = class extends AfterRenderSequence {
+  scheduler;
+  lastPhase = null;
+  nodes = [void 0, void 0, void 0, void 0];
+  onDestroyFns = null;
+  constructor(impl, effectHooks, view, scheduler, injector, snapshot = null) {
+    super(impl, [void 0, void 0, void 0, void 0], view, false, injector.get(DestroyRef), snapshot);
+    this.scheduler = scheduler;
+    for (const phase of AFTER_RENDER_PHASES) {
+      const effectHook = effectHooks[phase];
+      if (effectHook === void 0) {
+        continue;
+      }
+      const node = Object.create(AFTER_RENDER_PHASE_EFFECT_NODE);
+      node.sequence = this;
+      node.phase = phase;
+      node.userFn = effectHook;
+      node.dirty = true;
+      node.signal = () => {
+        producerAccessed(node);
+        return node.value;
+      };
+      node.signal[SIGNAL] = node;
+      node.registerCleanupFn = (fn) => (node.cleanup ??= /* @__PURE__ */ new Set()).add(fn);
+      this.nodes[phase] = node;
+      this.hooks[phase] = (value) => node.phaseFn(value);
+      if (ngDevMode) {
+        setupDebugInfo(node, injector);
+      }
+    }
+  }
+  afterRun() {
+    super.afterRun();
+    this.lastPhase = null;
+  }
+  destroy() {
+    if (this.onDestroyFns !== null) {
+      for (const fn of this.onDestroyFns) {
+        fn();
+      }
+    }
+    super.destroy();
+    for (const node of this.nodes) {
+      if (node) {
+        try {
+          for (const fn of node.cleanup ?? EMPTY_CLEANUP_SET) {
+            fn();
+          }
+        } finally {
+          consumerDestroy(node);
+        }
+      }
+    }
+  }
+};
+function afterRenderEffect(callbackOrSpec, options) {
+  ngDevMode && assertNotInReactiveContext(afterRenderEffect, "Call `afterRenderEffect` outside of a reactive context. For example, create the render effect inside the component constructor`.");
+  if (ngDevMode && !options?.injector) {
+    assertInInjectionContext(afterRenderEffect);
+  }
+  if (false) {
+    return NOOP_AFTER_RENDER_REF;
+  }
+  const injector = options?.injector ?? inject(Injector);
+  const scheduler = injector.get(ChangeDetectionScheduler);
+  const manager = injector.get(AfterRenderManager);
+  const tracing = injector.get(TracingService, null, {
+    optional: true
+  });
+  manager.impl ??= injector.get(AfterRenderImpl);
+  let spec = callbackOrSpec;
+  if (typeof spec === "function") {
+    spec = {
+      mixedReadWrite: callbackOrSpec
+    };
+  }
+  const viewContext = injector.get(ViewContext, null, {
+    optional: true
+  });
+  const sequence = new AfterRenderEffectSequence(manager.impl, [spec.earlyRead, spec.write, spec.mixedReadWrite, spec.read], viewContext?.view, scheduler, injector, tracing?.snapshot(null));
+  manager.impl.register(sequence);
+  return sequence;
+}
+function setupDebugInfo(node, injector) {
+  node.debugName = `afterRenderEffect - ${phaseDebugName(node.phase)} phase`;
+  const prevInjectorProfilerContext = setInjectorProfilerContext({
+    injector,
+    token: null
+  });
+  try {
+    emitAfterRenderEffectPhaseCreatedEvent(node);
+  } finally {
+    setInjectorProfilerContext(prevInjectorProfilerContext);
+  }
+}
+function phaseDebugName(phase) {
+  switch (phase) {
+    case 0:
+      return "EarlyRead";
+    case 1:
+      return "Write";
+    case 2:
+      return "MixedReadWrite";
+    case 3:
+      return "Read";
+  }
+}
+function resourceFromSnapshots(source) {
+  return new SnapshotResource(isSignal(source) ? source : computed(source));
+}
+var SnapshotResource = class {
+  snapshot;
+  constructor(snapshot) {
+    this.snapshot = snapshot;
+  }
+  get state() {
+    return this.snapshot();
+  }
+  value = computed(() => {
+    if (this.state.status === "error") {
+      throw new ResourceValueError(this.state.error);
+    }
+    return this.state.value;
+  });
+  status = computed(() => this.state.status);
+  error = computed(() => this.state.status === "error" ? this.state.error : void 0);
+  isLoading = computed(() => this.state.status === "loading" || this.state.status === "reloading");
+  isValueDefined = computed(() => this.state.status !== "error" && this.state.value !== void 0);
+  hasValue() {
+    return this.isValueDefined();
+  }
+};
 function createComponent(component, options) {
   ngDevMode && assertComponentDef(component);
   const componentDef = getComponentDef(component);
@@ -20623,6 +22361,15 @@ function reflectComponentType(component) {
     }
   };
 }
+function mergeApplicationConfig(...configs) {
+  return configs.reduce((prev, curr) => {
+    return Object.assign(prev, curr, {
+      providers: [...prev.providers, ...curr.providers]
+    });
+  }, {
+    providers: []
+  });
+}
 var REQUEST = new InjectionToken(typeof ngDevMode === "undefined" || ngDevMode ? "REQUEST" : "", {
   providedIn: "platform",
   factory: () => null
@@ -20637,32 +22384,62 @@ var REQUEST_CONTEXT = new InjectionToken(typeof ngDevMode === "undefined" || ngD
 });
 
 export {
+  noSideEffects,
   Inject,
   Optional,
   Self,
   SkipSelf,
   Host,
+  Type,
+  ReflectionCapabilities,
+  SimpleChange,
   ɵɵNgOnChangesFeature,
+  ProfilerEvent,
   ɵɵgetInheritedFactory,
   ɵɵinjectAttribute,
   Attribute2 as Attribute,
   Injectable,
   ElementRef,
+  QueryList,
   ChangeDetectionStrategy,
+  LContext,
+  getLContext,
+  getDirectives,
+  AcxChangeDetectionStrategy,
+  AcxViewEncapsulation,
+  getHostElement,
   setDocument,
+  getDocument,
   APP_ID,
   PLATFORM_INITIALIZER,
   PLATFORM_ID,
+  ANIMATION_MODULE_TYPE,
   CSP_NONCE,
   IMAGE_CONFIG_DEFAULTS,
   IMAGE_CONFIG,
   makeStateKey,
   TransferState,
   IS_HYDRATION_DOM_REUSE_ENABLED,
+  EVENT_REPLAY_QUEUE,
+  IS_INCREMENTAL_HYDRATION_ENABLED,
+  JSACTION_BLOCK_ELEMENT_MAP,
   IS_ENABLED_BLOCKING_INITIAL_NAVIGATION,
+  JSACTION_EVENT_CONTRACT,
+  DEHYDRATED_BLOCK_REGISTRY,
+  SSR_CONTENT_INTEGRITY_MARKER,
+  HydrationStatus,
+  readHydrationInfo,
+  resetIncrementalHydrationEnabledWarnedForTests,
   ViewEncapsulation,
+  CUSTOM_ELEMENTS_SCHEMA,
+  NO_ERRORS_SCHEMA,
+  ɵsetUnknownElementStrictMode,
+  ɵgetUnknownElementStrictMode,
+  ɵsetUnknownPropertyStrictMode,
+  ɵgetUnknownPropertyStrictMode,
   unwrapSafeValue,
   allowSanitizationBypassAndThrow,
+  getSanitizationBypassType,
   bypassSanitizationTrustHtml,
   bypassSanitizationTrustStyle,
   bypassSanitizationTrustScript,
@@ -20670,86 +22447,364 @@ export {
   bypassSanitizationTrustResourceUrl,
   _sanitizeUrl,
   _sanitizeHtml,
+  ɵɵsanitizeHtml,
+  ɵɵsanitizeStyle,
+  ɵɵsanitizeUrl,
+  ɵɵsanitizeResourceUrl,
+  ɵɵsanitizeScript,
+  ɵɵtrustConstantHtml,
+  ɵɵtrustConstantResourceUrl,
   ɵɵsanitizeUrlOrResourceUrl,
+  ɵɵvalidateAttribute,
+  provideNgReflectAttributes,
+  ɵɵresolveWindow,
+  ɵɵresolveDocument,
+  ɵɵresolveBody,
+  NO_CHANGE,
+  ɵɵadvance,
   RendererStyleFlags2,
+  ANIMATIONS_DISABLED,
+  MAX_ANIMATION_TIMEOUT,
   allLeavingAnimations,
+  TracingAction,
   TracingService,
   performanceMarkFeature,
+  AfterRenderManager,
+  afterEveryRender,
   afterNextRender,
+  ViewRef,
+  isViewDirty,
+  markForRefresh,
   TemplateRef,
+  ComponentRef$1,
+  ComponentFactory$1,
+  ComponentFactoryResolver$1,
   RendererFactory2,
   Renderer2,
+  Sanitizer,
   isNgModule,
+  depsTracker,
+  NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR,
   ɵɵdirectiveInject,
   ɵɵinvalidFactory,
+  devModeEqual,
+  ɵɵcontrolCreate,
+  ɵɵcontrol,
+  inputBinding,
+  outputBinding,
+  twoWayBinding,
+  getClosestComponentName,
+  inferTagNameFromDefinition,
+  ComponentFactory2 as ComponentFactory,
+  ComponentRef2 as ComponentRef,
   ViewContainerRef,
+  resolveComponentResources,
+  isComponentDefPendingResolution,
+  clearResolutionOfComponentResourcesQueue,
+  restoreComponentResolutionQueue,
+  registerNgModuleType,
+  setAllowDuplicateNgModuleIdsForTest,
   NgModuleRef$1,
   NgModuleFactory$1,
   createNgModule,
+  createNgModuleRef,
+  NgModuleRef2 as NgModuleRef,
+  NgModuleFactory2 as NgModuleFactory,
   createEnvironmentInjector,
   ɵɵdefineComponent,
   ɵɵdefineNgModule,
   ɵɵdefineDirective,
   ɵɵdefinePipe,
+  ɵɵControlFeature,
+  ɵɵHostDirectivesFeature,
   ɵɵInheritDefinitionFeature,
+  ɵɵtemplate,
+  ɵɵdomTemplate,
+  DeferBlockState,
+  DeferBlockBehavior,
+  TimerScheduler,
+  DEFER_BLOCK_DEPENDENCY_INTERCEPTOR,
+  DEFER_BLOCK_CONFIG,
+  renderDeferBlockState,
+  ɵɵdeferEnableTimerScheduling,
+  getAsyncClassMetadataFn,
+  setClassMetadataAsync,
   setClassMetadata,
   Console,
   isSignal,
+  isWritableSignal,
+  getDeferBlocks$1,
+  enableProfiling,
+  getTransferState,
   publishExternalGlobalUtil,
   TESTABILITY,
   TESTABILITY_GETTER,
   Testability,
+  TestabilityRegistry,
+  setTestabilityGetter,
   isPromise,
   isSubscribable,
+  APP_INITIALIZER,
   provideAppInitializer,
+  ApplicationInitStatus,
   APP_BOOTSTRAP_LISTENER,
+  isBoundToModule,
   ApplicationRef,
   promiseWithResolvers,
+  triggerResourceLoading,
+  ɵɵdefer,
+  ɵɵdeferWhen,
+  ɵɵdeferPrefetchWhen,
+  ɵɵdeferHydrateWhen,
+  ɵɵdeferHydrateNever,
+  ɵɵdeferOnIdle,
+  ɵɵdeferPrefetchOnIdle,
+  ɵɵdeferHydrateOnIdle,
+  ɵɵdeferOnImmediate,
+  ɵɵdeferPrefetchOnImmediate,
+  ɵɵdeferHydrateOnImmediate,
+  ɵɵdeferOnTimer,
+  ɵɵdeferPrefetchOnTimer,
+  ɵɵdeferHydrateOnTimer,
+  ɵɵdeferOnHover,
+  ɵɵdeferPrefetchOnHover,
+  ɵɵdeferHydrateOnHover,
+  ɵɵdeferOnInteraction,
+  ɵɵdeferPrefetchOnInteraction,
+  ɵɵdeferHydrateOnInteraction,
+  ɵɵdeferOnViewport,
+  ɵɵdeferPrefetchOnViewport,
+  ɵɵdeferHydrateOnViewport,
+  ɵɵariaProperty,
   ɵɵattribute,
+  ɵɵanimateEnter,
+  ɵɵanimateEnterListener,
+  ɵɵanimateLeave,
+  ɵɵanimateLeaveListener,
+  ɵɵcomponentInstance,
+  ɵɵconditionalCreate,
+  ɵɵconditionalBranchCreate,
+  ɵɵconditional,
+  ɵɵrepeaterTrackByIndex,
+  ɵɵrepeaterTrackByIdentity,
+  ɵɵrepeaterCreate,
+  ɵɵrepeater,
+  ɵɵproperty,
+  ɵɵelementStart,
+  ɵɵelementEnd,
   ɵɵelement,
+  ɵɵdomElementStart,
+  ɵɵdomElementEnd,
+  ɵɵdomElement,
+  ɵɵelementContainerStart,
+  ɵɵelementContainerEnd,
+  ɵɵelementContainer,
+  ɵɵdomElementContainerStart,
+  ɵɵdomElementContainerEnd,
+  ɵɵdomElementContainer,
+  ɵɵgetCurrentView,
+  ɵɵdomProperty,
+  ɵɵsyntheticHostProperty,
   registerLocaleData,
   findLocaleData,
   getLocaleCurrencyCode,
   getLocalePluralCase,
+  unregisterAllLocaleData,
   LocaleDataIndex,
+  DEFAULT_LOCALE_ID,
+  setLocaleId,
+  ɵɵi18nStart,
+  ɵɵi18nEnd,
+  ɵɵi18n,
+  ɵɵi18nAttributes,
+  ɵɵi18nExp,
+  ɵɵi18nApply,
+  ɵɵi18nPostprocess,
   ɵɵlistener,
+  ɵɵsyntheticHostListener,
+  ɵɵdomListener,
+  ɵɵnextContext,
   ɵɵprojectionDef,
   ɵɵprojection,
   ɵɵcontentQuery,
+  ɵɵviewQuery,
   ɵɵqueryRefresh,
   ɵɵloadQuery,
+  ɵɵcontentQuerySignal,
+  ɵɵviewQuerySignal,
+  ɵɵqueryAdvance,
+  ɵɵreference,
   ɵɵstyleProp,
   ɵɵclassProp,
+  ɵɵstyleMap,
   ɵɵclassMap,
+  ɵɵtext,
+  ɵɵtextInterpolate,
+  ɵɵtextInterpolate1,
+  ɵɵtextInterpolate2,
+  ɵɵtextInterpolate3,
+  ɵɵtextInterpolate4,
+  ɵɵtextInterpolate5,
+  ɵɵtextInterpolate6,
+  ɵɵtextInterpolate7,
+  ɵɵtextInterpolate8,
+  ɵɵtextInterpolateV,
+  ɵɵtwoWayProperty,
+  ɵɵtwoWayBindingSet,
+  ɵɵtwoWayListener,
+  ɵɵdeclareLet,
+  ɵɵstoreLet,
+  ɵɵreadContextLet,
+  ɵɵattachSourceLocations,
+  ɵɵinterpolate,
+  ɵɵinterpolate1,
+  ɵɵinterpolate2,
+  ɵɵinterpolate3,
+  ɵɵinterpolate4,
+  ɵɵinterpolate5,
+  ɵɵinterpolate6,
+  ɵɵinterpolate7,
+  ɵɵinterpolate8,
+  ɵɵinterpolateV,
+  ɵɵarrowFunction,
   ɵɵProvidersFeature,
+  ɵɵExternalStylesFeature,
+  ɵɵsetComponentScope,
+  ɵɵsetNgModuleScope,
+  ɵɵpureFunction0,
+  ɵɵpureFunction1,
+  ɵɵpureFunction2,
+  ɵɵpureFunction3,
+  ɵɵpureFunction4,
+  ɵɵpureFunction5,
+  ɵɵpureFunction6,
+  ɵɵpureFunction7,
+  ɵɵpureFunction8,
+  ɵɵpureFunctionV,
+  ɵɵpipe,
+  ɵɵpipeBind1,
+  ɵɵpipeBind2,
+  ɵɵpipeBind3,
+  ɵɵpipeBind4,
+  ɵɵpipeBindV,
+  ɵɵtemplateRefExtractor,
+  ɵɵgetComponentDepsFactory,
+  ɵsetClassDebugInfo,
+  ɵɵgetReplaceMetadataURL,
+  ɵɵreplaceMetadata,
+  resetJitOptions,
+  flushModuleScopingQueueAsMuchAsPossible,
+  compileNgModule,
+  compileNgModuleDefs,
+  generateStandaloneInDeclarationsError,
+  resetCompiledComponents,
+  patchComponentDefWithScope,
+  transitiveScopesFor,
+  compileComponent,
+  compileDirective,
+  compilePipe,
   Directive,
   Component,
   Pipe,
   Input,
   Output,
+  HostBinding,
   HostListener,
   NgModule,
+  ModuleWithComponentFactories,
   Compiler,
+  COMPILER_OPTIONS,
+  CompilerFactory,
+  provideZonelessChangeDetection,
+  provideZonelessChangeDetectionInternal,
   LOCALE_ID,
   DEFAULT_CURRENCY_CODE,
+  TRANSLATIONS,
+  TRANSLATIONS_FORMAT,
+  MissingTranslationStrategy,
+  DebugEventListener,
+  asNativeElements,
+  DebugNode,
+  DebugElement,
+  getDebugNode,
+  ɵINPUT_SIGNAL_BRAND_WRITE_TYPE,
+  FactoryTarget,
+  Framework,
   HostAttributeToken,
+  HOST_TAG_NAME,
+  output,
   input,
+  viewChild,
+  viewChildren,
+  contentChild,
+  contentChildren,
+  model,
+  Query,
   ContentChildren,
+  ContentChild,
+  ViewChildren,
+  ViewChild,
+  compileNgModuleFactory,
+  PROVIDED_NG_ZONE,
+  internalProvideZoneChangeDetection,
+  provideZoneChangeDetection,
+  ENABLE_ROOT_COMPONENT_BOOTSTRAP,
+  PlatformRef,
+  createPlatform,
   createPlatformFactory,
+  assertPlatform,
+  getPlatform,
+  destroyPlatform,
+  createOrReusePlatformInjector,
+  providePlatformInitializer,
+  provideCheckNoChangesConfig,
+  isDevMode,
+  enableProdMode,
   withEventReplay,
+  CLIENT_RENDER_MODE_FLAG,
   withDomHydration,
   withI18nSupport,
   withIncrementalHydration,
   provideStabilityDebugging,
+  getModuleFactory,
+  getNgModuleById,
   ChangeDetectorRef,
+  injectChangeDetectorRef,
+  ViewRef2,
+  EmbeddedViewRef,
+  DefaultIterableDiffer,
   IterableDiffers,
   KeyValueDiffers,
+  defaultIterableDiffers,
+  defaultKeyValueDiffers,
   platformCore,
   ApplicationModule,
   internalCreateApplication,
+  annotateForHydration,
   booleanAttribute,
   numberAttribute,
+  PERFORMANCE_MARK_PREFIX,
+  startMeasuring,
+  stopMeasuring,
+  enableProfiling2,
+  disableProfiling,
+  ɵassertType,
+  ɵɵngDeclareDirective,
+  ɵɵngDeclareClassMetadata,
+  ɵɵngDeclareClassMetadataAsync,
+  ɵɵngDeclareComponent,
+  ɵɵngDeclareFactory,
+  ɵɵngDeclareInjectable,
+  ɵɵngDeclareInjector,
+  ɵɵngDeclareNgModule,
+  ɵɵngDeclarePipe,
+  afterRenderEffect,
+  resourceFromSnapshots,
   createComponent,
-  reflectComponentType
+  reflectComponentType,
+  mergeApplicationConfig,
+  REQUEST,
+  RESPONSE_INIT,
+  REQUEST_CONTEXT
 };
-//# sourceMappingURL=chunk-QPIGPWJF.js.map
+//# sourceMappingURL=chunk-RREHHUC3.js.map

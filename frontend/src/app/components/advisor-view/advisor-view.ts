@@ -16,6 +16,7 @@ export class AdvisorView {
 
   loading = signal(false);
   adviceResult = signal<AgronomistAdvisorResponse | null>(null);
+  errorMessage = signal('');
 
   advisorForm = new FormGroup({
     crop: new FormControl('Traditional Tall Apple Trees (Large Canopy, 25-30 ft)', { nonNullable: true, validators: [Validators.required] }),
@@ -28,18 +29,23 @@ export class AdvisorView {
   async consultAdvisor(): Promise<void> {
     if (this.advisorForm.invalid) return;
     this.loading.set(true);
+    this.errorMessage.set('');
 
     const val = this.advisorForm.value;
-    const res = await this.sprayService.queryAgronomist({
-      crop: val.crop || 'Field Crop',
-      targetPest: val.targetPest || 'Crop Disease',
-      chemicals: val.chemicals || 'Standard formulation',
-      applicationMethod: val.applicationMethod || 'Ag Drone',
-      acreage: val.acreage || 100
-    });
-
-    this.adviceResult.set(res);
-    this.loading.set(false);
+    try {
+      const res = await this.sprayService.queryAgronomist({
+        crop: val.crop || 'Apple Orchard',
+        targetPest: val.targetPest || 'Apple Scab',
+        chemicals: val.chemicals || '',
+        applicationMethod: val.applicationMethod || 'Tractor tankey sprayer',
+        acreage: val.acreage || 1
+      });
+      this.adviceResult.set(res);
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error ? error.message : 'Agronomist service is unavailable.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   loadScenario(crop: string, pest: string, chem: string, method: string, ac: number): void {

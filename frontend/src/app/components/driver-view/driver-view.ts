@@ -154,8 +154,13 @@ export class DriverView {
     });
     if (!ok) return;
 
-    this.sprayService.updateJobStatusByDriver(job.id, 'Tankey Filling & En Route');
-    void this.alert.toast(`${job.id} marked Tankey Filling & En Route`, 'success');
+    try {
+      await this.sprayService.updateJobStatusByDriver(job.id, 'Tankey Filling & En Route');
+      void this.alert.toast(`${job.id} marked Tankey Filling & En Route`, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not update booking status.';
+      void this.alert.error('Status Update Failed', message);
+    }
   }
 
   openLogModal(job: SprayJob): void {
@@ -186,17 +191,23 @@ export class DriverView {
     });
     if (!ok) return;
 
-    this.sprayService.submitDriverLog({
-      jobId: job.id,
-      driverId: this.currentDriver().id,
-      driverName: this.currentDriver().name,
-      actualTankeysPumped: Number(val.actualTankeysPumped) || 2,
-      operatingBarPressure: Number(val.operatingBarPressure) || 34,
-      hoseLengthDeployedMeters: Number(val.hoseLengthDeployedMeters) || 200,
-      dieselConsumedLitres: Number(val.dieselConsumedLitres) || 4.0,
-      chemicalsAppliedSummary: val.chemicalsAppliedSummary || '',
-      notes: val.notes || ''
-    });
+    try {
+      await this.sprayService.submitDriverLog({
+        jobId: job.id,
+        driverId: this.currentDriver().id,
+        driverName: this.currentDriver().name,
+        actualTankeysPumped: Number(val.actualTankeysPumped) || 2,
+        operatingBarPressure: Number(val.operatingBarPressure) || 34,
+        hoseLengthDeployedMeters: Number(val.hoseLengthDeployedMeters) || 200,
+        dieselConsumedLitres: Number(val.dieselConsumedLitres) || 4.0,
+        chemicalsAppliedSummary: val.chemicalsAppliedSummary || '',
+        notes: val.notes || ''
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save spray execution log.';
+      void this.alert.error('Log Submission Failed', message);
+      return;
+    }
 
     this.selectedJobForLog.set(null);
     await this.alert.success(

@@ -115,7 +115,7 @@
                 <div class="pt-2 border-t border-slate-700/80 flex items-center justify-between text-xs text-slate-300">
                   <span>Available slots today:</span>
                   <span class="font-mono font-bold text-emerald-400">
-                    {{ sprayService.getRemainingSlotsForDate(todayDateString) }} of 4 Slots Open
+                    {{ sprayService.getRemainingSlotsForDate(todayDateString) }} of {{ sprayService.dailyBookingCapacity() }} Slots Open
                   </span>
                 </div>
 
@@ -444,14 +444,14 @@
                   <div class="space-y-0.5">
                     @if (dateInfo.isAvailable) {
                       <div class="font-bold text-emerald-900">
-                        Date Available! {{ dateInfo.remainingSlots }} of 4 Slots Open for {{ dateInfo.dateFormatted }}
+                        Date Available! {{ dateInfo.remainingSlots }} of {{ dateInfo.maxCapacity }} Slots Open for {{ dateInfo.dateFormatted }}
                       </div>
                       <p class="text-[11px] text-emerald-800">
-                        Your orchard will be assigned <strong>Daily Slot #{{ dateInfo.bookedCount + 1 }} of 4</strong>. You will receive an instant confirmation notification upon submission.
+                        Your orchard will be assigned <strong>Daily Slot #{{ dateInfo.bookedCount + 1 }} of {{ dateInfo.maxCapacity }}</strong>. You will receive an instant confirmation notification upon submission.
                       </p>
                     } @else {
                       <div class="font-bold text-rose-900">
-                        Date Fully Booked! 4 of 4 Daily Slots Reached for {{ dateInfo.dateFormatted }}
+                        Date Fully Booked! {{ dateInfo.maxCapacity }} of {{ dateInfo.maxCapacity }} Daily Slots Reached for {{ dateInfo.dateFormatted }}
                       </div>
                       <p class="text-[11px] text-rose-800">
                         Our tractor rig is at maximum daily capacity on this date. Submitting will add you to the Priority Standby list, or pick a neighboring date with open slots.
@@ -685,7 +685,7 @@
               </div>
               <div class="flex justify-between">
                 <span class="text-slate-500">Daily Rig Capacity:</span>
-                <span class="text-slate-900 font-bold">Slot #{{ job.slotNumber || 1 }} of 4</span>
+                <span class="text-slate-900 font-bold">Slot #{{ job.slotNumber || 1 }} of {{ sprayService.dailyBookingCapacity() }}</span>
               </div>
               <div class="flex justify-between">
                 <span class="text-slate-500">Area &amp; Tankeys:</span>

@@ -163,3 +163,15 @@ export async function updateBookingStatus(req: AuthenticatedRequest, res: Respon
     return res.status(500).json({ error: 'Failed to update booking status' });
   }
 }
+
+export async function deleteBooking(req: AuthenticatedRequest, res: Response) {
+  const bookingId = String(req.params['id'] || '');
+  if (!bookingId) return res.status(400).json({ error: 'Booking ID is required' });
+  try {
+    await prisma.booking.delete({ where: { id: bookingId } });
+    return res.json({ success: true, deletedId: bookingId });
+  } catch (err) {
+    console.error('Delete booking failed:', err);
+    return res.status(404).json({ error: 'Booking not found' });
+  }
+}

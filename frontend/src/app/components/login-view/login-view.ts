@@ -20,29 +20,13 @@ export class LoginView {
   errorMessage = signal('');
   showPassword = signal(false);
   isLoading = signal(false);
-  isGoogleLoading = signal(false);
 
   loginForm = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required]
   });
 
-  async onGoogleSignIn(): Promise<void> {
-    this.errorMessage.set('');
-    this.isGoogleLoading.set(true);
-    const res = await this.sprayService.loginWithGoogle();
-    this.isGoogleLoading.set(false);
-
-    if (!res.success && res.error) {
-      this.errorMessage.set(res.error);
-      void this.alert.toast(res.error, 'error');
-    } else if (res.success) {
-      const userName = this.sprayService.currentUser()?.name || 'User';
-      void this.alert.toast(`Signed in as ${userName}`, 'success');
-    }
-  }
-
-  onSubmit(): void {
+  async onSubmit(): Promise<void> {
     if (this.loginForm.invalid) return;
 
     this.errorMessage.set('');
@@ -51,7 +35,7 @@ export class LoginView {
     const email = (this.loginForm.get('email')?.value || '').trim();
     const pass = (this.loginForm.get('password')?.value || '').trim();
 
-    const res = this.sprayService.login(email, pass);
+    const res = await this.sprayService.login(email, pass);
     this.isLoading.set(false);
 
     if (!res.success && res.error) {

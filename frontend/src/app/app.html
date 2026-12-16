@@ -122,7 +122,7 @@
               <div>
                 <span class="text-slate-400 block text-[10px]">Daily Slot Status:</span>
                 @if (notif.isAvailable) {
-                  <span class="font-bold text-emerald-700">Slot #{{ notif.slotNumber }} of 4 Reserved</span>
+                  <span class="font-bold text-emerald-700">Slot #{{ notif.slotNumber }} of {{ sprayService.dailyBookingCapacity() }} Reserved</span>
                 } @else {
                   <span class="font-bold text-amber-700">Waitlist (4/4 filled)</span>
                 }

@@ -207,6 +207,7 @@ export class BookingModal {
 
   pickDate(date: string): void {
     this.selectedDate.set(date);
+    void this.sprayService.refreshDateAvailability(date);
   }
 
   close(): void {
@@ -250,29 +251,36 @@ export class BookingModal {
     this.errorMessage.set('');
     this.isSubmitting.set(true);
 
-    const res = this.sprayService.submitBookingRequest({
-      clientName: (f.clientName || '').trim(),
-      farmName: (f.farmName || '').trim(),
-      phone: (f.phone || '').trim(),
-      email: this.sprayService.currentUser()?.email || '',
-      villageName: f.villageName || 'Keller (Main Town & Tehsil HQ)',
-      targetDate: this.selectedDate(),
-      preferredTimeSlot: f.preferredTimeSlot || 'Early Morning (06:00 - 09:00)',
-      kanals,
-      appleTreeType: (f.appleTreeType as AppleTreeType) || 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
-      appleStage: 'Fruit Development (Pea to Walnut Size)' as AppleStage,
-      appleVariety: 'Red Delicious & Kulu Delicious',
-      tankeySizeLiters: Number(f.tankeySizeLiters) || 1500,
-      sprayServiceOption: this.activeSprayOption(),
-      hosePipeLengthMeters: Number(f.hosePipeLengthMeters) || 250,
-      treatmentType: (f.treatmentType as TreatmentType) || 'Apple Scab & Black Rot Protective Fungicide',
-      chemicalProduct: (f.treatmentType as string) || 'Apple Scab & Protective Fungicide',
-      paymentMethod: 'UPI / Instant Bank Pay',
-      advancePaid: this.calculatedAdvance(),
-      notes: `Direct dialog booking (${this.sprayService.getSprayOptionLabel(this.activeSprayOption())} @ ₹${this.sprayService.getPerLiterRate(this.activeSprayOption()).toFixed(2)}/L). Daily Slot requested for ${this.selectedDate()}.`
-    });
-
-    this.isSubmitting.set(false);
+    let res;
+    try {
+      res = await this.sprayService.createBookingRequest({
+        clientName: (f.clientName || '').trim(),
+        farmName: (f.farmName || '').trim(),
+        phone: (f.phone || '').trim(),
+        email: this.sprayService.currentUser()?.email || '',
+        villageName: f.villageName || 'Keller (Main Town & Tehsil HQ)',
+        targetDate: this.selectedDate(),
+        preferredTimeSlot: f.preferredTimeSlot || 'Early Morning (06:00 - 09:00)',
+        kanals,
+        appleTreeType: (f.appleTreeType as AppleTreeType) || 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+        appleStage: 'Fruit Development (Pea to Walnut Size)' as AppleStage,
+        appleVariety: 'Red Delicious & Kulu Delicious',
+        tankeySizeLiters: Number(f.tankeySizeLiters) || 1500,
+        sprayServiceOption: this.activeSprayOption(),
+        hosePipeLengthMeters: Number(f.hosePipeLengthMeters) || 250,
+        treatmentType: (f.treatmentType as TreatmentType) || 'Apple Scab & Black Rot Protective Fungicide',
+        chemicalProduct: (f.treatmentType as string) || 'Apple Scab & Protective Fungicide',
+        paymentMethod: 'UPI / Instant Bank Pay',
+        advancePaid: this.calculatedAdvance(),
+        notes: `Direct dialog booking (${this.sprayService.getSprayOptionLabel(this.activeSprayOption())}). Daily Slot requested for ${this.selectedDate()}.`
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not confirm booking. Please try again.';
+      this.errorMessage.set(message);
+      void this.alert.error('Booking Failed', message);
+    } finally {
+      this.isSubmitting.set(false);
+    }
 
     if (res && res.job) {
       this.close();

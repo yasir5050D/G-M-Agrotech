@@ -218,7 +218,7 @@ export class DispatchView {
     this.onboardSuccess.set('');
     this.isCreatingStaff.set(true);
 
-    const res = this.sprayService.adminRegisterStaff({
+    const res = await this.sprayService.adminRegisterStaff({
       name: (val.name || '').trim(),
       email: (val.email || '').trim(),
       phone: (val.phone || '').trim(),
@@ -257,7 +257,7 @@ export class DispatchView {
     });
     if (!ok) return;
 
-    const res = this.sprayService.adminDeleteUser(u.id);
+    const res = await this.sprayService.adminDeleteUser(u.id);
     if (res.success) {
       void this.alert.toast(`Removed ${u.name}`, 'info');
     } else if (res.error) {
@@ -265,7 +265,7 @@ export class DispatchView {
     }
   }
 
-  addRole(raw: string, inputEl: HTMLInputElement): void {
+  async addRole(raw: string, inputEl: HTMLInputElement): Promise<void> {
     if (this.sprayService.currentUserRole() !== 'ADMIN') {
       this.roleModalError.set('Unauthorized: Only administrators can add or manage system roles.');
       return;
@@ -275,7 +275,7 @@ export class DispatchView {
       this.roleModalError.set('Please enter a role name.');
       return;
     }
-    const res = this.sprayService.addDynamicRole(trimmed);
+    const res = await this.sprayService.addDynamicRole(trimmed);
     if (!res.success && res.error) {
       this.roleModalError.set(res.error);
       return;
@@ -520,8 +520,14 @@ export class DispatchView {
       return;
     }
 
-    this.sprayService.updateJobStatus(job.id, nextStatus);
-    void this.alert.toast(`${job.id} status set to ${nextStatus}`, 'success');
+    try {
+      await this.sprayService.updateJobStatus(job.id, nextStatus);
+      void this.alert.toast(`${job.id} status set to ${nextStatus}`, 'success');
+    } catch (error) {
+      selectEl.value = job.status;
+      const message = error instanceof Error ? error.message : 'Could not update booking status.';
+      void this.alert.error('Status Update Failed', message);
+    }
   }
 
   async deleteJob(job: SprayJob): Promise<void> {
@@ -534,8 +540,13 @@ export class DispatchView {
     });
     if (!ok) return;
 
-    this.sprayService.deleteJob(job.id);
-    void this.alert.toast(`Deleted booking ${job.id}`, 'info');
+    try {
+      await this.sprayService.deleteJob(job.id);
+      void this.alert.toast(`Deleted booking ${job.id}`, 'info');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not delete booking.';
+      void this.alert.error('Delete Failed', message);
+    }
   }
 
   openComplianceLog(job: SprayJob): void {
@@ -570,50 +581,34 @@ export class DispatchView {
     });
     if (!ok) return;
 
-    const created = this.sprayService.addJob({
-      clientName: val.clientName || 'Grower',
-      farmName: val.farmName || 'Orchard',
-      phone: val.phone || '+91 94191 00000',
-      email: '',
-      villageName: val.villageName || 'Keller (Main Town & Tehsil HQ)',
-      distanceKm: dist,
-      location: val.villageName || 'Keller (Main Town & Tehsil HQ)',
-      appleTreeType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
-      appleStage: 'Fruit Development (Pea to Walnut Size)',
-      appleVariety: 'Kulu & Red Delicious',
-      kanals,
-      acreage: acres,
-      treeCount: kanals * 25,
-      tankeySizeLiters: 1500,
-      tankeysRequired: tankeysReq,
-      hosePipeLengthMeters: 200,
-      treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
-      equipmentType: val.equipmentType || 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
-      targetDate: val.targetDate || new Date().toISOString().substring(0, 10),
-      preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
-      status: adv > 0 ? 'Advance Paid & Scheduled' : 'Booking Requested & Confirmed',
-      estimatedCost: est,
-      currency: 'INR',
-      paymentStatus: adv >= est ? 'Fully Paid in Advance (100%)' : adv > 0 ? 'Advance Deposit Paid (30%)' : 'Unpaid',
-      advanceAmountPaid: adv,
-      paymentMethod: val.paymentMethod,
-      paymentReceiptNumber: `ADV-PAY-${Math.floor(88250 + Math.random() * 9000)}`,
-      chemicalProduct: val.chemicalProduct || 'Mancozeb 75% WP + Captan',
-      dosagePer100Liters: '250g / 100L water',
-      sprayGunType: 'Dual High-Pressure Orchard Gun (35 Bar)',
-      cropType: 'Apple Orchard',
-      epaRegNumber: 'CIB-AGRI-1090',
-      applicationRateGPA: 5.0,
-      dosagePerAcre: 'Label rate',
-      nozzleType: 'Ceramic Core Orchard Tip',
-      notes: `Admin dispatch (${dist} km)`,
-      weatherSnapshot: this.currentWeather()
-    });
-
-    this.newJobModalOpen.set(false);
-    await this.alert.success(
-      'Orchard Dispatch Scheduled',
-      `Token ${created.id} created for ${created.farmName} in ${created.villageName} on ${created.targetDate}.`
-    );
+    try {
+      const created = await this.sprayService.createBookingRequest({
+        clientName: val.clientName || '',
+        farmName: val.farmName || '',
+        phone: val.phone || '',
+        email: '',
+        villageName: val.villageName || '',
+        kanals,
+        appleTreeType: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+        appleStage: 'Fruit Development (Pea to Walnut Size)',
+        appleVariety: 'Kulu & Red Delicious',
+        treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
+        tankeySizeLiters: 1500,
+        hosePipeLengthMeters: 200,
+        targetDate: val.targetDate || new Date().toISOString().substring(0, 10),
+        preferredTimeSlot: 'Early Morning (06:00 - 09:00)',
+        chemicalProduct: val.chemicalProduct || 'Mancozeb 75% WP + Captan',
+        advancePaid: adv,
+        paymentMethod: val.paymentMethod
+      });
+      this.newJobModalOpen.set(false);
+      await this.alert.success(
+        'Orchard Dispatch Scheduled',
+        `Token ${created.job.id} created for ${created.job.farmName} in ${created.job.villageName} on ${created.job.targetDate}.`
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not create dispatch.';
+      await this.alert.error('Dispatch Failed', message);
+    }
   }
 }

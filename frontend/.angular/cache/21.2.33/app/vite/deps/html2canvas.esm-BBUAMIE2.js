@@ -1,6 +1,6 @@
 import "./chunk-FDMHZOCR.js";
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/html2canvas/dist/html2canvas.esm.js
+// node_modules/html2canvas/dist/html2canvas.esm.js
 var extendStatics = function(d, b) {
   extendStatics = Object.setPrototypeOf || { __proto__: [] } instanceof Array && function(d2, b2) {
     d2.__proto__ = b2;
@@ -7783,4 +7783,4 @@ var html2canvas_esm_default = html2canvas;
 export {
   html2canvas_esm_default as default
 };
-//# sourceMappingURL=html2canvas.esm-Q7BT6XWS.js.map
+//# sourceMappingURL=html2canvas.esm-BBUAMIE2.js.map

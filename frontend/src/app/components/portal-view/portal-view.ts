@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormGroup, FormControl, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
+import { Alert } from '../../services/alert';
 import { AppleTreeType, TreatmentType, SprayJob, SprayServiceOption } from '../../models/spray.models';
 
 @Component({
@@ -14,6 +15,7 @@ import { AppleTreeType, TreatmentType, SprayJob, SprayServiceOption } from '../.
 })
 export class PortalView {
   sprayService = inject(SprayData);
+  private alert = inject(Alert);
   Math = Math;
 
   todayDateString = new Date().toISOString().substring(0, 10);
@@ -97,6 +99,7 @@ export class PortalView {
 
   pickDate(dateStr: string): void {
     this.bookingForm.patchValue({ targetDate: dateStr });
+    void this.sprayService.refreshDateAvailability(dateStr);
   }
 
   selectVillageForBooking(villageName: string): void {
@@ -104,7 +107,7 @@ export class PortalView {
     this.scrollToBooking();
   }
 
-  submitBooking(): void {
+  async submitBooking(): Promise<void> {
     if (!this.sprayService.isLoggedIn()) {
       this.sprayService.loginPromptReason.set(
         'Orchard spray bookings are restricted to registered growers. Please sign in or register to book a spray run.'
@@ -115,64 +118,72 @@ export class PortalView {
 
     if (this.bookingForm.invalid) return;
 
-    const val = this.bookingForm.value;
+    const val = this.bookingForm.getRawValue();
     const advanceAmount = this.currentAdvanceAmount();
 
-    const result = this.sprayService.submitBookingRequest({
-      clientName: val.clientName || 'Grower',
-      farmName: val.farmName || 'Orchard',
-      phone: val.phone || '(555) 000-0000',
-      email: '',
-      villageName: val.villageName || 'Central Village Apple Orchards',
-      kanals: val.kanals || 14,
-      appleTreeType: val.appleTreeType || 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
-      appleStage: 'Fruit Development (Pea to Walnut Size)',
-      appleVariety: val.appleVariety || 'Red Delicious',
-      treatmentType: val.treatmentType || 'Apple Scab & Black Rot Protective Fungicide',
-      tankeySizeLiters: val.tankeyCapacityLiters || 1500,
-      sprayServiceOption: val.sprayServiceOption || 'self_spray',
-      hosePipeLengthMeters: val.hosePipeLengthMeters || 200,
-      targetDate: val.targetDate || this.todayDateString,
-      preferredTimeSlot: val.preferredTimeSlot || 'Early Morning (06:00 - 09:00)',
-      chemicalProduct: val.chemicalProduct || 'Mancozeb / Captan Protective Fungicide',
-      advancePaid: advanceAmount,
-      paymentMethod: val.paymentMethod,
-      notes: `Orchard booking request (${this.sprayService.getSprayOptionLabel(val.sprayServiceOption || 'self_spray')}). Kanals: ${val.kanals}. Transit: ${this.selectedVillageDistance()} km.`
-    });
-
-    this.advanceReceiptJob.set(result.job);
+    try {
+      const result = await this.sprayService.createBookingRequest({
+        clientName: val.clientName,
+        farmName: val.farmName,
+        phone: val.phone,
+        email: this.sprayService.currentUser()?.email,
+        villageName: val.villageName,
+        kanals: val.kanals,
+        appleTreeType: val.appleTreeType,
+        appleStage: 'Fruit Development (Pea to Walnut Size)',
+        appleVariety: val.appleVariety,
+        treatmentType: val.treatmentType,
+        tankeySizeLiters: val.tankeyCapacityLiters,
+        sprayServiceOption: val.sprayServiceOption,
+        hosePipeLengthMeters: val.hosePipeLengthMeters,
+        targetDate: val.targetDate,
+        preferredTimeSlot: val.preferredTimeSlot,
+        chemicalProduct: val.chemicalProduct,
+        advancePaid: advanceAmount,
+        paymentMethod: val.paymentMethod,
+        notes: `Orchard booking request. Kanals: ${val.kanals}. Transit: ${this.selectedVillageDistance()} km.`
+      });
+      this.advanceReceiptJob.set(result.job);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not submit booking request.';
+      void this.alert.error('Booking Failed', message);
+    }
   }
 
-  submitReview(): void {
+  async submitReview(): Promise<void> {
     if (this.reviewForm.invalid) return;
     const v = this.reviewForm.value;
 
     const matchVil = this.sprayService.villages().find(vil => vil.name === v.villageName);
     const dist = matchVil ? matchVil.distanceKm : 1.2;
 
-    this.sprayService.addFeedback({
-      growerName: v.growerName || 'Apple Grower',
-      villageName: v.villageName || 'Central Village',
-      distanceKm: dist,
-      appleVariety: v.appleVariety || 'Red Delicious',
-      rating: 5,
-      treatmentDone: v.treatmentDone || 'Apple Scab Fungicide',
-      tankeyCount: Number(v.tankeyCount) || 3,
-      reviewText: v.reviewText || '',
-      yieldImprovementNotes: v.yieldImprovementNotes || 'High packout grade',
-      verifiedBookingId: `JOB-${Math.floor(300 + Math.random() * 900)}`
-    });
-
-    this.reviewModalOpen.set(false);
-    this.reviewForm.reset({
-      growerName: '',
-      villageName: 'Central Village Apple Orchards',
-      appleVariety: 'Red Delicious',
-      tankeyCount: 3,
-      treatmentDone: 'Apple Scab Protective Fungicide',
-      reviewText: '',
-      yieldImprovementNotes: '+25% A-grade fruit yield'
-    });
+    try {
+      await this.sprayService.addFeedback({
+        growerName: v.growerName || this.sprayService.currentUser()?.name || 'Apple Grower',
+        villageName: v.villageName || 'Central Village',
+        distanceKm: dist,
+        appleVariety: v.appleVariety || '',
+        rating: 5,
+        treatmentDone: v.treatmentDone || 'Apple Scab Fungicide',
+        tankeyCount: Number(v.tankeyCount) || 3,
+        reviewText: v.reviewText || '',
+        yieldImprovementNotes: v.yieldImprovementNotes || '',
+        verifiedBookingId: ''
+      });
+      this.reviewModalOpen.set(false);
+      this.reviewForm.reset({
+        growerName: this.sprayService.currentUser()?.name || '',
+        villageName: this.sprayService.currentUser()?.villageName || '',
+        appleVariety: '',
+        tankeyCount: 3,
+        treatmentDone: '',
+        reviewText: '',
+        yieldImprovementNotes: ''
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not submit feedback.';
+      void this.alert.error('Review Submission Failed', message);
+    }
   }
 
   printReceipt(): void {

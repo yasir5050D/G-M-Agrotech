@@ -324,7 +324,7 @@
                 <div class="flex justify-between"><span>Grower Name:</span> <strong class="text-stone-900">{{ b.clientName }}</strong></div>
                 <div class="flex justify-between"><span>Orchard Village:</span> <strong class="text-stone-900">{{ b.villageName }}</strong></div>
                 <div class="flex justify-between"><span>Scheduled Target Date:</span> <strong class="text-stone-900">{{ b.targetDate }}</strong></div>
-                <div class="flex justify-between"><span>Daily Window:</span> <strong class="text-stone-900">{{ b.preferredTimeSlot }} (Slot #{{ b.slotNumber || 1 }} of 4)</strong></div>
+                <div class="flex justify-between"><span>Daily Window:</span> <strong class="text-stone-900">{{ b.preferredTimeSlot }} (Slot #{{ b.slotNumber || 1 }} of {{ sprayService.dailyBookingCapacity() }})</strong></div>
                 <div class="flex justify-between"><span>Area &amp; Tree Density:</span> <strong class="text-stone-900">{{ b.kanals }} Kanals ({{ b.treeCount }} Trees)</strong></div>
                 <div class="flex justify-between"><span>Canopy Architecture:</span> <strong class="text-stone-900">{{ b.appleTreeType }}</strong></div>
               </div>

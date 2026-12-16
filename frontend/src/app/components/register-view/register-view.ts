@@ -24,12 +24,12 @@ export class RegisterView {
     name: ['', [Validators.required, Validators.minLength(2)]],
     email: ['', [Validators.required, Validators.email]],
     phone: ['', [Validators.required, Validators.minLength(7)]],
-    password: ['', [Validators.required, Validators.minLength(4)]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
     villageName: ['Keller (Main Town & Tehsil HQ)', Validators.required],
     farmName: ['']
   });
 
-  onSubmit(): void {
+  async onSubmit(): Promise<void> {
     if (this.growerForm.invalid) {
       this.growerForm.markAllAsTouched();
       return;
@@ -40,7 +40,7 @@ export class RegisterView {
 
     const f = this.growerForm.value;
 
-    const res = this.sprayService.registerGrower({
+    const res = await this.sprayService.registerGrower({
       name: (f.name || '').trim(),
       email: (f.email || '').trim(),
       phone: (f.phone || '').trim(),

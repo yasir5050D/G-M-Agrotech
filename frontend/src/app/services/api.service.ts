@@ -1,18 +1,20 @@
 import { Injectable, inject, signal, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import {
   SprayJob,
   DriverProfile,
   DriverSprayLog,
   GrowerNotification,
+  GrowerFeedback,
   RateCard,
   UserAccount,
   AgronomistAdvisorResponse
 } from '../models/spray.models';
 
 const STORAGE_KEY_API_URL = 'agrispray_api_base_url_v1';
+const STORAGE_KEY_AUTH_TOKEN = 'agrispray_session_token_v1';
 
 @Injectable({
   providedIn: 'root'
@@ -25,7 +27,7 @@ export class ApiService {
   apiBaseUrl = signal<string>(this.loadStoredBaseUrl());
   connectionStatus = signal<'checking' | 'connected' | 'error' | 'idle'>('idle');
   lastResponseTimeMs = signal<number | null>(null);
-  private authToken: string | null = null;
+  private authToken: string | null = this.loadStoredAuthToken();
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
@@ -35,6 +37,27 @@ export class ApiService {
 
   setAuthToken(token: string | null): void {
     this.authToken = token;
+    if (isPlatformBrowser(this.platformId)) {
+      try {
+        if (token) localStorage.setItem(STORAGE_KEY_AUTH_TOKEN, token);
+        else localStorage.removeItem(STORAGE_KEY_AUTH_TOKEN);
+      } catch (e) {
+        console.warn('Could not persist authentication token', e);
+      }
+    }
+  }
+
+  hasAuthToken(): boolean {
+    return this.authToken !== null;
+  }
+
+  private loadStoredAuthToken(): string | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
+    try {
+      return localStorage.getItem(STORAGE_KEY_AUTH_TOKEN);
+    } catch {
+      return null;
+    }
   }
 
   setBaseUrl(url: string): void {
@@ -121,6 +144,12 @@ export class ApiService {
     );
   }
 
+  getCurrentUser(): Observable<{ success: boolean; user: UserAccount }> {
+    return this.http.get<{ success: boolean; user: UserAccount }>(`${this.apiBaseUrl()}/auth/me`, {
+      headers: this.getHeaders()
+    });
+  }
+
   getRoles(): Observable<{ success: boolean; roles: string[] }> {
     return this.http.get<{ success: boolean; roles: string[] }>(`${this.apiBaseUrl()}/auth/roles`);
   }
@@ -136,6 +165,21 @@ export class ApiService {
   getUsers(): Observable<{ success: boolean; users: UserAccount[] }> {
     return this.http.get<{ success: boolean; users: UserAccount[] }>(
       `${this.apiBaseUrl()}/auth/users`,
+      { headers: this.getHeaders('ADMIN') }
+    );
+  }
+
+  createUser(payload: unknown): Observable<{ success: boolean; user: UserAccount }> {
+    return this.http.post<{ success: boolean; user: UserAccount }>(
+      `${this.apiBaseUrl()}/auth/admin-create-user`,
+      payload,
+      { headers: this.getHeaders('ADMIN') }
+    );
+  }
+
+  deleteUser(userId: string): Observable<{ success: boolean; deletedId: string }> {
+    return this.http.delete<{ success: boolean; deletedId: string }>(
+      `${this.apiBaseUrl()}/auth/users/${userId}`,
       { headers: this.getHeaders('ADMIN') }
     );
   }
@@ -167,6 +211,13 @@ export class ApiService {
       `${this.apiBaseUrl()}/bookings/${bookingId}/assign-driver`,
       { driverId },
       { headers: this.getHeaders(role) }
+    );
+  }
+
+  deleteBooking(bookingId: string): Observable<{ success: boolean; deletedId: string }> {
+    return this.http.delete<{ success: boolean; deletedId: string }>(
+      `${this.apiBaseUrl()}/bookings/${bookingId}`,
+      { headers: this.getHeaders('ADMIN') }
     );
   }
 
@@ -228,12 +279,53 @@ export class ApiService {
     );
   }
 
+  getFeedbacks(): Observable<{ success: boolean; feedbacks: GrowerFeedback[] }> {
+    return this.http.get<{ success: boolean; feedbacks: GrowerFeedback[] }>(
+      `${this.apiBaseUrl()}/inquiries/feedbacks`
+    );
+  }
+
+  getWeather(location: { village?: string; lat?: number; lon?: number }): Observable<{ success: boolean; weather: import('../models/spray.models').WeatherCondition }> {
+    let params = new HttpParams();
+    if (location.village) params = params.set('village', location.village);
+    if (location.lat !== undefined) params = params.set('lat', location.lat.toString());
+    if (location.lon !== undefined) params = params.set('lon', location.lon.toString());
+    return this.http.get<{ success: boolean; weather: import('../models/spray.models').WeatherCondition }>(
+      `${this.apiBaseUrl()}/weather`,
+      { params }
+    );
+  }
+
+  createFeedback(payload: Pick<GrowerFeedback, 'growerName' | 'villageName' | 'rating' | 'reviewText' | 'treatmentDone' | 'tankeyCount'>): Observable<{ success: boolean; feedback: GrowerFeedback }> {
+    return this.http.post<{ success: boolean; feedback: GrowerFeedback }>(
+      `${this.apiBaseUrl()}/inquiries/feedbacks`,
+      payload,
+      { headers: this.getHeaders() }
+    );
+  }
+
   // Notifications
   getNotifications(phone?: string): Observable<{ success: boolean; notifications: GrowerNotification[] }> {
     const url = phone ? `${this.apiBaseUrl()}/notifications?phone=${encodeURIComponent(phone)}` : `${this.apiBaseUrl()}/notifications`;
     return this.http.get<{ success: boolean; notifications: GrowerNotification[] }>(url, {
       headers: this.getHeaders()
     });
+  }
+
+  markNotificationRead(id: string): Observable<{ success: boolean; id: string }> {
+    return this.http.patch<{ success: boolean; id: string }>(
+      `${this.apiBaseUrl()}/notifications/${id}/read`,
+      {},
+      { headers: this.getHeaders() }
+    );
+  }
+
+  markAllNotificationsRead(): Observable<{ success: boolean }> {
+    return this.http.patch<{ success: boolean }>(
+      `${this.apiBaseUrl()}/notifications/read-all`,
+      {},
+      { headers: this.getHeaders() }
+    );
   }
 
   // AI Agronomist

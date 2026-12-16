@@ -60,7 +60,7 @@
             <div class="flex items-center justify-between">
               <div class="font-bold text-stone-900 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
                 <mat-icon class="text-emerald-700 text-sm">calendar_month</mat-icon>
-                <span>1. Select Target Spray Date (Live 4-Slot Daily Limit)</span>
+                <span>1. Select Target Spray Date (Live {{ sprayService.rateCard().maxDailyBookingsLimit || 4 }}-Slot Daily Limit)</span>
               </div>
               <span class="text-[11px] text-stone-500 hidden sm:inline">Click to choose date</span>
             </div>
@@ -83,9 +83,9 @@
                   <div class="text-xs font-mono font-bold my-0.5">
                     {{ day.date.substring(5) }}
                   </div>
-                  @if (day.bookedCount >= 4) {
+                  @if (day.bookedCount >= day.maxCapacity) {
                     <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white uppercase">
-                      0/4 Full
+                      0/{{ day.maxCapacity }} Full
                     </span>
                   } @else if (day.remainingSlots === 1) {
                     <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-stone-950 uppercase">

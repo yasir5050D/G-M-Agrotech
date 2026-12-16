@@ -1,9 +1,9 @@
 import {
   _typeof
-} from "./chunk-YEQYFEU3.js";
+} from "./chunk-WUUVWCMF.js";
 import "./chunk-FDMHZOCR.js";
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fflate/esm/browser.js
+// node_modules/fflate/esm/browser.js
 var ch2 = {};
 var wk = (function(c2, id, msg, cb) {
   var w2 = new Worker(ch2[id] || (ch2[id] = URL.createObjectURL(new Blob([
@@ -1899,7 +1899,7 @@ var mt = typeof queueMicrotask == "function" ? queueMicrotask : typeof setTimeou
   fn();
 };
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@babel/runtime/helpers/esm/iterableToArrayLimit.js
+// node_modules/@babel/runtime/helpers/esm/iterableToArrayLimit.js
 function _iterableToArrayLimit(r, t2) {
   var e = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
   if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r;
@@ -1923,14 +1923,14 @@ function _iterableToArrayLimit(r, t2) {
   }
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@babel/runtime/helpers/esm/arrayLikeToArray.js
+// node_modules/@babel/runtime/helpers/esm/arrayLikeToArray.js
 function _arrayLikeToArray(r, a2) {
   (null == a2 || a2 > r.length) && (a2 = r.length);
   for (var e = 0, n = Array(a2); e < a2; e++) n[e] = r[e];
   return n;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@babel/runtime/helpers/esm/unsupportedIterableToArray.js
+// node_modules/@babel/runtime/helpers/esm/unsupportedIterableToArray.js
 function _unsupportedIterableToArray(r, a2) {
   if (r) {
     if ("string" == typeof r) return _arrayLikeToArray(r, a2);
@@ -1939,17 +1939,17 @@ function _unsupportedIterableToArray(r, a2) {
   }
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@babel/runtime/helpers/esm/nonIterableRest.js
+// node_modules/@babel/runtime/helpers/esm/nonIterableRest.js
 function _nonIterableRest() {
   throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@babel/runtime/helpers/esm/slicedToArray.js
+// node_modules/@babel/runtime/helpers/esm/slicedToArray.js
 function _slicedToArray(r, e) {
   return _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest();
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/iobuffer/lib-esm/text.js
+// node_modules/iobuffer/lib-esm/text.js
 function decode(bytes, encoding = "utf8") {
   const decoder = new TextDecoder(encoding);
   return decoder.decode(bytes);
@@ -1959,7 +1959,7 @@ function encode(str) {
   return encoder.encode(str);
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/iobuffer/lib-esm/IOBuffer.js
+// node_modules/iobuffer/lib-esm/IOBuffer.js
 var defaultByteLength = 1024 * 8;
 var hostBigEndian = (() => {
   const array = new Uint8Array(4);
@@ -2570,7 +2570,7 @@ var IOBuffer = class _IOBuffer {
   }
 };
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/pako/dist/pako.esm.mjs
+// node_modules/pako/dist/pako.esm.mjs
 var Z_FIXED$1 = 4;
 var Z_BINARY = 0;
 var Z_TEXT = 1;
@@ -6781,7 +6781,7 @@ var { Inflate: Inflate2, inflate, inflateRaw, ungzip } = inflate_1$1;
 var Inflate_1 = Inflate2;
 var inflate_1 = inflate;
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/helpers/crc.js
+// node_modules/fast-png/lib-esm/helpers/crc.js
 var crcTable2 = [];
 for (let n = 0; n < 256; n++) {
   let c2 = n;
@@ -6813,7 +6813,7 @@ function checkCrc(buffer, crcLength, chunkName) {
   }
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/helpers/unfilter.js
+// node_modules/fast-png/lib-esm/helpers/unfilter.js
 function unfilterNone(currentLine, newLine, bytesPerLine) {
   for (let i3 = 0; i3 < bytesPerLine; i3++) {
     newLine[i3] = currentLine[i3];
@@ -6889,7 +6889,7 @@ function paethPredictor(a2, b3, c2) {
     return c2;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/helpers/applyUnfilter.js
+// node_modules/fast-png/lib-esm/helpers/applyUnfilter.js
 function applyUnfilter(filterType, currentLine, newLine, prevLine, passLineBytes, bytesPerPixel) {
   switch (filterType) {
     case 0:
@@ -6912,7 +6912,7 @@ function applyUnfilter(filterType, currentLine, newLine, prevLine, passLineBytes
   }
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/helpers/decodeInterlaceAdam7.js
+// node_modules/fast-png/lib-esm/helpers/decodeInterlaceAdam7.js
 var uint16 = new Uint16Array([255]);
 var uint8 = new Uint8Array(uint16.buffer);
 var osIsLittleEndian = uint8[0] === 255;
@@ -6979,7 +6979,7 @@ function swap16(val) {
   return (val & 255) << 8 | val >> 8 & 255;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/helpers/decodeInterlaceNull.js
+// node_modules/fast-png/lib-esm/helpers/decodeInterlaceNull.js
 var uint162 = new Uint16Array([255]);
 var uint82 = new Uint8Array(uint162.buffer);
 var osIsLittleEndian2 = uint82[0] === 255;
@@ -7034,7 +7034,7 @@ function swap162(val) {
   return (val & 255) << 8 | val >> 8 & 255;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/helpers/signature.js
+// node_modules/fast-png/lib-esm/helpers/signature.js
 var pngSignature = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
 function checkSignature(buffer) {
   if (!hasPngSignature(buffer.readBytes(pngSignature.length))) {
@@ -7053,7 +7053,7 @@ function hasPngSignature(array) {
   return true;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/helpers/text.js
+// node_modules/fast-png/lib-esm/helpers/text.js
 var textChunkName = "tEXt";
 var NULL = 0;
 var latin1Decoder = new TextDecoder("latin1");
@@ -7088,7 +7088,7 @@ function readLatin1(buffer, length) {
   return latin1Decoder.decode(buffer.readBytes(length));
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/internalTypes.js
+// node_modules/fast-png/lib-esm/internalTypes.js
 var ColorType = {
   UNKNOWN: -1,
   GREYSCALE: 0,
@@ -7120,7 +7120,7 @@ var BlendOpType = {
   OVER: 1
 };
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/PngDecoder.js
+// node_modules/fast-png/lib-esm/PngDecoder.js
 var PngDecoder = class extends IOBuffer {
   _checkCrc;
   _inflator;
@@ -7592,20 +7592,20 @@ function checkBitDepth(value) {
   return value;
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/types.js
+// node_modules/fast-png/lib-esm/types.js
 var ResolutionUnitSpecifier;
 (function(ResolutionUnitSpecifier2) {
   ResolutionUnitSpecifier2[ResolutionUnitSpecifier2["UNKNOWN"] = 0] = "UNKNOWN";
   ResolutionUnitSpecifier2[ResolutionUnitSpecifier2["METRE"] = 1] = "METRE";
 })(ResolutionUnitSpecifier || (ResolutionUnitSpecifier = {}));
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/fast-png/lib-esm/index.js
+// node_modules/fast-png/lib-esm/index.js
 function decodePng(data, options) {
   const decoder = new PngDecoder(data, options);
   return decoder.decode();
 }
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/jspdf/dist/jspdf.es.min.js
+// node_modules/jspdf/dist/jspdf.es.min.js
 var i2 = /* @__PURE__ */ (function() {
   return "undefined" != typeof window ? window : "undefined" != typeof global ? global : "undefined" != typeof self ? self : this;
 })();
@@ -13407,14 +13407,14 @@ function le() {
   }, t2.allowFsRead = void 0, t2.loadImageFile = t2.loadFile;
 })(E.API), (function(e) {
   function r() {
-    return (i2.html2canvas ? Promise.resolve(i2.html2canvas) : import("./html2canvas.esm-Q7BT6XWS.js")).catch(function(t2) {
+    return (i2.html2canvas ? Promise.resolve(i2.html2canvas) : import("./html2canvas.esm-BBUAMIE2.js")).catch(function(t2) {
       return Promise.reject(new Error("Could not load html2canvas: " + t2));
     }).then(function(t2) {
       return t2.default ? t2.default : t2;
     });
   }
   function n() {
-    return (i2.DOMPurify ? Promise.resolve(i2.DOMPurify) : import("./purify.es-NGYRJ5O6.js")).catch(function(t2) {
+    return (i2.DOMPurify ? Promise.resolve(i2.DOMPurify) : import("./purify.es-3L2R5AT4.js")).catch(function(t2) {
       return Promise.reject(new Error("Could not load dompurify: " + t2));
     }).then(function(t2) {
       return t2.default ? t2.default : t2;
@@ -14116,7 +14116,7 @@ function le() {
   var h2 = l2.getContext("2d");
   h2.fillStyle = "#fff", h2.fillRect(0, 0, l2.width, l2.height);
   var f2 = { ignoreMouse: true, ignoreAnimation: true, ignoreDimensions: true }, d2 = this;
-  return (i2.canvg ? Promise.resolve(i2.canvg) : import("./index.es-SMKVSZ5G.js")).catch(function(t3) {
+  return (i2.canvg ? Promise.resolve(i2.canvg) : import("./index.es-CWNX65TM.js")).catch(function(t3) {
     return Promise.reject(new Error("Could not load canvg: " + t3));
   }).then(function(t3) {
     return t3.default ? t3.default : t3;

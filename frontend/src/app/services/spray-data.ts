@@ -1,9 +1,7 @@
 import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
-import { FirebaseClient } from './firebase';
 import {
   SprayJob,
   TankeyCalcInputs,
@@ -45,42 +43,6 @@ const STORAGE_KEY_USER = 'agrispray_current_user_v2';
 const STORAGE_KEY_REGISTERED_USERS = 'agrispray_registered_users_v2';
 const STORAGE_KEY_DYNAMIC_ROLES = 'agrispray_dynamic_roles_v2';
 const STORAGE_KEY_ORCHARD_BLOCKS = 'agrispray_orchard_blocks_v1';
-
-export const DEFAULT_USERS: UserAccount[] = [
-  {
-    id: 'USR-ADMIN-01',
-    name: 'Haji Mohammad Ashraf (Admin)',
-    email: 'admin@agrispray.in',
-    password: 'admin123',
-    role: 'ADMIN',
-    phone: '+91 94190 88214',
-    villageName: 'Central Depot Base',
-    createdAt: '2026-01-01T00:00:00Z'
-  },
-  {
-    id: 'USR-DRV-01',
-    name: 'Bilal Ahmad Wani',
-    email: 'driver@agrispray.in',
-    password: 'driver123',
-    role: 'DRIVER',
-    phone: '+91 94190 88214',
-    driverId: 'DRV-01',
-    tractorModel: '1,500L Standard Orchard Rig',
-    trolleyNumber: 'JK-03-TR-4421 (1,500L Tankey)',
-    createdAt: '2026-01-01T00:00:00Z'
-  },
-  {
-    id: 'USR-GROWER-01',
-    name: 'Ghulam Mohammad Dar',
-    email: 'grower@orchard.in',
-    password: 'grower123',
-    role: 'GROWER',
-    phone: '+91 94191 55667',
-    villageName: 'Keller (Main Town & Tehsil HQ)',
-    farmName: 'Dar Heritage Apple Orchards',
-    createdAt: '2026-01-01T00:00:00Z'
-  }
-];
 
 export const MAX_DAILY_BOOKINGS = 4;
 
@@ -1603,13 +1565,11 @@ export const INITIAL_ORCHARD_BLOCKS: OrchardBlock[] = [
   providedIn: 'root'
 })
 export class SprayData {
-  private http = inject(HttpClient);
   private platformId = inject(PLATFORM_ID);
   api = inject(ApiService);
-  firebase = inject(FirebaseClient);
 
   // Authentication & Dynamic Roles
-  currentUser = signal<UserAccount | null>(this.loadInitialUser());
+  currentUser = signal<UserAccount | null>(null);
   isLoggedIn = computed(() => this.currentUser() !== null);
   registeredUsers = signal<UserAccount[]>(this.loadInitialRegisteredUsers());
   dynamicRoles = signal<string[]>(this.loadInitialDynamicRoles());
@@ -1621,14 +1581,14 @@ export class SprayData {
   });
 
   activeDriverId = signal<string>('DRV-01');
-  availableDrivers = signal<DriverProfile[]>(INITIAL_DRIVERS);
-  driverLogs = signal<DriverSprayLog[]>(this.loadInitialDriverLogs());
+  availableDrivers = signal<DriverProfile[]>([]);
+  driverLogs = signal<DriverSprayLog[]>([]);
   rateCard = signal<RateCard>(this.loadInitialRateCard());
 
-  jobs = signal<SprayJob[]>(this.loadInitialJobs());
-  feedbacks = signal<GrowerFeedback[]>(this.loadInitialFeedbacks());
+  jobs = signal<SprayJob[]>([]);
+  feedbacks = signal<GrowerFeedback[]>([]);
   growerRecords = signal<GrowerOrchardRecord[]>(this.loadInitialRecords());
-  notifications = signal<GrowerNotification[]>(this.loadInitialNotifications());
+  notifications = signal<GrowerNotification[]>([]);
   orchardBlocks = signal<OrchardBlock[]>(this.loadInitialOrchardBlocks());
   activeNotificationModal = signal<GrowerNotification | null>(null);
 
@@ -1638,12 +1598,259 @@ export class SprayData {
   weatherError = signal<string | null>(null);
   weatherLocation = signal<string>('Keller (Main Town & Tehsil HQ)');
   weatherLastRefreshed = signal<Date | null>(new Date());
+  private availabilityByDate = signal<Record<string, { bookedCount: number; maxCapacity: number; remainingSlots: number; isAvailable: boolean }>>({});
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
       this.fetchRealtimeWeather(this.weatherLocation());
-      void this.syncCloudRateCardOnInit();
+      void this.loadPublicBackendData();
+      void this.restoreBackendSession();
     }
+  }
+
+  private async loadPublicBackendData(): Promise<void> {
+    const [ratesResult, driversResult] = await Promise.allSettled([
+      firstValueFrom(this.api.getRateCard()),
+      firstValueFrom(this.api.getDrivers())
+    ]);
+
+    if (ratesResult.status === 'fulfilled') {
+      this.rateCard.set({ ...DEFAULT_RATE_CARD, ...ratesResult.value.rateCard });
+    }
+    if (driversResult.status === 'fulfilled') {
+      this.availableDrivers.set(driversResult.value.drivers.map((raw) => {
+        const driver = raw as unknown as Record<string, unknown>;
+        return {
+          id: String(driver['id'] || ''),
+          name: String(driver['name'] || ''),
+          phone: String(driver['phone'] || ''),
+          tractorModel: String(driver['rigLabel'] || ''),
+          trolleyNumber: String(driver['trolleyNumber'] || ''),
+          experienceYears: Number(driver['experienceYears'] || 0),
+          assignedZone: String(driver['assignedZone'] || ''),
+          status: (driver['status'] || 'AVAILABLE') as DriverProfile['status'],
+          rating: Number(driver['rating'] || 0),
+          completedJobsCount: Number(driver['completedJobsCount'] || 0)
+        };
+      }));
+    }
+    try {
+      const { feedbacks } = await firstValueFrom(this.api.getFeedbacks());
+      this.feedbacks.set(feedbacks.map((item) => this.mapBackendFeedback(item)));
+    } catch {
+      this.feedbacks.set([]);
+    }
+    void this.refreshUpcomingAvailability(14);
+  }
+
+  private async refreshUpcomingAvailability(daysCount: number): Promise<void> {
+    const base = new Date();
+    const dates = Array.from({ length: daysCount }, (_, index) => {
+      const date = new Date(base);
+      date.setDate(base.getDate() + index);
+      return date.toISOString().substring(0, 10);
+    });
+    await Promise.all(dates.map((date) => this.refreshDateAvailability(date)));
+  }
+
+  async refreshDateAvailability(date: string): Promise<void> {
+    try {
+      const response = await firstValueFrom(this.api.checkAvailability(date));
+      const availability = response.availability as Record<string, unknown>;
+      this.availabilityByDate.update((current) => ({
+        ...current,
+        [date]: {
+          bookedCount: Number(availability['bookedCount'] || 0),
+          maxCapacity: Number(availability['maxCapacity'] || this.MAX_DAILY_BOOKINGS),
+          remainingSlots: Number(availability['remainingSlots'] || 0),
+          isAvailable: Boolean(availability['isAvailable'])
+        }
+      }));
+    } catch {
+      // Keep local display fallback when the availability endpoint is unavailable.
+    }
+  }
+
+  private async restoreBackendSession(): Promise<void> {
+    if (!this.api.hasAuthToken()) return;
+    try {
+      const { user } = await firstValueFrom(this.api.getCurrentUser());
+      this.setCurrentUser(user);
+      await this.loadAuthenticatedBackendData();
+    } catch {
+      this.api.setAuthToken(null);
+      if (typeof window !== 'undefined') localStorage.removeItem(STORAGE_KEY_USER);
+    }
+  }
+
+  private async loadAuthenticatedBackendData(): Promise<void> {
+    const user = this.currentUser();
+    if (!user) return;
+
+    const requests = [
+      firstValueFrom(this.api.getBookings(user.role)),
+      firstValueFrom(this.api.getNotifications()),
+      ...(user.role === 'ADMIN' || user.role === 'DRIVER'
+        ? [firstValueFrom(this.api.getDriverLogs(user.driverId))]
+        : []),
+      ...(user.role === 'ADMIN'
+        ? [firstValueFrom(this.api.getUsers()), firstValueFrom(this.api.getRoles())]
+        : [])
+    ];
+    const results = await Promise.allSettled(requests);
+    const bookingsResult = results[0];
+    if (bookingsResult?.status === 'fulfilled') {
+      const response = bookingsResult.value as { bookings: unknown[] };
+      this.jobs.set(response.bookings.map((item) => this.mapBackendBooking(item)));
+    }
+    const notificationsResult = results[1];
+    if (notificationsResult?.status === 'fulfilled') {
+      const response = notificationsResult.value as { notifications: unknown[] };
+      this.notifications.set(response.notifications.map((item) => this.mapBackendNotification(item)));
+    }
+    let resultIndex = 2;
+    if (user.role === 'ADMIN' || user.role === 'DRIVER') {
+      const logsResult = results[resultIndex++];
+      if (logsResult?.status === 'fulfilled') {
+        const response = logsResult.value as { logs: unknown[] };
+        this.driverLogs.set(response.logs.map((item) => this.mapBackendDriverLog(item)));
+      }
+    }
+    if (user.role === 'ADMIN') {
+      const usersResult = results[resultIndex++];
+      if (usersResult?.status === 'fulfilled') {
+        this.registeredUsers.set((usersResult.value as { users: UserAccount[] }).users);
+      }
+      const rolesResult = results[resultIndex];
+      if (rolesResult?.status === 'fulfilled') {
+        this.dynamicRoles.set((rolesResult.value as { roles: string[] }).roles);
+      }
+    }
+  }
+
+  private mapBackendBooking(value: unknown): SprayJob {
+    const booking = value as Record<string, unknown>;
+    const assigned = booking['assignedDriver'] as Record<string, unknown> | null;
+    const assignedUser = assigned?.['user'] as Record<string, unknown> | undefined;
+    const statusLabels: Record<string, JobStatus> = {
+      QUOTE_PENDING: 'Quote Pending',
+      BOOKING_REQUESTED_AND_CONFIRMED: 'Booking Requested & Confirmed',
+      ADVANCE_PAID_AND_SCHEDULED: 'Advance Paid & Scheduled',
+      TANKEY_FILLING_AND_EN_ROUTE: 'Tankey Filling & En Route',
+      COMPLETED: 'Completed',
+      INVOICED_AND_FULLY_PAID: 'Invoiced & Fully Paid',
+      WAITLIST_CAPACITY_FULL: 'Waitlist (Capacity Full)'
+    };
+    const paymentLabels: Record<string, PaymentStatus> = {
+      UNPAID: 'Unpaid',
+      ADVANCE_DEPOSIT_30_PERCENT: 'Advance Deposit Paid (30%)',
+      ADVANCE_DEPOSIT_50_PERCENT: 'Advance Deposit Paid (50%)',
+      FULLY_PAID_100_PERCENT: 'Fully Paid in Advance (100%)'
+    };
+    const treeTypes: Record<string, AppleTreeType> = {
+      TRADITIONAL_TALL: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+      SEMI_DWARF: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+      HIGH_DENSITY_TRELLIS: 'High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)'
+    };
+    const kanals = Number(booking['kanals'] || 0);
+    return {
+      id: String(booking['id'] || ''),
+      clientName: String(booking['growerName'] || ''),
+      farmName: String(booking['farmName'] || ''),
+      phone: String(booking['phone'] || ''),
+      email: String(booking['email'] || ''),
+      villageName: String(booking['villageName'] || ''),
+      distanceKm: Number(booking['distanceKm'] || 0),
+      appleTreeType: treeTypes[String(booking['appleTreeType'])] || treeTypes['TRADITIONAL_TALL'],
+      appleStage: String(booking['appleStage'] || '') as AppleStage,
+      appleVariety: String(booking['appleVariety'] || ''),
+      kanals,
+      acreage: kanals / 8,
+      treeCount: Number(booking['treeCount'] || 0),
+      tankeySizeLiters: Number(booking['tankeySizeLiters'] || 1500),
+      tankeysRequired: Number(booking['tankeysRequired'] || 0),
+      sprayServiceOption: booking['sprayServiceOption'] === 'OPERATOR_SPRAY' ? 'operator_spray' : 'self_spray',
+      hosePipeLengthMeters: Number(booking['hosePipeLengthMeters'] || 0),
+      treatmentType: String(booking['treatmentType'] || '') as TreatmentType,
+      equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
+      targetDate: String(booking['targetDate'] || ''),
+      preferredTimeSlot: String(booking['preferredTimeSlot'] || ''),
+      slotNumber: Number(booking['slotNumber']) || undefined,
+      status: statusLabels[String(booking['status'])] || 'Booking Requested & Confirmed',
+      estimatedCost: Number(booking['estimatedCostInr'] || 0),
+      currency: String(booking['currency'] || 'INR'),
+      paymentStatus: paymentLabels[String(booking['paymentStatus'])] || 'Unpaid',
+      advanceAmountPaid: Number(booking['advanceAmountPaidInr'] || 0),
+      paymentMethod: booking['paymentMethod'] as SprayJob['paymentMethod'],
+      paymentReceiptNumber: String(booking['receiptNumber'] || ''),
+      assignedDriverId: String(booking['assignedDriverId'] || ''),
+      assignedDriverName: String(assignedUser?.['fullName'] || ''),
+      assignedDriverPhone: String(assignedUser?.['phone'] || ''),
+      driverNotes: String(booking['driverNotes'] || ''),
+      chemicalProduct: String(booking['chemicalProduct'] || ''),
+      dosagePer100Liters: String(booking['dosagePer100Liters'] || ''),
+      sprayGunType: String(booking['sprayGunType'] || ''),
+      notes: String(booking['growerRemarks'] || ''),
+      createdAt: String(booking['createdAt'] || '')
+    };
+  }
+
+  private mapBackendNotification(value: unknown): GrowerNotification {
+    const item = value as Record<string, unknown>;
+    const booking = this.jobs().find((job) => job.id === item['bookingId']);
+    const isAvailable = Boolean(item['isAvailable']);
+    return {
+      id: String(item['id'] || ''),
+      jobId: String(item['bookingId'] || ''),
+      growerName: String(item['recipient'] || booking?.clientName || ''),
+      phone: String(item['phone'] || ''),
+      villageName: booking?.villageName || '',
+      targetDate: String(item['targetDate'] || ''),
+      timeSlot: booking?.preferredTimeSlot || '',
+      isAvailable,
+      slotNumber: Number(item['slotNumber']) || undefined,
+      message: String(item['message'] || ''),
+      status: isAvailable ? 'Confirmed Available' : 'Waitlist (Date Full)',
+      timestamp: String(item['createdAt'] || ''),
+      read: Boolean(item['read'])
+    };
+  }
+
+  private mapBackendDriverLog(value: unknown): DriverSprayLog {
+    const item = value as Record<string, unknown>;
+    const driver = item['driver'] as Record<string, unknown> | undefined;
+    const driverUser = driver?.['user'] as Record<string, unknown> | undefined;
+    return {
+      id: String(item['id'] || ''),
+      jobId: String(item['bookingId'] || ''),
+      driverId: String(item['driverId'] || ''),
+      driverName: String(driverUser?.['fullName'] || ''),
+      actualTankeysPumped: Number(item['actualTankeysPumped'] || 0),
+      operatingBarPressure: Number(item['operatingBarPressure'] || 0),
+      hoseLengthDeployedMeters: Number(item['hoseLengthDeployedMeters'] || 0),
+      dieselConsumedLitres: Number(item['dieselConsumedLitres'] || 0),
+      chemicalsAppliedSummary: String(item['chemicalsAppliedSummary'] || ''),
+      loggedAt: String(item['completedAt'] || ''),
+      notes: String(item['notes'] || '')
+    };
+  }
+
+  private mapBackendFeedback(value: unknown): GrowerFeedback {
+    const item = value as Record<string, unknown>;
+    return {
+      id: String(item['id'] || ''),
+      growerName: String(item['growerName'] || ''),
+      villageName: String(item['villageName'] || ''),
+      rating: Number(item['rating'] || 0),
+      reviewText: String(item['reviewText'] || ''),
+      treatmentDone: String(item['treatmentDone'] || ''),
+      tankeyCount: Number(item['tankeyCount'] || 0),
+      sprayDate: String(item['createdAt'] || ''),
+      distanceKm: 0,
+      appleVariety: '',
+      yieldImprovementNotes: '',
+      verifiedBookingId: ''
+    };
   }
 
   // Global Booking Dialog State (opens on-demand instead of page redirection)
@@ -1792,154 +1999,28 @@ export class SprayData {
 
   // Role and RBAC Management
   getAllKnownUsers(): UserAccount[] {
-    const registered = this.registeredUsers();
-    return [...DEFAULT_USERS, ...registered];
+    return this.registeredUsers();
   }
 
-  login(email: string, password?: string): { success: boolean; error?: string } {
-    const list = this.getAllKnownUsers();
-    const user = list.find(u => u.email.toLowerCase() === email.toLowerCase().trim());
-    if (!user) {
-      return { success: false, error: 'No account found with this email' };
-    }
-    if (user.password && password && user.password !== password) {
-      return { success: false, error: 'Incorrect password' };
-    }
-
-    this.setCurrentUser(user);
-    if (this.bookingPrefill() && (user.role === 'GROWER' || user.role === 'ADMIN')) {
+  async login(email: string, password?: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await firstValueFrom(this.api.login({ email: email.trim(), password: password || '' }));
+      if (!response.success || !response.user || !response.token) {
+        return { success: false, error: response.error || 'The server did not create an authenticated session.' };
+      }
+      this.api.setAuthToken(response.token);
+      this.setCurrentUser(response.user);
+      await this.loadAuthenticatedBackendData();
+      if (this.bookingPrefill() && (response.user.role === 'GROWER' || response.user.role === 'ADMIN')) {
       const prefill = this.bookingPrefill();
       setTimeout(() => {
         this.openBookingModal(prefill || undefined);
       }, 50);
-    }
-    return { success: true };
-  }
-
-  async loginWithGoogle(): Promise<{ success: boolean; error?: string }> {
-    try {
-      const fbUser = await this.firebase.signInWithGoogle();
-      if (!fbUser) {
-        return { success: false, error: 'Google sign-in was cancelled.' };
-      }
-
-      const email = (fbUser.email || '').toLowerCase().trim();
-      const isBootstrappedAdmin = email === 'yasirmanzoor32@gmail.com' && fbUser.emailVerified;
-      const account: UserAccount = {
-        id: fbUser.uid,
-        name: fbUser.displayName || email.split('@')[0] || 'Orchard Grower',
-        email,
-        role: isBootstrappedAdmin ? 'ADMIN' : 'GROWER',
-        phone: fbUser.phoneNumber || '+91 94190 88214',
-        villageName: 'Keller (Main Town & Tehsil HQ)',
-        farmName: `${fbUser.displayName || 'Grower'}'s Apple Orchard`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const idToken = await this.firebase.getIdToken();
-      if (idToken) {
-        this.api.setAuthToken(idToken);
-      }
-
-      this.setCurrentUser(account);
-      void this.hydrateCloudBookings();
-
-      if (this.bookingPrefill() && (account.role === 'GROWER' || account.role === 'ADMIN')) {
-        const prefill = this.bookingPrefill();
-        setTimeout(() => {
-          this.openBookingModal(prefill || undefined);
-        }, 50);
       }
       return { success: true };
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unable to sign in with Google right now.';
-      return { success: false, error: message };
-    }
-  }
-
-  private async syncCloudRateCardOnInit(): Promise<void> {
-    try {
-      const cloudRates = await this.firebase.fetchCloudRateCard();
-      if (cloudRates && typeof cloudRates.ratePerLiterInr === 'number') {
-        this.rateCard.update((prev) => ({
-          ...prev,
-          ...cloudRates,
-          currency: 'INR',
-          currencySymbol: '₹',
-        }));
-      }
-    } catch {
-      // Fall back quietly to local default tariff when cloud rate card is not yet seeded
-    }
-  }
-
-  private async hydrateCloudBookings(): Promise<void> {
-    try {
-      const cloudDocs = await this.firebase.fetchUserBookings();
-      if (!cloudDocs.length) return;
-
-      const existingIds = new Set(this.jobs().map((j) => j.id));
-      const additions: SprayJob[] = [];
-
-      for (const raw of cloudDocs) {
-        const rec = raw as Record<string, unknown>;
-        const id = typeof rec['id'] === 'string' ? rec['id'] : '';
-        if (!id || existingIds.has(id)) continue;
-
-        const size = typeof rec['tankeySizeLiters'] === 'number' ? rec['tankeySizeLiters'] : 1500;
-        const serviceOpt: SprayServiceOption =
-          rec['sprayServiceOption'] === 'operator_spray' ? 'operator_spray' : 'self_spray';
-
-        additions.push({
-          id,
-          clientName: typeof rec['growerName'] === 'string' ? rec['growerName'] : 'Orchard Grower',
-          farmName: typeof rec['farmName'] === 'string' ? rec['farmName'] : 'Apple Orchard',
-          phone: typeof rec['phone'] === 'string' ? rec['phone'] : '+91 94190 88214',
-          email: this.currentUser()?.email || '',
-          villageName: typeof rec['villageName'] === 'string' ? rec['villageName'] : 'Keller (Main Town & Tehsil HQ)',
-          distanceKm: typeof rec['distanceKm'] === 'number' ? rec['distanceKm'] : 2,
-          appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
-          appleStage: 'Pink Bud Stage (Pre-Bloom Apple Scab Wash)',
-          appleVariety: 'Red Delicious / Gala',
-          kanals: typeof rec['kanals'] === 'number' ? rec['kanals'] : 10,
-          acreage: 1.25,
-          treeCount: typeof rec['treeCount'] === 'number' ? rec['treeCount'] : 180,
-          tankeySizeLiters: size,
-          tankeysRequired: typeof rec['tankeysRequired'] === 'number' ? rec['tankeysRequired'] : 1,
-          sprayServiceOption: serviceOpt,
-          hosePipeLengthMeters: 200,
-          treatmentType: 'Apple Scab & Black Rot Protective Fungicide',
-          equipmentType: 'Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)',
-          targetDate: typeof rec['targetDate'] === 'string' ? rec['targetDate'] : new Date().toISOString().substring(0, 10),
-          status: (typeof rec['status'] === 'string' ? rec['status'] : 'Booking Requested & Confirmed') as JobStatus,
-          estimatedCost: typeof rec['estimatedCostInr'] === 'number' ? rec['estimatedCostInr'] : 0,
-          paymentStatus: 'Unpaid',
-          advanceAmountPaid: 0,
-          chemicalProduct: typeof rec['chemicalProduct'] === 'string' ? rec['chemicalProduct'] : 'Standard Approved Mix',
-          dosagePer100Liters: '200g / 100L',
-          sprayGunType: 'High-Pressure Brass & Ceramic Orchard Lance',
-          notes: typeof rec['growerRemarks'] === 'string' ? rec['growerRemarks'] : '',
-          preferredTimeSlot: typeof rec['preferredTimeSlot'] === 'string' ? rec['preferredTimeSlot'] : 'Early Morning (06:00 - 09:00)',
-          createdAt: new Date().toISOString(),
-          currency: 'INR',
-        });
-      }
-
-      if (additions.length) {
-        this.jobs.update((prev) => [...additions, ...prev]);
-        this.persistAll();
-      }
-    } catch {
-      // Non-blocking cloud sync
-    }
-  }
-
-  quickLoginAs(role: string): void {
-    const list = this.getAllKnownUsers();
-    const target = role.toUpperCase();
-    const user = list.find(u => u.role.toUpperCase() === target) || list[0];
-    if (user) {
-      this.setCurrentUser(user);
+    } catch (error) {
+      const responseError = (error as { error?: { error?: string } }).error?.error;
+      return { success: false, error: responseError || 'Unable to sign in. Check your credentials and backend connection.' };
     }
   }
 
@@ -1969,43 +2050,33 @@ export class SprayData {
   /**
    * Public Self-Registration strictly for Apple Growers & Orchardists
    */
-  registerGrower(data: {
+  async registerGrower(data: {
     name: string;
     email: string;
     password?: string;
     phone: string;
     villageName?: string;
     farmName?: string;
-  }): { success: boolean; user?: UserAccount; error?: string } {
-    const list = this.getAllKnownUsers();
-    const existing = list.find(u => u.email.toLowerCase() === data.email.toLowerCase().trim());
-    if (existing) {
-      return { success: false, error: 'An account with this email already exists' };
+  }): Promise<{ success: boolean; user?: UserAccount; error?: string }> {
+    try {
+      const response = await firstValueFrom(this.api.register({
+        ...data,
+        name: data.name.trim(),
+        email: data.email.toLowerCase().trim(),
+        phone: data.phone.trim(),
+        password: data.password || ''
+      }));
+      if (!response.success || !response.user || !response.token) {
+        return { success: false, error: response.error || 'The server did not create an authenticated session.' };
+      }
+      this.api.setAuthToken(response.token);
+      this.setCurrentUser(response.user);
+      await this.loadAuthenticatedBackendData();
+      return { success: true, user: response.user };
+    } catch (error) {
+      const responseError = (error as { error?: { error?: string } }).error?.error;
+      return { success: false, error: responseError || 'Unable to register. Check your details and backend connection.' };
     }
-
-    const newUser: UserAccount = {
-      id: `USR-${Math.floor(1000 + Math.random() * 9000)}`,
-      name: data.name.trim(),
-      email: data.email.toLowerCase().trim(),
-      password: data.password || 'grower123',
-      role: 'GROWER',
-      phone: data.phone.trim(),
-      villageName: data.villageName || 'Keller (Main Town & Tehsil HQ)',
-      farmName: data.farmName?.trim() || `${data.name.trim()}'s Apple Orchard`,
-      createdAt: new Date().toISOString()
-    };
-
-    this.registeredUsers.update(prev => [newUser, ...prev]);
-    this.persistRegisteredUsers();
-    this.setCurrentUser(newUser);
-
-    // Sync to backend API if available
-    this.http.post('/api/auth/register', { ...data, role: 'GROWER' }).subscribe({
-      next: () => console.log('Grower registered & synced to server'),
-      error: err => console.warn('Backend grower sync fallback', err)
-    });
-
-    return { success: true, user: newUser };
   }
 
   registerUser(userData: {
@@ -2018,13 +2089,13 @@ export class SprayData {
     farmName?: string;
     tractorModel?: string;
     trolleyNumber?: string;
-  }): { success: boolean; user?: UserAccount; error?: string } {
+  }): Promise<{ success: boolean; user?: UserAccount; error?: string }> {
     const normRole = (userData.role || 'GROWER').trim().toUpperCase();
     if (normRole !== 'GROWER') {
-      return {
+      return Promise.resolve({
         success: false,
         error: 'Public self-registration is restricted to Apple Growers. Staff, driver, and supervisor accounts must be registered by a system administrator.'
-      };
+      });
     }
     return this.registerGrower(userData);
   }
@@ -2045,92 +2116,51 @@ export class SprayData {
     trolleyNumber?: string;
     tankeyCapacity?: number;
     assignedZone?: string;
-  }): { success: boolean; user?: UserAccount; error?: string } {
+  }): Promise<{ success: boolean; user?: UserAccount; error?: string }> {
     if (this.currentUserRole() !== 'ADMIN') {
-      return { success: false, error: 'Permission denied: Only administrators can onboard or register staff accounts.' };
+      return Promise.resolve({ success: false, error: 'Permission denied: Only administrators can onboard or register staff accounts.' });
     }
-
-    const list = this.getAllKnownUsers();
-    const existing = list.find(u => u.email.toLowerCase() === staffData.email.toLowerCase().trim());
-    if (existing) {
-      return { success: false, error: 'An account with this email address already exists.' };
-    }
-
     const normRole = staffData.role.trim().toUpperCase();
     if (!normRole) {
-      return { success: false, error: 'Please specify an operational role for the staff member.' };
+      return Promise.resolve({ success: false, error: 'Please specify an operational role for the staff member.' });
     }
-
-    const driverId = normRole === 'DRIVER' ? `DRV-NEW-${Math.floor(10 + Math.random() * 90)}` : undefined;
-
-    const newUser: UserAccount = {
-      id: `USR-${Math.floor(1000 + Math.random() * 9000)}`,
+    return firstValueFrom(this.api.createUser({
       name: staffData.name.trim(),
       email: staffData.email.toLowerCase().trim(),
-      password: staffData.password || 'staff123',
+      password: staffData.password || '',
       role: normRole,
       phone: staffData.phone.trim(),
-      villageName: staffData.villageName || 'Central Depot Base',
-      farmName: staffData.farmName || undefined,
-      driverId,
-      tractorModel: staffData.tractorModel || (normRole === 'DRIVER' ? '1,500L Standard Orchard Rig' : undefined),
-      trolleyNumber: staffData.trolleyNumber || (normRole === 'DRIVER' ? 'JK-03-TR-NEW' : undefined),
-      createdAt: new Date().toISOString()
-    };
-
-    // If driver, also register in availableDrivers so they can be dispatched immediately!
-    if (normRole === 'DRIVER' && driverId) {
-      const newDriver: DriverProfile = {
-        id: driverId,
-        name: staffData.name.trim(),
-        phone: staffData.phone.trim(),
-        tractorModel: staffData.tractorModel || '1,500L Standard Orchard Rig',
-        trolleyNumber: staffData.trolleyNumber || 'JK-03-TR-NEW (1,500L Tankey)',
-        experienceYears: 5,
-        assignedZone: staffData.assignedZone || 'Central Village Belt & Hill Terrace',
-        status: 'AVAILABLE',
-        rating: 5.0,
-        completedJobsCount: 0
-      };
-      this.availableDrivers.update(drivers => [newDriver, ...drivers]);
-    }
-
-    this.registeredUsers.update(prev => [newUser, ...prev]);
-    this.persistRegisteredUsers();
-
-    // Sync to backend API
-    const headers = { 'x-user-role': 'ADMIN' };
-    this.http.post('/api/auth/admin-create-user', staffData, { headers }).subscribe({
-      next: () => console.log('Staff user synced to backend'),
-      error: err => console.warn('Could not sync staff user to backend', err)
+      villageName: staffData.villageName,
+      farmName: staffData.farmName,
+      rigLabel: staffData.tractorModel,
+      trolleyNumber: staffData.trolleyNumber,
+      tankeyCapacity: staffData.tankeyCapacity,
+      assignedZone: staffData.assignedZone
+    })).then(async ({ user }) => {
+      this.registeredUsers.update((users) => [user, ...users.filter((item) => item.id !== user.id)]);
+      await this.loadPublicBackendData();
+      return { success: true, user };
+    }).catch((error: unknown) => {
+      const responseError = (error as { error?: { error?: string } }).error?.error;
+      return { success: false, error: responseError || 'Unable to create staff account.' };
     });
-
-    return { success: true, user: newUser };
   }
 
   /**
    * Administrator Remove User Account
    */
-  adminDeleteUser(userId: string): { success: boolean; error?: string } {
+  async adminDeleteUser(userId: string): Promise<{ success: boolean; error?: string }> {
     if (this.currentUserRole() !== 'ADMIN') {
       return { success: false, error: 'Permission denied: Only administrators can delete user accounts.' };
     }
-
-    const target = this.registeredUsers().find(u => u.id === userId);
-    if (!target) {
-      return { success: false, error: 'User not found or is a system default root user.' };
+    try {
+      await firstValueFrom(this.api.deleteUser(userId));
+      this.registeredUsers.update((users) => users.filter((user) => user.id !== userId));
+      return { success: true };
+    } catch (error) {
+      const responseError = (error as { error?: { error?: string } }).error?.error;
+      return { success: false, error: responseError || 'Unable to delete user account.' };
     }
-
-    this.registeredUsers.update(users => users.filter(u => u.id !== userId));
-    this.persistRegisteredUsers();
-
-    const headers = { 'x-user-role': 'ADMIN' };
-    this.http.delete(`/api/auth/users/${userId}`, { headers }).subscribe({
-      next: () => console.log('User deleted from server'),
-      error: err => console.warn('Backend user delete fallback', err)
-    });
-
-    return { success: true };
   }
 
   /**
@@ -2156,7 +2186,6 @@ export class SprayData {
   logout(): void {
     this.currentUser.set(null);
     this.api.setAuthToken(null);
-    void this.firebase.logOut().catch((err) => console.warn('Cloud sign-out skipped:', err));
     this.bookingModalOpen.set(false);
     this.bookingPrefill.set(null);
     this.loginPromptReason.set('');
@@ -2170,7 +2199,7 @@ export class SprayData {
     this.activeTab.set('home');
   }
 
-  addDynamicRole(newRole: string): { success: boolean; error?: string } {
+  async addDynamicRole(newRole: string): Promise<{ success: boolean; error?: string }> {
     if (this.currentUserRole() !== 'ADMIN') {
       return { success: false, error: 'Permission denied: Only administrators can define new system roles.' };
     }
@@ -2182,45 +2211,13 @@ export class SprayData {
       return { success: false, error: `Role '${roleClean}' already exists in the system.` };
     }
 
-    this.dynamicRoles.update(roles => {
-      const next = [...roles, roleClean];
-      this.persistDynamicRoles(next);
-      return next;
-    });
-
-    const headers = { 'x-user-role': 'ADMIN' };
-    this.http.post('/api/auth/roles', { role: roleClean }, { headers }).subscribe({
-      next: () => console.log('Dynamic role synced to server'),
-      error: err => console.warn('Could not sync role to server', err)
-    });
-
-    return { success: true };
-  }
-
-  // Role and Dynamic RBAC Management
-  setRole(role: AppRole): void {
-    const current = this.currentUser();
-    if (current) {
-      const updated: UserAccount = { ...current, role };
-      this.currentUser.set(updated);
-      if (typeof window !== 'undefined' && window.localStorage) {
-        try {
-          localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(updated));
-        } catch (e) {
-          console.warn('Could not persist user role', e);
-        }
-      }
-    } else {
-      this.quickLoginAs(role);
-    }
-
-    // Switch to relevant default tab
-    if (role === 'DRIVER') {
-      this.activeTab.set('driver-bookings');
-    } else if (role === 'ADMIN') {
-      this.activeTab.set('dispatch');
-    } else {
-      this.activeTab.set('grower-bookings');
+    try {
+      const { roles } = await firstValueFrom(this.api.createRole(roleClean));
+      this.dynamicRoles.set(roles);
+      return { success: true };
+    } catch (error) {
+      const responseError = (error as { error?: { error?: string } }).error?.error;
+      return { success: false, error: responseError || 'Unable to create role.' };
     }
   }
 
@@ -2228,24 +2225,13 @@ export class SprayData {
     this.activeDriverId.set(id);
   }
 
-  updateRateCard(newCard: RateCard): void {
-    this.rateCard.set(newCard);
-    this.persistAll();
-    if (this.firebase.user()) {
-      void this.firebase
-        .saveCloudRateCard(newCard, this.currentUser()?.name || 'Admin')
-        .catch((err) => console.warn('Cloud rate card sync skipped:', err));
-    }
-    // Also notify server via REST API
-    this.http.put('/api/rates', newCard, {
-      headers: {
-        'x-user-role': this.currentUserRole(),
-        'x-user-name': this.currentUser()?.name || 'Admin'
-      }
-    }).subscribe({
-      next: () => console.log('Rates synced to backend'),
-      error: err => console.warn('Backend rates sync error (fallback active)', err)
-    });
+  async updateRateCard(newCard: RateCard): Promise<void> {
+    const response = await firstValueFrom(this.api.updateRateCard(
+      newCard,
+      this.currentUserRole(),
+      this.currentUser()?.name || 'Admin'
+    ));
+    this.rateCard.set({ ...DEFAULT_RATE_CARD, ...response.rateCard });
   }
 
   assignDriverToJob(jobId: string, driverId: string): void {
@@ -2268,32 +2254,38 @@ export class SprayData {
     this.persistAll();
   }
 
-  updateJobStatusByDriver(jobId: string, status: JobStatus, notes?: string): void {
-    this.jobs.update(list => list.map(job => {
-      if (job.id === jobId) {
-        return {
-          ...job,
-          status,
-          driverNotes: notes || job.driverNotes,
-          paymentStatus: status === 'Completed' ? 'Fully Paid in Advance (100%)' : job.paymentStatus,
-          advanceAmountPaid: status === 'Completed' ? job.estimatedCost : job.advanceAmountPaid
-        };
-      }
-      return job;
-    }));
-    this.persistAll();
+  async updateJobStatusByDriver(jobId: string, status: JobStatus, notes?: string): Promise<void> {
+    const backendStatuses: Record<JobStatus, string> = {
+      'Quote Pending': 'QUOTE_PENDING',
+      'Booking Requested & Confirmed': 'BOOKING_REQUESTED_AND_CONFIRMED',
+      'Advance Paid & Scheduled': 'ADVANCE_PAID_AND_SCHEDULED',
+      'Tankey Filling & En Route': 'TANKEY_FILLING_AND_EN_ROUTE',
+      Completed: 'COMPLETED',
+      'Invoiced & Fully Paid': 'INVOICED_AND_FULLY_PAID',
+      'Waitlist (Capacity Full)': 'WAITLIST_CAPACITY_FULL'
+    };
+    const response = await firstValueFrom(this.api.updateBookingStatus(
+      jobId,
+      backendStatuses[status],
+      notes,
+      this.currentUserRole()
+    ));
+    const updated = this.mapBackendBooking(response.booking);
+    this.jobs.update((jobs) => jobs.map((job) => job.id === jobId ? updated : job));
   }
 
-  submitDriverLog(log: Omit<DriverSprayLog, 'id' | 'loggedAt'>): void {
-    const newLog: DriverSprayLog = {
-      ...log,
-      id: `LOG-${Math.floor(100 + Math.random() * 9000)}`,
-      loggedAt: new Date().toISOString()
-    };
-
-    this.driverLogs.update(list => [newLog, ...list]);
-    this.updateJobStatusByDriver(log.jobId, 'Completed', log.notes);
-    this.persistAll();
+  async submitDriverLog(log: Omit<DriverSprayLog, 'id' | 'loggedAt'>): Promise<void> {
+    await firstValueFrom(this.api.createDriverLog({
+      bookingId: log.jobId,
+      driverId: log.driverId,
+      actualTankeysPumped: log.actualTankeysPumped,
+      operatingBarPressure: log.operatingBarPressure,
+      hoseLengthDeployedMeters: log.hoseLengthDeployedMeters,
+      dieselConsumedLitres: log.dieselConsumedLitres,
+      chemicalsAppliedSummary: log.chemicalsAppliedSummary,
+      notes: log.notes
+    }, this.currentUserRole()));
+    await this.loadAuthenticatedBackendData();
   }
 
   updateOrchardBlockStatus(blockId: string, status: BlockSprayStatus, note?: string): void {
@@ -2372,26 +2364,7 @@ export class SprayData {
   }
 
   private determineInitialTab(): string {
-    const user = this.loadInitialUser();
-    if (!user) return 'home';
-    if (user.role === 'DRIVER') return 'driver-bookings';
-    if (user.role === 'ADMIN') return 'dispatch';
-    return 'grower-bookings';
-  }
-
-  private loadInitialUser(): UserAccount | null {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY_USER);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed && parsed.email) return parsed;
-        }
-      } catch (e) {
-        console.warn('Could not read user', e);
-      }
-    }
-    return null;
+    return 'home';
   }
 
   private loadInitialRegisteredUsers(): UserAccount[] {
@@ -2593,20 +2566,28 @@ export class SprayData {
   }
 
   getBookingsCountForDate(dateStr: string): number {
-    return this.getBookingsForDate(dateStr).length;
+    return this.availabilityByDate()[dateStr]?.bookedCount ?? this.getBookingsForDate(dateStr).length;
   }
 
   getRemainingSlotsForDate(dateStr: string): number {
-    return Math.max(0, this.MAX_DAILY_BOOKINGS - this.getBookingsCountForDate(dateStr));
+    const availability = this.availabilityByDate()[dateStr];
+    return availability?.remainingSlots ?? Math.max(0, this.dailyBookingCapacity() - this.getBookingsCountForDate(dateStr));
   }
 
   isDateAvailable(dateStr: string): boolean {
-    return this.getBookingsCountForDate(dateStr) < this.MAX_DAILY_BOOKINGS;
+    const availability = this.availabilityByDate()[dateStr];
+    return availability?.isAvailable ?? this.getBookingsCountForDate(dateStr) < this.dailyBookingCapacity();
+  }
+
+  dailyBookingCapacity(): number {
+    return this.rateCard().maxDailyBookingsLimit || this.MAX_DAILY_BOOKINGS;
   }
 
   getDateAvailability(dateStr: string): DailyDateAvailability {
     const booked = this.getBookingsForDate(dateStr);
-    const count = booked.length;
+    const availability = this.availabilityByDate()[dateStr];
+    const count = availability?.bookedCount ?? booked.length;
+    const maxCapacity = availability?.maxCapacity ?? this.dailyBookingCapacity();
     const parts = dateStr.split('-');
     const year = Number(parts[0]) || 2026;
     const month = (Number(parts[1]) || 1) - 1;
@@ -2622,9 +2603,9 @@ export class SprayData {
       dateFormatted,
       dayOfWeek,
       bookedCount: count,
-      maxCapacity: this.MAX_DAILY_BOOKINGS,
-      remainingSlots: Math.max(0, this.MAX_DAILY_BOOKINGS - count),
-      isAvailable: count < this.MAX_DAILY_BOOKINGS,
+      maxCapacity,
+      remainingSlots: availability?.remainingSlots ?? Math.max(0, maxCapacity - count),
+      isAvailable: availability?.isAvailable ?? count < maxCapacity,
       isToday: dateStr === todayStr,
       bookedJobs: booked
     };
@@ -2644,17 +2625,81 @@ export class SprayData {
 
   getNextAvailableDates(afterDateStr: string, count = 3): string[] {
     const result: string[] = [];
-    const parts = afterDateStr.split('-');
-    const base = new Date(Number(parts[0]) || 2026, (Number(parts[1]) || 1) - 1, Number(parts[2]) || 1);
-    for (let i = 1; i <= 30 && result.length < count; i++) {
-      const cur = new Date(base);
-      cur.setDate(base.getDate() + i);
-      const str = cur.toISOString().substring(0, 10);
-      if (this.isDateAvailable(str)) {
-        result.push(cur.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' }));
+    const [year, month, day] = afterDateStr.split('-').map(Number);
+    const base = new Date(year || new Date().getFullYear(), (month || 1) - 1, day || 1);
+    for (let offset = 1; offset <= 30 && result.length < count; offset++) {
+      const date = new Date(base);
+      date.setDate(base.getDate() + offset);
+      const dateString = date.toISOString().substring(0, 10);
+      const availability = this.availabilityByDate()[dateString];
+      if (availability?.isAvailable) {
+        result.push(date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' }));
       }
     }
     return result;
+  }
+
+  async createBookingRequest(data: {
+    clientName: string;
+    farmName: string;
+    phone: string;
+    email?: string;
+    villageName: string;
+    kanals: number;
+    appleTreeType: AppleTreeType;
+    appleStage: AppleStage;
+    appleVariety: string;
+    treatmentType: TreatmentType;
+    tankeySizeLiters: number;
+    sprayServiceOption?: SprayServiceOption;
+    hosePipeLengthMeters: number;
+    targetDate: string;
+    preferredTimeSlot?: string;
+    chemicalProduct: string;
+    notes?: string;
+    advancePaid?: number;
+    paymentMethod?: 'UPI / Instant Bank Pay' | 'Credit/Debit Card' | 'Cash Advance Voucher';
+  }): Promise<{ job: SprayJob; notification: GrowerNotification; isAvailable: boolean }> {
+    if (!this.isLoggedIn()) throw new Error('Sign in before creating a booking.');
+
+    const village = this.villages().find((item) => item.name === data.villageName);
+    const response = await firstValueFrom(this.api.createBooking({
+      growerName: data.clientName,
+      farmName: data.farmName,
+      phone: data.phone,
+      email: data.email || this.currentUser()?.email,
+      villageName: data.villageName,
+      distanceKm: village?.distanceKm ?? 1,
+      appleTreeType: data.appleTreeType,
+      appleStage: data.appleStage,
+      appleVariety: data.appleVariety,
+      kanals: data.kanals,
+      tankeySizeLiters: data.tankeySizeLiters,
+      sprayServiceOption: data.sprayServiceOption || 'self_spray',
+      hosePipeLengthMeters: data.hosePipeLengthMeters,
+      treatmentType: data.treatmentType,
+      targetDate: data.targetDate,
+      preferredTimeSlot: data.preferredTimeSlot,
+      chemicalProduct: data.chemicalProduct,
+      advancePaid: data.advancePaid,
+      paymentMethod: data.paymentMethod,
+      growerRemarks: data.notes
+    }));
+
+    const job = this.mapBackendBooking(response.booking);
+    this.jobs.update((jobs) => [job, ...jobs.filter((item) => item.id !== job.id)]);
+    const rawNotification = response.notification as unknown as Record<string, unknown>;
+    const notification = this.mapBackendNotification({
+      ...rawNotification,
+      recipient: data.clientName,
+      bookingId: job.id,
+      villageName: data.villageName,
+      preferredTimeSlot: data.preferredTimeSlot
+    });
+    this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
+    this.activeNotificationModal.set(notification);
+    void this.refreshDateAvailability(data.targetDate);
+    return { job, notification, isAvailable: response.isAvailable };
   }
 
   /**
@@ -2815,16 +2860,22 @@ export class SprayData {
     return { job: newJob, notification: newNotif, isAvailable };
   }
 
-  markNotificationAsRead(id: string): void {
-    this.notifications.update(prev =>
-      prev.map(n => n.id === id ? { ...n, read: true } : n)
-    );
-    this.persistAll();
+  async markNotificationAsRead(id: string): Promise<void> {
+    try {
+      await firstValueFrom(this.api.markNotificationRead(id));
+      this.notifications.update((items) => items.map((item) => item.id === id ? { ...item, read: true } : item));
+    } catch (error) {
+      console.warn('Could not update notification status', error);
+    }
   }
 
-  markAllNotificationsAsRead(): void {
-    this.notifications.update(prev => prev.map(n => ({ ...n, read: true })));
-    this.persistAll();
+  async markAllNotificationsAsRead(): Promise<void> {
+    try {
+      await firstValueFrom(this.api.markAllNotificationsRead());
+      this.notifications.update((items) => items.map((item) => ({ ...item, read: true })));
+    } catch (error) {
+      console.warn('Could not update notifications', error);
+    }
   }
 
   openNotificationModal(notif: GrowerNotification): void {
@@ -2844,82 +2895,26 @@ export class SprayData {
       : `https://api.whatsapp.com/send?text=${encoded}`;
   }
 
-  addJob(jobData: Omit<SprayJob, 'id' | 'createdAt'>): SprayJob {
-    const id = `JOB-${Math.floor(304 + Math.random() * 9000)}`;
-    const newJob: SprayJob = {
-      ...jobData,
-      id,
-      createdAt: new Date().toISOString()
-    };
-    this.jobs.update(prev => [newJob, ...prev]);
-    this.persistAll();
-    if (this.firebase.user()) {
-      void this.firebase
-        .saveBooking({
-          id: newJob.id,
-          bookingNumber: newJob.id,
-          growerName: newJob.clientName,
-          farmName: newJob.farmName,
-          phone: newJob.phone,
-          villageName: newJob.villageName,
-          tankeySizeLiters: newJob.tankeySizeLiters,
-          sprayServiceOption: newJob.sprayServiceOption === 'operator_spray' ? 'operator_spray' : 'self_spray',
-          targetDate: newJob.targetDate,
-          status: newJob.status,
-          estimatedCostInr: newJob.estimatedCost,
-          preferredTimeSlot: newJob.preferredTimeSlot,
-          treatmentType: newJob.treatmentType,
-          chemicalProduct: newJob.chemicalProduct,
-        })
-        .catch((err) => console.warn('Cloud booking sync skipped:', err));
-    }
-    return newJob;
+  updateJobStatus(id: string, status: JobStatus): Promise<void> {
+    return this.updateJobStatusByDriver(id, status);
   }
 
-  recordAdvancePayment(jobId: string, amount: number, method: 'UPI / Instant Bank Pay' | 'Credit/Debit Card' | 'Cash Advance Voucher'): void {
-    const receiptNum = `ADV-TANKEY-${Math.floor(99120 + Math.random() * 9000)}`;
-    this.jobs.update(prev =>
-      prev.map(j => {
-        if (j.id === jobId) {
-          const isFull = amount >= j.estimatedCost;
-          const status: PaymentStatus = isFull ? 'Fully Paid in Advance (100%)' : 'Advance Deposit Paid (30%)';
-          return {
-            ...j,
-            status: 'Advance Paid & Scheduled',
-            paymentStatus: status,
-            advanceAmountPaid: amount,
-            paymentMethod: method,
-            paymentReceiptNumber: receiptNum,
-            paymentTimestamp: new Date().toISOString()
-          };
-        }
-        return j;
-      })
-    );
-    this.persistAll();
+  async deleteJob(id: string): Promise<void> {
+    await firstValueFrom(this.api.deleteBooking(id));
+    this.jobs.update((jobs) => jobs.filter((job) => job.id !== id));
   }
 
-  updateJobStatus(id: string, status: JobStatus): void {
-    this.jobs.update(prev =>
-      prev.map(j => (j.id === id ? { ...j, status } : j))
-    );
-    this.persistAll();
-  }
-
-  deleteJob(id: string): void {
-    this.jobs.update(prev => prev.filter(j => j.id !== id));
-    this.persistAll();
-  }
-
-  addFeedback(feedbackData: Omit<GrowerFeedback, 'id' | 'sprayDate'>): GrowerFeedback {
-    const id = `FB-${Math.floor(604 + Math.random() * 9000)}`;
-    const newFb: GrowerFeedback = {
-      ...feedbackData,
-      id,
-      sprayDate: new Date().toISOString().substring(0, 10)
-    };
+  async addFeedback(feedbackData: Omit<GrowerFeedback, 'id' | 'sprayDate'>): Promise<GrowerFeedback> {
+    const { feedback } = await firstValueFrom(this.api.createFeedback({
+      growerName: feedbackData.growerName,
+      villageName: feedbackData.villageName,
+      rating: feedbackData.rating,
+      reviewText: feedbackData.reviewText,
+      treatmentDone: feedbackData.treatmentDone,
+      tankeyCount: feedbackData.tankeyCount
+    }));
+    const newFb = this.mapBackendFeedback(feedback);
     this.feedbacks.update(prev => [newFb, ...prev]);
-    this.persistAll();
     return newFb;
   }
 
@@ -3133,13 +3128,8 @@ export class SprayData {
     }
 
     try {
-      let params = new HttpParams();
-      if (loc) params = params.set('village', loc);
-      if (lat !== undefined) params = params.set('lat', lat.toString());
-      if (lon !== undefined) params = params.set('lon', lon.toString());
-
       const res = await firstValueFrom(
-        this.http.get<{ success: boolean; weather: WeatherCondition; message?: string }>('/api/weather', { params })
+        this.api.getWeather({ village: loc, lat, lon })
       );
 
       if (res && res.success && res.weather) {
@@ -3218,34 +3208,7 @@ export class SprayData {
     applicationMethod: string;
     acreage: number;
   }): Promise<AgronomistAdvisorResponse> {
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{ success: boolean; data: AgronomistAdvisorResponse }>(
-          '/api/agronomist-advisor',
-          params
-        )
-      );
-      if (res && res.data) return res.data;
-    } catch (e) {
-      console.warn('Backend agronomist query failed', e);
-    }
-
-    return {
-      recommendationSummary: `For Apple Orchards using Tractor Trolley Tankey Sprayer, calibrate HTP pump at 30-35 Bar. Ensure mechanical tankey agitator is running continuously while filling chemicals to prevent fungicide slurry settling.`,
-      tankMixingOrder: [
-        '1. Fill tankey 60% with clean water and engage tractor PTO to start hydraulic agitator',
-        '2. Add Water Conditioner / AMS if using village well or canal water',
-        '3. Pre-slurry Dry Formulations (Mancozeb 75% WP or Captan) in a bucket before pouring into tankey',
-        '4. Add Liquid Suspensions (SC / FL) through the tankey top basket strainer',
-        '5. Add Emulsifiable Concentrates (EC) or Horticultural Mineral Oil last, then top off water to full tankey mark'
-      ],
-      driftAndWeatherRules: 'Spray early morning (6:00 AM - 10:30 AM) when wind is under 7 MPH. Direct high-pressure gun from bottom of tree upward through the central canopy leader.',
-      reentryAndPreharvestSafety: 'Mandatory 24-hour Restricted Entry Interval (REI) for apple scab protective fungicides. Operators must wear full nitrile gloves, face shield, and chemical-resistant waterproof apron.',
-      efficacyTips: [
-        'For 25-30 ft traditional apple trees, adjust gun nozzle handle to solid jet stream to penetrate the topmost central branch forks.',
-        'Never shut off gun abruptly under 35-bar pressure without checking pressure relief valve on the HTP pump.',
-        'Ensure 200m hose pipe is not kinked over orchard stone terrace walls.'
-      ]
-    };
+    const response = await firstValueFrom(this.api.queryAgronomist(params));
+    return response.data;
   }
 }

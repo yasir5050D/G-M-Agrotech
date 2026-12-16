@@ -1,6 +1,6 @@
 import "./chunk-FDMHZOCR.js";
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/dompurify/dist/purify.es.mjs
+// node_modules/dompurify/dist/purify.es.mjs
 function _OverloadYield(e, d) {
   this.v = e, this.k = d;
 }
@@ -2174,4 +2174,4 @@ var purify_default = createDOMPurify();
 export {
   purify_default as default
 };
-//# sourceMappingURL=purify.es-NGYRJ5O6.js.map
+//# sourceMappingURL=purify.es-3L2R5AT4.js.map

@@ -1,15 +1,15 @@
 import {
   Injectable,
   setClassMetadata
-} from "./chunk-QPIGPWJF.js";
+} from "./chunk-RREHHUC3.js";
 import {
   DOCUMENT,
   InjectionToken,
   inject,
   ɵɵdefineInjectable
-} from "./chunk-LTXM4OSL.js";
+} from "./chunk-Q2475OB6.js";
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/_xhr-chunk.mjs
+// node_modules/@angular/common/fesm2022/_xhr-chunk.mjs
 function parseCookieValue(cookieStr, name) {
   name = encodeURIComponent(name);
   for (const cookie of cookieStr.split(";")) {
@@ -24,7 +24,7 @@ function parseCookieValue(cookieStr, name) {
 var XhrFactory = class {
 };
 
-// D:/Projects/G&M Agrotech/frontend/node_modules/@angular/common/fesm2022/_platform_location-chunk.mjs
+// node_modules/@angular/common/fesm2022/_platform_location-chunk.mjs
 var _DOM = null;
 function getDOM() {
   return _DOM;
@@ -150,4 +150,4 @@ export {
   LOCATION_INITIALIZED,
   BrowserPlatformLocation
 };
-//# sourceMappingURL=chunk-PYQPY3VY.js.map
+//# sourceMappingURL=chunk-X7QYSILJ.js.map
