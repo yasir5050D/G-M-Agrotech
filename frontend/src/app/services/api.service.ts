@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, PLATFORM_ID } from '@angular/core';
+import { Injectable, inject, signal, PLATFORM_ID, isDevMode } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
@@ -81,7 +81,11 @@ export class ApiService {
   }
 
   resetToDefaultUrl(): void {
-    this.setBaseUrl('/api');
+    this.setBaseUrl(this.defaultBaseUrl());
+  }
+
+  private defaultBaseUrl(): string {
+    return isDevMode() ? '/api' : 'https://g-m-agrotech-1.onrender.com/api';
   }
 
   private loadStoredBaseUrl(): string {
@@ -93,7 +97,7 @@ export class ApiService {
         console.warn('Could not read stored API URL', e);
       }
     }
-    return '/api';
+    return this.defaultBaseUrl();
   }
 
   private getHeaders(role?: string, driverId?: string, growerId?: string): HttpHeaders {
