@@ -15,6 +15,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
   styleUrl: './driver-view.css',
 })
 export class DriverView {
+  activeSection = signal<'runs' | 'logs'>('runs');
   sprayService = inject(SprayData);
   private alert = inject(Alert);
   private fb = inject(FormBuilder);

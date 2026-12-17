@@ -1,8 +1,20 @@
 .side-nav {
   width: min(18rem, 88vw);
- }
+}
 
 @media (min-width: 1024px) {
+  app-header.nav-expanded {
+    display: block;
+    width: calc(100% - 16rem);
+    margin-left: 16rem;
+  }
+
+  app-header.nav-collapsed {
+    display: block;
+    width: calc(100% - 5rem);
+    margin-left: 5rem;
+  }
+
   .side-nav.nav-expanded {
     width: 16rem;
   }

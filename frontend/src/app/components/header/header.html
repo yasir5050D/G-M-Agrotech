@@ -280,7 +280,17 @@
                 }
               </div>
 
-              <!-- User Profile & Sign Out -->
+              <button
+                type="button"
+                (click)="sideNavToggle.emit()"
+                class="p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg focus:outline-none"
+                aria-label="Toggle side navigation"
+                title="Toggle side navigation"
+              >
+                <mat-icon>menu</mat-icon>
+              </button>
+
+              <!-- User Profile & Sign Out (kept at the right edge) -->
               <div class="flex items-center gap-2 pl-2 sm:pl-3 border-l border-stone-200">
                 <!-- User Avatar Circle -->
                 <div class="w-8 h-8 rounded-full bg-stone-900 text-emerald-300 flex items-center justify-center font-bold text-xs select-none">
@@ -308,17 +318,7 @@
               </div>
             }
 
-            @if (sprayService.isLoggedIn()) {
-              <button
-                type="button"
-                (click)="sideNavToggle.emit()"
-                class="p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg focus:outline-none"
-                aria-label="Toggle side navigation"
-                title="Toggle side navigation"
-              >
-                <mat-icon>menu</mat-icon>
-              </button>
-            } @else {
+            @if (!sprayService.isLoggedIn()) {
               <button
                 type="button"
                 (click)="mobileOpen.set(!mobileOpen())"

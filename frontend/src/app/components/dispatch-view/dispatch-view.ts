@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   styleUrl: './dispatch-view.css',
 })
 export class DispatchView {
+  activeSection = signal<'overview' | 'bookings'>('overview');
   sprayService = inject(SprayData);
   private alert = inject(Alert);
   private destroyRef = inject(DestroyRef);

@@ -14,6 +14,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
   styleUrl: './subscription-view.css',
 })
 export class SubscriptionView {
+  activeSection = signal<'passes' | 'ledgers' | 'roadmap'>('passes');
   sprayService = inject(SprayData);
   private alert = inject(Alert);
 
