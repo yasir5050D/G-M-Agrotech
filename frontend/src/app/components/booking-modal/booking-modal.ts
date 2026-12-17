@@ -59,6 +59,7 @@ export class BookingModal {
 
       const user = this.sprayService.currentUser();
       const prefill = this.sprayService.bookingPrefill();
+      this.selectedOrchardId.set(prefill?.orchardId || '');
 
       if (user) {
         this.bookingForm.patchValue({
@@ -83,6 +84,18 @@ export class BookingModal {
 
       if (prefill?.targetDate) {
         this.selectedDate.set(prefill.targetDate);
+      }
+
+      if (prefill?.orchardId) {
+        const orchard = this.sprayService.orchards().find((item) => item.id === prefill.orchardId);
+        if (orchard) {
+          this.bookingForm.patchValue({
+            farmName: orchard.name,
+            villageName: orchard.villageName,
+            kanals: orchard.areaKanals,
+            appleTreeType: orchard.appleTreeType
+          });
+        }
       }
     });
 

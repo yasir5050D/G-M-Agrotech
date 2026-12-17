@@ -36,6 +36,7 @@ export class GrowerBookingsView {
   bookingsPage = signal<number>(1);
   bookingsPageSize = signal<number>(4);
   selectedJob = signal<SprayJob | null>(null);
+  expandedOrchardId = signal<string | null>(null);
   isSavingOrchard = signal(false);
   orchardError = signal('');
 
@@ -49,6 +50,18 @@ export class GrowerBookingsView {
   });
 
   myBookings = computed(() => this.sprayService.growerBookings());
+  orchardSprayJobs = computed(() => this.sprayService.orchards().map((orchard) => ({
+    orchard,
+    jobs: this.myBookings().filter((job) => job.orchardId === orchard.id)
+  })));
+
+  bookForOrchard(orchard: GrowerOrchard): void {
+    this.sprayService.openBookingModal({ orchardId: orchard.id });
+  }
+
+  activeOrchardJobCount(jobs: SprayJob[]): number {
+    return jobs.filter((job) => job.status !== 'Completed' && job.status !== 'Invoiced & Fully Paid' && job.status !== 'Cancelled').length;
+  }
 
   sprayUsageSummary = computed<SprayUsageStat[]>(() => {
     const bookings = this.myBookings();

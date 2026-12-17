@@ -1891,6 +1891,7 @@ export class SprayData {
     targetDate?: string;
     tankeySizeLiters?: number;
     sprayServiceOption?: SprayServiceOption;
+    orchardId?: string;
   } | null>(null);
   loginPromptReason = signal<string>('');
 
@@ -1899,6 +1900,7 @@ export class SprayData {
     targetDate?: string;
     tankeySizeLiters?: number;
     sprayServiceOption?: SprayServiceOption;
+    orchardId?: string;
   }): void {
     // Strictly restrict bookings to logged-in growers (no public bookings allowed)
     if (!this.isLoggedIn()) {
