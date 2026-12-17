@@ -18,6 +18,7 @@ export const createBookingSchema = z.object({
   preferredTimeSlot: z.string().trim().max(80).default('Early Morning (06:00 - 09:00)'),
   chemicalProduct: z.string().trim().min(2).max(180), advancePaid: z.number().min(0).max(500000).optional(),
   paymentMethod: z.string().trim().max(80).optional(), growerRemarks: z.string().trim().max(500).optional(),
+  orchardId: z.string().min(1).optional(),
 });
 
 export const statusUpdateSchema = z.object({ status: z.nativeEnum(JobStatus), driverNotes: z.string().trim().max(500).optional() });
@@ -35,7 +36,7 @@ export async function getAvailability(req: Request, res: Response) {
   try {
     const rateCard = await prisma.rateCard.upsert({ where: { id: 'current_rates' }, update: {}, create: { id: 'current_rates' } });
     const booked = await prisma.booking.findMany({
-      where: { targetDate: dateParam, status: { notIn: [JobStatus.COMPLETED, JobStatus.WAITLIST_CAPACITY_FULL] } },
+      where: { targetDate: dateParam, status: { notIn: [JobStatus.COMPLETED, JobStatus.WAITLIST_CAPACITY_FULL, JobStatus.CANCELLED] } },
       select: { slotNumber: true, preferredTimeSlot: true, villageName: true, status: true },
       orderBy: { slotNumber: 'asc' },
     });
@@ -71,10 +72,25 @@ export async function listBookings(req: AuthenticatedRequest, res: Response) {
 export async function createBooking(req: AuthenticatedRequest, res: Response) {
   const parsed = createBookingSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid booking payload', details: parsed.error.flatten() });
-  const data = parsed.data;
+  let data = parsed.data;
   try {
+    if (data.orchardId) {
+      const orchard = await prisma.orchard.findFirst({
+        where: { id: data.orchardId, growerUserId: req.auth!.sub },
+      });
+      if (!orchard) return res.status(404).json({ error: 'Orchard not found for this grower' });
+      data = {
+        ...data,
+        farmName: orchard.name,
+        villageName: orchard.villageName,
+        kanals: orchard.areaKanals,
+        treeCount: orchard.treeCount,
+        appleTreeType: orchard.appleTreeType,
+        appleVariety: orchard.appleVariety,
+      };
+    }
     const rateCard = await prisma.rateCard.upsert({ where: { id: 'current_rates' }, update: {}, create: { id: 'current_rates' } });
-    const bookedCount = await prisma.booking.count({ where: { targetDate: data.targetDate, status: { notIn: [JobStatus.COMPLETED, JobStatus.WAITLIST_CAPACITY_FULL] } } });
+    const bookedCount = await prisma.booking.count({ where: { targetDate: data.targetDate, status: { notIn: [JobStatus.COMPLETED, JobStatus.WAITLIST_CAPACITY_FULL, JobStatus.CANCELLED] } } });
     const maxCapacity = rateCard.maxDailyBookingsLimit || 4;
     const isAvailable = bookedCount < maxCapacity;
     const slotNumber = isAvailable ? bookedCount + 1 : null;
@@ -95,7 +111,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response) {
 
     const result = await prisma.$transaction(async (tx) => {
       const booking = await tx.booking.create({ data: {
-        bookingNumber, growerUserId: req.auth!.sub, growerName: data.growerName, farmName: data.farmName,
+        bookingNumber, growerUserId: req.auth!.sub, orchardId: data.orchardId, growerName: data.growerName, farmName: data.farmName,
         phone: data.phone, email: data.email || req.auth!.email, villageName: data.villageName, distanceKm: data.distanceKm,
         appleTreeType: mapTreeType(data.appleTreeType), appleStage: data.appleStage, appleVariety: data.appleVariety,
         kanals: data.kanals, treeCount: data.treeCount ?? Math.round(data.kanals * 20), tankeySizeLiters: data.tankeySizeLiters,
@@ -173,5 +189,40 @@ export async function deleteBooking(req: AuthenticatedRequest, res: Response) {
   } catch (err) {
     console.error('Delete booking failed:', err);
     return res.status(404).json({ error: 'Booking not found' });
+  }
+}
+
+export async function cancelGrowerBooking(req: AuthenticatedRequest, res: Response) {
+  const bookingId = String(req.params['id'] || '');
+  try {
+    const booking = await prisma.booking.findFirst({
+      where: { id: bookingId, growerUserId: req.auth!.sub },
+    });
+    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+
+    const cancellable: JobStatus[] = [
+      JobStatus.QUOTE_PENDING,
+      JobStatus.BOOKING_REQUESTED_AND_CONFIRMED,
+      JobStatus.ADVANCE_PAID_AND_SCHEDULED,
+    ];
+    if (!cancellable.includes(booking.status)) {
+      return res.status(409).json({ error: 'This spray run can no longer be cancelled online' });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const cancelled = await tx.booking.update({
+        where: { id: bookingId },
+        data: { status: JobStatus.CANCELLED },
+      });
+      await tx.notification.updateMany({
+        where: { bookingId },
+        data: { title: 'Booking Cancelled', status: 'Cancelled', message: `Booking ${booking.bookingNumber} for ${booking.targetDate} was cancelled by the grower.` },
+      });
+      return cancelled;
+    });
+    return res.json({ success: true, booking: updated });
+  } catch (err) {
+    console.error('Cancel grower booking failed:', err);
+    return res.status(500).json({ error: 'Failed to cancel booking' });
   }
 }

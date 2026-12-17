@@ -68,6 +68,78 @@
         </div>
       </div>
 
+      <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+        <div class="flex items-center justify-between gap-3 border-b border-stone-100 pb-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5">
+              <mat-icon class="text-emerald-800 text-base">park</mat-icon>
+              <span>My Orchards</span>
+            </h2>
+            <p class="text-[11px] text-stone-500 mt-0.5">Save each orchard once and select it when booking a spray run.</p>
+          </div>
+          <span class="text-xs font-mono font-bold text-stone-600">{{ sprayService.orchards().length }} saved</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <form [formGroup]="orchardForm" (ngSubmit)="addOrchard()" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label for="grower-orchard-name" class="block font-bold text-stone-700 mb-1">Orchard name *</label>
+              <input id="grower-orchard-name" formControlName="name" placeholder="North Terrace Block" class="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div>
+              <label for="grower-orchard-village" class="block font-bold text-stone-700 mb-1">Village *</label>
+              <input id="grower-orchard-village" formControlName="villageName" placeholder="Village name" class="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div>
+              <label for="grower-orchard-area" class="block font-bold text-stone-700 mb-1">Area (kanals) *</label>
+              <input id="grower-orchard-area" type="number" min="0.1" step="0.1" formControlName="areaKanals" class="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div>
+              <label for="grower-orchard-trees" class="block font-bold text-stone-700 mb-1">Tree count *</label>
+              <input id="grower-orchard-trees" type="number" min="1" step="1" formControlName="treeCount" class="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div>
+              <label for="grower-orchard-type" class="block font-bold text-stone-700 mb-1">Tree type</label>
+              <select id="grower-orchard-type" formControlName="appleTreeType" class="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white">
+                <option value="Traditional Tall Apple Trees (Large Canopy, 25-30 ft)">Traditional Tall</option>
+                <option value="Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)">Semi-Dwarf</option>
+                <option value="High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)">High-Density Trellis</option>
+              </select>
+            </div>
+            <div>
+              <label for="grower-orchard-variety" class="block font-bold text-stone-700 mb-1">Apple variety *</label>
+              <input id="grower-orchard-variety" formControlName="appleVariety" placeholder="Red Delicious" class="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white" />
+            </div>
+            <div class="sm:col-span-2 flex items-center gap-3">
+              <button type="submit" [disabled]="isSavingOrchard() || orchardForm.invalid" class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold flex items-center gap-1.5">
+                <mat-icon class="text-sm">add</mat-icon>
+                <span>{{ isSavingOrchard() ? 'Saving...' : 'Add Orchard' }}</span>
+              </button>
+              @if (orchardError()) {
+                <span class="text-[11px] text-red-700">{{ orchardError() }}</span>
+              }
+            </div>
+          </form>
+
+          <div class="divide-y divide-stone-100">
+            @for (orchard of sprayService.orchards(); track orchard.id) {
+              <div class="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="text-xs font-bold text-stone-900 truncate">{{ orchard.name }}</h3>
+                  <p class="text-[11px] text-stone-500 mt-0.5">{{ orchard.villageName }} · {{ orchard.areaKanals }} kanals · {{ orchard.treeCount }} trees</p>
+                  <p class="text-[11px] text-stone-500">{{ orchard.appleVariety }} · {{ orchard.appleTreeType }}</p>
+                </div>
+                <button type="button" (click)="removeOrchard(orchard)" [attr.aria-label]="'Remove ' + orchard.name" title="Remove orchard" class="shrink-0 p-1.5 rounded-md text-stone-500 hover:text-red-700 hover:bg-red-50">
+                  <mat-icon class="text-base">delete</mat-icon>
+                </button>
+              </div>
+            } @empty {
+              <p class="py-4 text-xs text-stone-500">No orchards saved yet. Add one to use it in a booking.</p>
+            }
+          </div>
+        </div>
+      </section>
+
       <!-- COMPACT SPRAYS USED & BOOKING COUNTS -->
       <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
@@ -224,7 +296,7 @@
                   }
                   <span
                     class="font-bold"
-                    [class]="job.status === 'Completed' || job.status === 'Invoiced & Fully Paid' ? 'text-teal-800' : job.status === 'Tankey Filling & En Route' ? 'text-amber-700' : 'text-emerald-800'"
+                    [class]="job.status === 'Completed' || job.status === 'Invoiced & Fully Paid' ? 'text-teal-800' : job.status === 'Cancelled' ? 'text-stone-500' : job.status === 'Tankey Filling & En Route' ? 'text-amber-700' : 'text-emerald-800'"
                   >
                     {{ job.status }}
                   </span>
@@ -280,6 +352,16 @@
                   <mat-icon class="text-sm">receipt_long</mat-icon>
                   <span>View Voucher</span>
                 </button>
+                @if (job.status === 'Quote Pending' || job.status === 'Booking Requested & Confirmed' || job.status === 'Advance Paid & Scheduled') {
+                  <button
+                    type="button"
+                    (click)="cancelBooking(job)"
+                    class="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-800 font-bold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <mat-icon class="text-sm">event_busy</mat-icon>
+                    <span>Cancel Spray Run</span>
+                  </button>
+                }
               </div>
 
             </div>

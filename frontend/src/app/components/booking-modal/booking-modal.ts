@@ -21,6 +21,7 @@ export class BookingModal {
 
   errorMessage = signal('');
   isSubmitting = signal(false);
+  selectedOrchardId = signal('');
 
   timeSlots = [
     { id: 1, label: 'Early Morning (06:00 - 09:00)', shortName: 'Early Morning', hours: '06:00 - 09:00' },
@@ -210,6 +211,18 @@ export class BookingModal {
     void this.sprayService.refreshDateAvailability(date);
   }
 
+  selectOrchard(id: string): void {
+    this.selectedOrchardId.set(id);
+    const orchard = this.sprayService.orchards().find((item) => item.id === id);
+    if (!orchard) return;
+    this.bookingForm.patchValue({
+      farmName: orchard.name,
+      villageName: orchard.villageName,
+      kanals: orchard.areaKanals,
+      appleTreeType: orchard.appleTreeType
+    });
+  }
+
   close(): void {
     this.sprayService.closeBookingModal();
   }
@@ -273,6 +286,7 @@ export class BookingModal {
         paymentMethod: 'UPI / Instant Bank Pay',
         advancePaid: this.calculatedAdvance(),
         notes: `Direct dialog booking (${this.sprayService.getSprayOptionLabel(this.activeSprayOption())}). Daily Slot requested for ${this.selectedDate()}.`
+        ,orchardId: this.selectedOrchardId() || undefined
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not confirm booking. Please try again.';

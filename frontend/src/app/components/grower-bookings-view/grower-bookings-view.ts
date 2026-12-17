@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
-import { SprayJob } from '../../models/spray.models';
+import { Alert } from '../../services/alert';
+import { AppleTreeType, GrowerOrchard, SprayJob } from '../../models/spray.models';
 import { PaginationBar } from '../pagination-bar/pagination-bar';
 
 interface SprayUsageStat {
@@ -20,12 +22,13 @@ interface SprayUsageStat {
 @Component({
   selector: 'app-grower-bookings-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatIconModule, PaginationBar],
+  imports: [CommonModule, ReactiveFormsModule, MatIconModule, PaginationBar],
   templateUrl: './grower-bookings-view.html',
   styleUrl: './grower-bookings-view.css',
 })
 export class GrowerBookingsView {
   sprayService = inject(SprayData);
+  private alert = inject(Alert);
 
   activeFilter = signal<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL');
   selectedSprayType = signal<string>('ALL');
@@ -33,6 +36,17 @@ export class GrowerBookingsView {
   bookingsPage = signal<number>(1);
   bookingsPageSize = signal<number>(4);
   selectedJob = signal<SprayJob | null>(null);
+  isSavingOrchard = signal(false);
+  orchardError = signal('');
+
+  orchardForm = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(2)] }),
+    villageName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    areaKanals: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(0.1)] }),
+    treeCount: new FormControl(100, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+    appleTreeType: new FormControl<AppleTreeType>('Traditional Tall Apple Trees (Large Canopy, 25-30 ft)', { nonNullable: true }),
+    appleVariety: new FormControl('Red Delicious', { nonNullable: true, validators: [Validators.required] })
+  });
 
   myBookings = computed(() => this.sprayService.growerBookings());
 
@@ -64,7 +78,7 @@ export class GrowerBookingsView {
       existing.count += 1;
       const isDone = j.status === 'Completed' || j.status === 'Invoiced & Fully Paid';
       if (isDone) existing.completedCount += 1;
-      else existing.upcomingCount += 1;
+      else if (j.status !== 'Cancelled') existing.upcomingCount += 1;
 
       const tCount = j.tankeysRequired || 1;
       const tSize = j.tankeySizeLiters || 1500;
@@ -107,7 +121,7 @@ export class GrowerBookingsView {
       const matchStatus =
         filter === 'ALL' ||
         (filter === 'COMPLETED' && isDone) ||
-        (filter === 'ACTIVE' && !isDone);
+        (filter === 'ACTIVE' && !isDone && j.status !== 'Cancelled');
       const matchSpray = sprayType === 'ALL' || j.treatmentType === sprayType;
       const matchQuery = !q ||
         j.id.toLowerCase().includes(q) ||
@@ -131,7 +145,7 @@ export class GrowerBookingsView {
   });
 
   upcomingCount = computed(() => {
-    return this.myBookings().filter(j => j.status !== 'Completed' && j.status !== 'Invoiced & Fully Paid').length;
+    return this.myBookings().filter(j => j.status !== 'Completed' && j.status !== 'Invoiced & Fully Paid' && j.status !== 'Cancelled').length;
   });
 
   completedCount = computed(() => {
@@ -153,6 +167,71 @@ export class GrowerBookingsView {
   totalPaidInr = computed(() => {
     return this.myBookings().reduce((sum, j) => sum + (j.advanceAmountPaid || 0), 0);
   });
+
+  async addOrchard(): Promise<void> {
+    if (this.orchardForm.invalid || this.isSavingOrchard()) {
+      this.orchardForm.markAllAsTouched();
+      return;
+    }
+    this.isSavingOrchard.set(true);
+    this.orchardError.set('');
+    try {
+      const orchard = await this.sprayService.createOrchard(this.orchardForm.getRawValue());
+      this.orchardForm.reset({
+        name: '',
+        villageName: this.sprayService.currentUser()?.villageName || '',
+        areaKanals: 1,
+        treeCount: 100,
+        appleTreeType: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+        appleVariety: 'Red Delicious'
+      });
+      void this.alert.toast(`${orchard.name} added to your orchards`, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save orchard.';
+      this.orchardError.set(message);
+      void this.alert.error('Orchard Not Saved', message);
+    } finally {
+      this.isSavingOrchard.set(false);
+    }
+  }
+
+  async removeOrchard(orchard: GrowerOrchard): Promise<void> {
+    const confirmed = await this.alert.confirm({
+      title: `Remove ${orchard.name}?`,
+      text: 'Existing bookings will remain in your booking history.',
+      confirmText: 'Remove Orchard',
+      cancelText: 'Keep Orchard',
+      danger: true
+    });
+    if (!confirmed) return;
+    try {
+      await this.sprayService.deleteOrchard(orchard.id);
+      void this.alert.toast(`${orchard.name} removed`, 'info');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not remove orchard.';
+      void this.alert.error('Orchard Not Removed', message);
+    }
+  }
+
+  async cancelBooking(job: SprayJob): Promise<void> {
+    const cancellable = ['Quote Pending', 'Booking Requested & Confirmed', 'Advance Paid & Scheduled'];
+    if (!cancellable.includes(job.status)) return;
+    const confirmed = await this.alert.confirm({
+      title: `Cancel spray run ${job.id}?`,
+      text: 'The booking will be removed from the active schedule. Contact the team about any advance payment refund.',
+      confirmText: 'Cancel Spray Run',
+      cancelText: 'Keep Booking',
+      danger: true
+    });
+    if (!confirmed) return;
+    try {
+      await this.sprayService.cancelGrowerBooking(job.id);
+      void this.alert.toast(`Spray run ${job.id} cancelled`, 'info');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not cancel this spray run.';
+      void this.alert.error('Booking Not Cancelled', message);
+    }
+  }
 
   setStatusFilter(filter: 'ALL' | 'ACTIVE' | 'COMPLETED'): void {
     this.activeFilter.set(filter);

@@ -27,6 +27,7 @@ import {
   RateCard,
   SprayServiceOption,
   UserAccount,
+  GrowerOrchard,
   OrchardBlock,
   OrchardBlockHistoryEntry,
   BlockSprayStatus
@@ -1586,6 +1587,7 @@ export class SprayData {
   rateCard = signal<RateCard>(this.loadInitialRateCard());
 
   jobs = signal<SprayJob[]>([]);
+  orchards = signal<GrowerOrchard[]>([]);
   feedbacks = signal<GrowerFeedback[]>([]);
   growerRecords = signal<GrowerOrchardRecord[]>(this.loadInitialRecords());
   notifications = signal<GrowerNotification[]>([]);
@@ -1695,7 +1697,8 @@ export class SprayData {
         : []),
       ...(user.role === 'ADMIN'
         ? [firstValueFrom(this.api.getUsers()), firstValueFrom(this.api.getRoles())]
-        : [])
+        : []),
+      ...(user.role === 'GROWER' ? [firstValueFrom(this.api.getOrchards())] : [])
     ];
     const results = await Promise.allSettled(requests);
     const bookingsResult = results[0];
@@ -1726,6 +1729,32 @@ export class SprayData {
         this.dynamicRoles.set((rolesResult.value as { roles: string[] }).roles);
       }
     }
+    if (user.role === 'GROWER') {
+      const orchardsResult = results[2];
+      if (orchardsResult?.status === 'fulfilled') {
+        const response = orchardsResult.value as { orchards: unknown[] };
+        this.orchards.set(response.orchards.map((orchard) => this.mapBackendOrchard(orchard)));
+      }
+    }
+  }
+
+  private mapBackendOrchard(value: unknown): GrowerOrchard {
+    const orchard = value as Record<string, unknown>;
+    const treeTypes: Record<string, AppleTreeType> = {
+      TRADITIONAL_TALL: 'Traditional Tall Apple Trees (Large Canopy, 25-30 ft)',
+      SEMI_DWARF: 'Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)',
+      HIGH_DENSITY_TRELLIS: 'High-Density Trellis Apple Orchards (Dense Rows, 8-12 ft)'
+    };
+    return {
+      id: String(orchard['id'] || ''),
+      name: String(orchard['name'] || ''),
+      villageName: String(orchard['villageName'] || ''),
+      areaKanals: Number(orchard['areaKanals'] || 0),
+      treeCount: Number(orchard['treeCount'] || 0),
+      appleTreeType: treeTypes[String(orchard['appleTreeType'])] || treeTypes['TRADITIONAL_TALL'],
+      appleVariety: String(orchard['appleVariety'] || ''),
+      createdAt: String(orchard['createdAt'] || '')
+    };
   }
 
   private mapBackendBooking(value: unknown): SprayJob {
@@ -1739,7 +1768,8 @@ export class SprayData {
       TANKEY_FILLING_AND_EN_ROUTE: 'Tankey Filling & En Route',
       COMPLETED: 'Completed',
       INVOICED_AND_FULLY_PAID: 'Invoiced & Fully Paid',
-      WAITLIST_CAPACITY_FULL: 'Waitlist (Capacity Full)'
+      WAITLIST_CAPACITY_FULL: 'Waitlist (Capacity Full)',
+      CANCELLED: 'Cancelled'
     };
     const paymentLabels: Record<string, PaymentStatus> = {
       UNPAID: 'Unpaid',
@@ -1755,6 +1785,7 @@ export class SprayData {
     const kanals = Number(booking['kanals'] || 0);
     return {
       id: String(booking['id'] || ''),
+      orchardId: String(booking['orchardId'] || '') || undefined,
       clientName: String(booking['growerName'] || ''),
       farmName: String(booking['farmName'] || ''),
       phone: String(booking['phone'] || ''),
@@ -1951,7 +1982,7 @@ export class SprayData {
 
   // Computed metrics
   totalScheduledKanals = computed(() => {
-    return this.jobs().reduce((acc, job) => acc + (job.status !== 'Completed' && job.status !== 'Waitlist (Capacity Full)' ? job.kanals : 0), 0);
+    return this.jobs().reduce((acc, job) => acc + (job.status !== 'Completed' && job.status !== 'Waitlist (Capacity Full)' && job.status !== 'Cancelled' ? job.kanals : 0), 0);
   });
 
   totalScheduledAcres = computed(() => {
@@ -1959,7 +1990,7 @@ export class SprayData {
   });
 
   totalScheduledTankeys = computed(() => {
-    return this.jobs().reduce((acc, job) => acc + (job.status !== 'Completed' && job.status !== 'Waitlist (Capacity Full)' ? job.tankeysRequired : 0), 0);
+    return this.jobs().reduce((acc, job) => acc + (job.status !== 'Completed' && job.status !== 'Waitlist (Capacity Full)' && job.status !== 'Cancelled' ? job.tankeysRequired : 0), 0);
   });
 
   totalCompletedJobs = computed(() => {
@@ -2262,7 +2293,8 @@ export class SprayData {
       'Tankey Filling & En Route': 'TANKEY_FILLING_AND_EN_ROUTE',
       Completed: 'COMPLETED',
       'Invoiced & Fully Paid': 'INVOICED_AND_FULLY_PAID',
-      'Waitlist (Capacity Full)': 'WAITLIST_CAPACITY_FULL'
+      'Waitlist (Capacity Full)': 'WAITLIST_CAPACITY_FULL',
+      Cancelled: 'CANCELLED'
     };
     const response = await firstValueFrom(this.api.updateBookingStatus(
       jobId,
@@ -2561,7 +2593,8 @@ export class SprayData {
     return this.jobs().filter(j =>
       j.targetDate === dateStr &&
       j.status !== 'Completed' &&
-      j.status !== 'Waitlist (Capacity Full)'
+      j.status !== 'Waitlist (Capacity Full)' &&
+      j.status !== 'Cancelled'
     );
   }
 
@@ -2659,6 +2692,7 @@ export class SprayData {
     notes?: string;
     advancePaid?: number;
     paymentMethod?: 'UPI / Instant Bank Pay' | 'Credit/Debit Card' | 'Cash Advance Voucher';
+    orchardId?: string;
   }): Promise<{ job: SprayJob; notification: GrowerNotification; isAvailable: boolean }> {
     if (!this.isLoggedIn()) throw new Error('Sign in before creating a booking.');
 
@@ -2683,7 +2717,8 @@ export class SprayData {
       chemicalProduct: data.chemicalProduct,
       advancePaid: data.advancePaid,
       paymentMethod: data.paymentMethod,
-      growerRemarks: data.notes
+      growerRemarks: data.notes,
+      orchardId: data.orchardId
     }));
 
     const job = this.mapBackendBooking(response.booking);
@@ -2700,6 +2735,18 @@ export class SprayData {
     this.activeNotificationModal.set(notification);
     void this.refreshDateAvailability(data.targetDate);
     return { job, notification, isAvailable: response.isAvailable };
+  }
+
+  async createOrchard(data: Omit<GrowerOrchard, 'id' | 'createdAt'>): Promise<GrowerOrchard> {
+    const { orchard } = await firstValueFrom(this.api.createOrchard(data));
+    const created = this.mapBackendOrchard(orchard);
+    this.orchards.update((orchards) => [created, ...orchards]);
+    return created;
+  }
+
+  async deleteOrchard(id: string): Promise<void> {
+    await firstValueFrom(this.api.deleteOrchard(id));
+    this.orchards.update((orchards) => orchards.filter((orchard) => orchard.id !== id));
   }
 
   /**
@@ -2902,6 +2949,13 @@ export class SprayData {
   async deleteJob(id: string): Promise<void> {
     await firstValueFrom(this.api.deleteBooking(id));
     this.jobs.update((jobs) => jobs.filter((job) => job.id !== id));
+  }
+
+  async cancelGrowerBooking(id: string): Promise<void> {
+    const response = await firstValueFrom(this.api.cancelGrowerBooking(id));
+    const booking = this.mapBackendBooking(response.booking);
+    this.jobs.update((jobs) => jobs.map((job) => job.id === id ? booking : job));
+    void this.refreshDateAvailability(booking.targetDate);
   }
 
   async addFeedback(feedbackData: Omit<GrowerFeedback, 'id' | 'sprayDate'>): Promise<GrowerFeedback> {

@@ -8,6 +8,7 @@ import {
   DriverSprayLog,
   GrowerNotification,
   GrowerFeedback,
+  GrowerOrchard,
   RateCard,
   UserAccount,
   AgronomistAdvisorResponse
@@ -173,6 +174,28 @@ export class ApiService {
     );
   }
 
+  getOrchards(): Observable<{ success: boolean; orchards: GrowerOrchard[] }> {
+    return this.http.get<{ success: boolean; orchards: GrowerOrchard[] }>(
+      `${this.apiBaseUrl()}/orchards`,
+      { headers: this.getHeaders('GROWER') }
+    );
+  }
+
+  createOrchard(payload: Omit<GrowerOrchard, 'id' | 'createdAt'>): Observable<{ success: boolean; orchard: GrowerOrchard }> {
+    return this.http.post<{ success: boolean; orchard: GrowerOrchard }>(
+      `${this.apiBaseUrl()}/orchards`,
+      payload,
+      { headers: this.getHeaders('GROWER') }
+    );
+  }
+
+  deleteOrchard(id: string): Observable<{ success: boolean; deletedId: string }> {
+    return this.http.delete<{ success: boolean; deletedId: string }>(
+      `${this.apiBaseUrl()}/orchards/${id}`,
+      { headers: this.getHeaders('GROWER') }
+    );
+  }
+
   createUser(payload: unknown): Observable<{ success: boolean; user: UserAccount }> {
     return this.http.post<{ success: boolean; user: UserAccount }>(
       `${this.apiBaseUrl()}/auth/admin-create-user`,
@@ -222,6 +245,14 @@ export class ApiService {
     return this.http.delete<{ success: boolean; deletedId: string }>(
       `${this.apiBaseUrl()}/bookings/${bookingId}`,
       { headers: this.getHeaders('ADMIN') }
+    );
+  }
+
+  cancelGrowerBooking(bookingId: string): Observable<{ success: boolean; booking: unknown }> {
+    return this.http.patch<{ success: boolean; booking: unknown }>(
+      `${this.apiBaseUrl()}/bookings/${bookingId}/cancel`,
+      {},
+      { headers: this.getHeaders('GROWER') }
     );
   }
 

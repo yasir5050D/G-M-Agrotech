@@ -8,6 +8,7 @@ import { notificationsRouter } from './routes/notifications.routes.js';
 import { inquiriesRouter } from './routes/inquiries.routes.js';
 import { weatherRouter } from './routes/weather.routes.js';
 import { advisorRouter } from './routes/advisor.routes.js';
+import { orchardsRouter } from './routes/orchards.routes.js';
 
 export const apiRouter = Router();
 
@@ -24,3 +25,4 @@ apiRouter.use('/notifications', notificationsRouter);
 apiRouter.use('/inquiries', inquiriesRouter);
 apiRouter.use('/weather', weatherRouter);
 apiRouter.use('/agronomist-advisor', advisorRouter);
+apiRouter.use('/orchards', orchardsRouter);

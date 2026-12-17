@@ -39,6 +39,17 @@ export interface UserAccount {
   createdAt: string;
 }
 
+export interface GrowerOrchard {
+  id: string;
+  name: string;
+  villageName: string;
+  areaKanals: number;
+  treeCount: number;
+  appleTreeType: AppleTreeType;
+  appleVariety: string;
+  createdAt: string;
+}
+
 export interface DriverProfile {
   id: string;
   name: string;
@@ -100,7 +111,8 @@ export type JobStatus =
   | 'Tankey Filling & En Route'
   | 'Completed'
   | 'Invoiced & Fully Paid'
-  | 'Waitlist (Capacity Full)';
+  | 'Waitlist (Capacity Full)'
+  | 'Cancelled';
 
 export type PaymentStatus =
   | 'Unpaid'
@@ -139,6 +151,7 @@ export interface VillageLocation {
 
 export interface SprayJob {
   id: string;
+  orchardId?: string;
   clientName: string;
   farmName: string;
   phone: string;
