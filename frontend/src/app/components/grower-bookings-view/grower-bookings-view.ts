@@ -37,6 +37,12 @@ export class GrowerBookingsView {
   bookingsPageSize = signal<number>(4);
   selectedJob = signal<SprayJob | null>(null);
   expandedOrchardId = signal<string | null>(null);
+  orchardsPage = signal(1);
+  orchardsPageSize = signal(4);
+  sprayStatsPage = signal(1);
+  sprayStatsPageSize = signal(6);
+  orchardHistoryPage = signal(1);
+  orchardHistoryPageSize = signal(5);
   isSavingOrchard = signal(false);
   orchardError = signal('');
 
@@ -54,9 +60,46 @@ export class GrowerBookingsView {
     orchard,
     jobs: this.myBookings().filter((job) => job.orchardId === orchard.id)
   })));
+  paginatedOrchards = computed(() => {
+    const start = (this.orchardsPage() - 1) * this.orchardsPageSize();
+    return this.sprayService.orchards().slice(start, start + this.orchardsPageSize());
+  });
+  paginatedOrchardSprayJobs = computed(() => {
+    const start = (this.orchardsPage() - 1) * this.orchardsPageSize();
+    return this.orchardSprayJobs().slice(start, start + this.orchardsPageSize());
+  });
+  paginatedSprayUsageSummary = computed(() => {
+    const start = (this.sprayStatsPage() - 1) * this.sprayStatsPageSize();
+    return this.sprayUsageSummary().slice(start, start + this.sprayStatsPageSize());
+  });
 
   bookForOrchard(orchard: GrowerOrchard): void {
     this.sprayService.openBookingModal({ orchardId: orchard.id });
+  }
+
+  paginatedOrchardHistory(jobs: SprayJob[]): SprayJob[] {
+    const start = (this.orchardHistoryPage() - 1) * this.orchardHistoryPageSize();
+    return jobs.slice(start, start + this.orchardHistoryPageSize());
+  }
+
+  toggleOrchardHistory(id: string): void {
+    this.expandedOrchardId.set(this.expandedOrchardId() === id ? null : id);
+    this.orchardHistoryPage.set(1);
+  }
+
+  onOrchardPageSizeChange(size: number): void {
+    this.orchardsPageSize.set(size);
+    this.orchardsPage.set(1);
+  }
+
+  onSprayStatsPageSizeChange(size: number): void {
+    this.sprayStatsPageSize.set(size);
+    this.sprayStatsPage.set(1);
+  }
+
+  onOrchardHistoryPageSizeChange(size: number): void {
+    this.orchardHistoryPageSize.set(size);
+    this.orchardHistoryPage.set(1);
   }
 
   activeOrchardJobCount(jobs: SprayJob[]): number {

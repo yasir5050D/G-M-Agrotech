@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { firstValueFrom } from 'rxjs';
+import { Observable, catchError, finalize, firstValueFrom, map, of, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import {
   SprayJob,
@@ -3172,10 +3172,10 @@ export class SprayData {
     };
   }
 
-  async fetchRealtimeWeather(village?: string, lat?: number, lon?: number): Promise<WeatherCondition> {
+  fetchRealtimeWeatherStream(village?: string, lat?: number, lon?: number): Observable<WeatherCondition> {
     const loc = village || this.weatherLocation();
     if (!isPlatformBrowser(this.platformId)) {
-      return this.liveWeather();
+      return of(this.liveWeather());
     }
     this.weatherLoading.set(true);
     this.weatherError.set(null);
@@ -3183,29 +3183,30 @@ export class SprayData {
       this.weatherLocation.set(village);
     }
 
-    try {
-      const res = await firstValueFrom(
-        this.api.getWeather({ village: loc, lat, lon })
-      );
-
-      if (res && res.success && res.weather) {
-        this.liveWeather.set(res.weather);
-        this.weatherLastRefreshed.set(new Date());
+    return this.api.getWeather({ village: loc, lat, lon }).pipe(
+      map((res) => {
+        if (!res?.success || !res.weather) throw new Error('Invalid weather telemetry payload');
         return res.weather;
-      } else {
-        throw new Error('Invalid weather telemetry payload');
-      }
-    } catch (err: unknown) {
-      console.warn('Real-time weather fetch failed, utilizing Keller telemetry fallback:', err);
-      this.weatherError.set('Satellite update delayed. Using local meteorological telemetry.');
-      const fallback = this.evaluateWeather(4.8, 64, 62);
-      fallback.locationName = loc;
-      fallback.source = 'meteorological-simulation';
-      this.liveWeather.set(fallback);
-      return fallback;
-    } finally {
-      this.weatherLoading.set(false);
-    }
+      }),
+      tap((weather) => {
+        this.liveWeather.set(weather);
+        this.weatherLastRefreshed.set(new Date());
+      }),
+      catchError((err: unknown) => {
+        console.warn('Real-time weather fetch failed, utilizing Keller telemetry fallback:', err);
+        this.weatherError.set('Satellite update delayed. Using local meteorological telemetry.');
+        const fallback = this.evaluateWeather(4.8, 64, 62);
+        fallback.locationName = loc;
+        fallback.source = 'meteorological-simulation';
+        this.liveWeather.set(fallback);
+        return of(fallback);
+      }),
+      finalize(() => this.weatherLoading.set(false))
+    );
+  }
+
+  fetchRealtimeWeather(village?: string, lat?: number, lon?: number): Promise<WeatherCondition> {
+    return firstValueFrom(this.fetchRealtimeWeatherStream(village, lat, lon));
   }
 
   evaluateWeather(windMph: number, tempF: number, humidityPct: number): WeatherCondition {

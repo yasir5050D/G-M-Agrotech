@@ -5,11 +5,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
 import { AppleTreeType, TreatmentType, SprayJob, SprayServiceOption } from '../../models/spray.models';
+import { PaginationBar } from '../pagination-bar/pagination-bar';
 
 @Component({
   selector: 'app-portal-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule],
+  imports: [ReactiveFormsModule, MatIconModule, PaginationBar],
   templateUrl: './portal-view.html',
   styleUrl: './portal-view.css',
 })
@@ -22,6 +23,17 @@ export class PortalView {
   reviewModalOpen = signal(false);
   advanceReceiptJob = signal<SprayJob | null>(null);
   selectedPaymentTier = signal<'30%' | '50%' | '100%'>('30%');
+  feedbackPage = signal(1);
+  feedbackPageSize = signal(3);
+  paginatedFeedback = computed(() => {
+    const start = (this.feedbackPage() - 1) * this.feedbackPageSize();
+    return this.sprayService.feedbacks().slice(start, start + this.feedbackPageSize());
+  });
+
+  onFeedbackPageSizeChange(size: number): void {
+    this.feedbackPageSize.set(size);
+    this.feedbackPage.set(1);
+  }
 
   // Booking Form with contact details, orchard size, and preferred spray date
   bookingForm = new FormGroup({

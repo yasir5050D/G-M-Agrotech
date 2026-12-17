@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -33,9 +34,13 @@ export class App {
   sprayService = inject(SprayData);
   private alert = inject(Alert);
   private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
 
   constructor() {
-    this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
       const tab = this.router.url.split('?')[0].replace(/^\//, '') || 'home';
       this.sprayService.activeTab.set(tab);
     });

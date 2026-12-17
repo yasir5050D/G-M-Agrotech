@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal, computed, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed, effect } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
@@ -6,6 +6,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
 import { AppleTreeType, TreatmentType, AppleStage, SprayServiceOption } from '../../models/spray.models';
+import { debounceTime, distinctUntilChanged, filter, map, startWith, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-booking-modal',
@@ -18,6 +20,7 @@ export class BookingModal {
   sprayService = inject(SprayData);
   private alert = inject(Alert);
   private fb = inject(FormBuilder);
+  private destroyRef = inject(DestroyRef);
 
   errorMessage = signal('');
   isSubmitting = signal(false);
@@ -99,13 +102,15 @@ export class BookingModal {
       }
     });
 
-    // Refresh weather telemetry when village changes
-    this.bookingForm.get('villageName')?.valueChanges.subscribe(v => {
-      if (v) this.sprayService.fetchRealtimeWeather(v);
-    });
-
-    // Initial weather sync for current village
-    this.sprayService.fetchRealtimeWeather(this.bookingForm.value.villageName || 'Keller (Main Town & Tehsil HQ)');
+    this.bookingForm.controls.villageName.valueChanges.pipe(
+      startWith(this.bookingForm.controls.villageName.value),
+      map((village) => village?.trim() ?? ''),
+      filter((village) => village.length > 0),
+      debounceTime(250),
+      distinctUntilChanged(),
+      switchMap((village) => this.sprayService.fetchRealtimeWeatherStream(village)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe();
   }
 
   applyRecommendedSlot(): void {

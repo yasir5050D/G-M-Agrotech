@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed } from '@angular/core';
 import { ReactiveFormsModule, FormGroup, FormControl, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
 import { SprayJob, JobStatus, EquipmentType, UserAccount, DailyDateAvailability } from '../../models/spray.models';
 import { PaginationBar } from '../pagination-bar/pagination-bar';
+import { Subject, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-dispatch-view',
@@ -16,6 +18,19 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
 export class DispatchView {
   sprayService = inject(SprayData);
   private alert = inject(Alert);
+  private destroyRef = inject(DestroyRef);
+  private weatherVillageChanges = new Subject<string>();
+
+  constructor() {
+    this.weatherVillageChanges.pipe(
+      map((village) => village.trim()),
+      filter((village) => village.length > 0),
+      debounceTime(250),
+      distinctUntilChanged(),
+      switchMap((village) => this.sprayService.fetchRealtimeWeatherStream(village)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe();
+  }
 
   isLiveMode = signal<boolean>(true);
   windSpeed = signal(4.8);
@@ -316,9 +331,7 @@ export class DispatchView {
 
   onVillageWeatherChange(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
-    if (val) {
-      void this.sprayService.fetchRealtimeWeather(val);
-    }
+    if (val) this.weatherVillageChanges.next(val);
   }
 
   toggleLiveMode(): void {

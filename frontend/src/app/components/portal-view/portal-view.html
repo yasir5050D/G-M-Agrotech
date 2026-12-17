@@ -738,7 +738,7 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          @for (fb of sprayService.feedbacks(); track fb.id) {
+          @for (fb of paginatedFeedback(); track fb.id) {
             <div class="bg-slate-50/70 rounded-2xl border border-slate-200 p-5 space-y-3 flex flex-col justify-between">
               
               <div class="space-y-2">
@@ -770,6 +770,16 @@
             </div>
           }
         </div>
+        <app-pagination-bar
+          [totalItems]="sprayService.feedbacks().length"
+          [currentPage]="feedbackPage()"
+          [pageSize]="feedbackPageSize()"
+          [pageSizeOptions]="[3, 6, 12]"
+          itemLabel="reviews"
+          selectId="portal-feedback-page-size"
+          (pageChange)="feedbackPage.set($event)"
+          (pageSizeChange)="onFeedbackPageSizeChange($event)"
+        />
       </section>
 
       <!-- SUBMIT REVIEW MODAL -->

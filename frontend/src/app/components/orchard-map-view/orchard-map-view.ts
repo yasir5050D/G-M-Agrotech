@@ -22,6 +22,7 @@ import {
 } from '../../models/spray.models';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
+import { PaginationBar } from '../pagination-bar/pagination-bar';
 
 type MapColorMode = 'status' | 'frequency';
 type StatusFilterValue = 'ALL' | BlockSprayStatus;
@@ -87,7 +88,7 @@ const STATUS_PALETTE: Record<BlockSprayStatus, BlockStatusPalette> = {
 @Component({
   selector: 'app-orchard-map-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, MatIconModule],
+  imports: [CommonModule, ReactiveFormsModule, MatIconModule, PaginationBar],
   templateUrl: './orchard-map-view.html',
   styleUrl: './orchard-map-view.css',
 })
@@ -111,7 +112,8 @@ export class OrchardMapView {
 
   showLogForm = signal<boolean>(false);
   historySearch = signal<string>('');
-  showAllHistory = signal<boolean>(false);
+  historyPage = signal(1);
+  historyPageSize = signal(5);
   generatingPdf = signal<boolean>(false);
 
   private zoomBehavior: d3.ZoomBehavior<SVGSVGElement, unknown> | null = null;
@@ -252,9 +254,12 @@ export class OrchardMapView {
     );
   });
 
+  safeHistoryPage = computed(() => Math.min(this.historyPage(), Math.max(1, Math.ceil(this.filteredHistory().length / this.historyPageSize()))));
+
   visibleHistory = computed<OrchardBlockHistoryEntry[]>(() => {
     const list = this.filteredHistory();
-    return this.showAllHistory() ? list : list.slice(0, 4);
+    const start = (this.safeHistoryPage() - 1) * this.historyPageSize();
+    return list.slice(start, start + this.historyPageSize());
   });
 
   constructor() {
@@ -296,6 +301,12 @@ export class OrchardMapView {
 
   onHistorySearch(event: Event): void {
     this.historySearch.set((event.target as HTMLInputElement).value);
+    this.historyPage.set(1);
+  }
+
+  onHistoryPageSizeChange(size: number): void {
+    this.historyPageSize.set(size);
+    this.historyPage.set(1);
   }
 
   onStatusChange(blockId: string, event: Event): void {

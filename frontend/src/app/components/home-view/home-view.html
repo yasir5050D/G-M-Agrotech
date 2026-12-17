@@ -352,7 +352,7 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          @for (f of sprayService.feedbacks(); track f.id) {
+          @for (f of paginatedFeedback(); track f.id) {
             <div appCard3d [tiltMax]="7" class="card-3d bg-white p-6 rounded-2xl border border-stone-200 space-y-3 flex flex-col justify-between">
               <div class="space-y-2.5">
                 <div class="card-3d-pop-sm flex items-center justify-between text-xs">
@@ -374,6 +374,16 @@
             </div>
           }
         </div>
+        <app-pagination-bar
+          [totalItems]="sprayService.feedbacks().length"
+          [currentPage]="feedbackPage()"
+          [pageSize]="feedbackPageSize()"
+          [pageSizeOptions]="[3, 6, 12]"
+          itemLabel="reviews"
+          selectId="home-feedback-page-size"
+          (pageChange)="feedbackPage.set($event)"
+          (pageSizeChange)="onFeedbackPageSizeChange($event)"
+        />
       </section>
 
     </div>

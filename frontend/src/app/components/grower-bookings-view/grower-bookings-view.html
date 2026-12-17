@@ -122,7 +122,7 @@
           </form>
 
           <div class="divide-y divide-stone-100">
-            @for (orchard of sprayService.orchards(); track orchard.id) {
+            @for (orchard of paginatedOrchards(); track orchard.id) {
               <div class="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <h3 class="text-xs font-bold text-stone-900 truncate">{{ orchard.name }}</h3>
@@ -138,6 +138,16 @@
             }
           </div>
         </div>
+        <app-pagination-bar
+          [totalItems]="sprayService.orchards().length"
+          [currentPage]="orchardsPage()"
+          [pageSize]="orchardsPageSize()"
+          [pageSizeOptions]="[4, 8, 12]"
+          itemLabel="orchards"
+          selectId="saved-orchards-page-size"
+          (pageChange)="orchardsPage.set($event)"
+          (pageSizeChange)="onOrchardPageSizeChange($event)"
+        />
       </section>
 
       <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
@@ -149,7 +159,7 @@
           <p class="text-[11px] text-stone-500 mt-0.5">Each orchard has its own spray schedule and treatment history.</p>
         </div>
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
-          @for (entry of orchardSprayJobs(); track entry.orchard.id) {
+          @for (entry of paginatedOrchardSprayJobs(); track entry.orchard.id) {
             <article class="rounded-xl border border-stone-200 p-3 space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -159,18 +169,31 @@
                 </div>
                 <button type="button" (click)="bookForOrchard(entry.orchard)" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white text-[11px] font-bold hover:bg-emerald-800">Book spray</button>
               </div>
-              <button type="button" (click)="expandedOrchardId.set(expandedOrchardId() === entry.orchard.id ? null : entry.orchard.id)" [attr.aria-expanded]="expandedOrchardId() === entry.orchard.id" class="text-[11px] font-bold text-emerald-800 hover:underline">
+              <button type="button" (click)="toggleOrchardHistory(entry.orchard.id)" [attr.aria-expanded]="expandedOrchardId() === entry.orchard.id" class="text-[11px] font-bold text-emerald-800 hover:underline">
                 {{ expandedOrchardId() === entry.orchard.id ? 'Hide spray history' : 'Manage spray history' }}
               </button>
               @if (expandedOrchardId() === entry.orchard.id) {
                 <div class="border-t border-stone-100 pt-2 space-y-2">
-                  @for (job of entry.jobs; track job.id) {
+                  @for (job of paginatedOrchardHistory(entry.jobs); track job.id) {
                     <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <span class="font-medium text-stone-800">{{ job.treatmentType }} · {{ job.targetDate }}</span>
                       <span class="font-bold" [class]="job.status === 'Cancelled' ? 'text-stone-500' : job.status === 'Completed' || job.status === 'Invoiced & Fully Paid' ? 'text-teal-800' : 'text-emerald-800'">{{ job.status }}</span>
                     </div>
                   } @empty {
                     <p class="text-[11px] text-stone-500">No spray runs for this orchard yet.</p>
+                  }
+                  @if (entry.jobs.length > 0) {
+                    <app-pagination-bar
+                      [totalItems]="entry.jobs.length"
+                      [currentPage]="orchardHistoryPage()"
+                      [pageSize]="orchardHistoryPageSize()"
+                      [pageSizeOptions]="[5, 10, 20]"
+                      itemLabel="spray runs"
+                      [compact]="true"
+                      [selectId]="'orchard-history-' + entry.orchard.id"
+                      (pageChange)="orchardHistoryPage.set($event)"
+                      (pageSizeChange)="onOrchardHistoryPageSizeChange($event)"
+                    />
                   }
                 </div>
               }
@@ -179,6 +202,16 @@
             <p class="py-3 text-xs text-stone-500">Add an orchard above to manage its spray schedule and history.</p>
           }
         </div>
+        <app-pagination-bar
+          [totalItems]="orchardSprayJobs().length"
+          [currentPage]="orchardsPage()"
+          [pageSize]="orchardsPageSize()"
+          [pageSizeOptions]="[4, 8, 12]"
+          itemLabel="orchards"
+          selectId="orchard-management-page-size"
+          (pageChange)="orchardsPage.set($event)"
+          (pageSizeChange)="onOrchardPageSizeChange($event)"
+        />
       </section>
 
       <!-- COMPACT SPRAYS USED & BOOKING COUNTS -->
@@ -212,7 +245,7 @@
           </p>
         } @else {
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-            @for (stat of sprayUsageSummary(); track stat.treatmentType) {
+            @for (stat of paginatedSprayUsageSummary(); track stat.treatmentType) {
               <button
                 type="button"
                 (click)="toggleSprayTypeFilter(stat.treatmentType)"
@@ -234,6 +267,16 @@
             }
           </div>
         }
+        <app-pagination-bar
+          [totalItems]="sprayUsageSummary().length"
+          [currentPage]="sprayStatsPage()"
+          [pageSize]="sprayStatsPageSize()"
+          [pageSizeOptions]="[6, 12, 24]"
+          itemLabel="treatments"
+          selectId="spray-usage-page-size"
+          (pageChange)="sprayStatsPage.set($event)"
+          (pageSizeChange)="onSprayStatsPageSizeChange($event)"
+        />
       </section>
 
       <!-- SEARCH, SPRAY TYPE & STATUS FILTER CONTROLS -->
