@@ -1,22 +1,21 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { ReactiveFormsModule, FormGroup, FormControl, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
-import { SprayJob, JobStatus, EquipmentType, DailyDateAvailability } from '../../models/spray.models';
-import { PaginationBar } from '../pagination-bar/pagination-bar';
+import { SprayJob, JobStatus, EquipmentType } from '../../models/spray.models';
 import { AdminGrowersView } from '../admin-growers-view/admin-growers-view';
 import { AdminUsersView } from '../admin-users-view/admin-users-view';
 import { AdminRolesView } from '../admin-roles-view/admin-roles-view';
 import { AdminOnboardView } from '../admin-onboard-view/admin-onboard-view';
-import { Subject, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DispatchOverviewView } from '../dispatch-overview-view/dispatch-overview-view';
+import { DispatchBookingsView } from '../dispatch-bookings-view/dispatch-bookings-view';
 
 @Component({
   selector: 'app-dispatch-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule, PaginationBar, AdminGrowersView, AdminUsersView, AdminRolesView, AdminOnboardView],
+  imports: [ReactiveFormsModule, MatIconModule, AdminGrowersView, AdminUsersView, AdminRolesView, AdminOnboardView, DispatchOverviewView, DispatchBookingsView],
   templateUrl: './dispatch-view.html',
   styleUrl: './dispatch-view.css',
 })
@@ -25,8 +24,6 @@ export class DispatchView {
   sprayService = inject(SprayData);
   private router = inject(Router);
   private alert = inject(Alert);
-  private destroyRef = inject(DestroyRef);
-  private weatherVillageChanges = new Subject<string>();
 
   constructor() {
     effect(() => {
@@ -41,42 +38,12 @@ export class DispatchView {
         this.activeSection.set(routeSection[route]);
       } else if (route === 'dispatch') {
         this.activeSection.set('overview');
+      } else if (route === 'dispatch-bookings') {
+        this.activeSection.set('bookings');
       }
     });
-    this.weatherVillageChanges.pipe(
-      map((village) => village.trim()),
-      filter((village) => village.length > 0),
-      debounceTime(250),
-      distinctUntilChanged(),
-      switchMap((village) => this.sprayService.fetchRealtimeWeatherStream(village)),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe();
+
   }
-
-  isLiveMode = signal<boolean>(true);
-  windSpeed = signal(4.8);
-  temperature = signal(64);
-  humidity = signal(62);
-
-  selectedFilter = signal<string>('All');
-  selectedVillage = signal<string>('All');
-  selectedTreatment = signal<string>('All');
-  selectedDateFilter = signal<string>('All');
-  sortOrder = signal<'date-desc' | 'date-asc' | 'kanals-desc' | 'cost-desc'>('date-desc');
-  searchQuery = signal<string>('');
-  jobsPage = signal<number>(1);
-  jobsPageSize = signal<number>(5);
-
-  statusFilters = [
-    'All',
-    'Advance Paid & Scheduled',
-    'Booking Requested & Confirmed',
-    'Tankey Filling & En Route',
-    'Quote Pending',
-    'Completed',
-    'Invoiced & Fully Paid',
-    'Waitlist (Capacity Full)'
-  ];
 
   activeComplianceJob = signal<SprayJob | null>(null);
   newJobModalOpen = signal(false);
@@ -84,54 +51,7 @@ export class DispatchView {
   isManagementPage = computed(() => ['growers', 'users', 'roles', 'onboard'].includes(this.activeSection()));
 
   // Executive Dashboard Metrics
-  totalAccountsCount = computed(() => this.sprayService.getAllKnownUsers().length);
-
-  advanceCollectionPct = computed(() => {
-    const rev = this.sprayService.totalRevenueInr();
-    if (rev <= 0) return 0;
-    return Math.round((this.sprayService.advancePaidTotalAmount() / rev) * 100);
-  });
-
-  remainingBalanceDue = computed(() => {
-    return this.sprayService.jobs().reduce((sum, j) => {
-      if (j.status === 'Waitlist (Capacity Full)') return sum;
-      return sum + Math.max(0, (j.estimatedCost || 0) - (j.advanceAmountPaid || 0));
-    }, 0);
-  });
-
-  waitlistCount = computed(() => {
-    return this.sprayService.jobs().filter(j => j.status === 'Waitlist (Capacity Full)').length;
-  });
-
-  availableDriversCount = computed(() => {
-    return this.sprayService.availableDrivers().filter(d => d.status === 'AVAILABLE').length;
-  });
-
-  dashboardSlotWindows = computed<DailyDateAvailability[]>(() => {
-    const dateSet = new Set<string>();
-    for (const j of this.sprayService.jobs()) {
-      if (j.targetDate && j.status !== 'Completed' && j.status !== 'Waitlist (Capacity Full)') {
-        dateSet.add(j.targetDate);
-      }
-    }
-    const upcoming = this.sprayService.getUpcomingDatesAvailability(7);
-    for (const u of upcoming) {
-      dateSet.add(u.date);
-    }
-    return Array.from(dateSet)
-      .sort()
-      .slice(0, 6)
-      .map(d => this.sprayService.getDateAvailability(d));
-  });
-
-  countActiveJobsForDriver(driverId: string): number {
-    return this.sprayService.jobs().filter(j =>
-      j.assignedDriverId === driverId &&
-      j.status !== 'Completed' &&
-      j.status !== 'Invoiced & Fully Paid' &&
-      j.status !== 'Waitlist (Capacity Full)'
-    ).length;
-  }
+  totalAccountsCount = computed(() => this.sprayService.getAllKnownUsers().filter(user => user.role.toUpperCase() !== 'GROWER').length);
 
   openAdminSection(section: 'admin-growers' | 'admin-users' | 'admin-roles' | 'admin-onboard'): void {
     void this.router.navigateByUrl(`/${section}`);
@@ -149,208 +69,6 @@ export class DispatchView {
     paymentMethod: new FormControl<'UPI / Instant Bank Pay' | 'Credit/Debit Card' | 'Cash Advance Voucher'>('UPI / Instant Bank Pay', { nonNullable: true }),
     chemicalProduct: new FormControl('Mancozeb 75% WP + Captan Protective Mix')
   });
-
-  currentWeather = computed(() => {
-    if (this.isLiveMode()) {
-      return this.sprayService.liveWeather();
-    }
-    return this.sprayService.evaluateWeather(this.windSpeed(), this.temperature(), this.humidity());
-  });
-
-  async refreshWeather(): Promise<void> {
-    const w = await this.sprayService.fetchRealtimeWeather();
-    if (w.driftRisk === 'Unsafe') {
-      void this.alert.toast(`Drift Hazard: Wind ${w.windSpeedMph} MPH in ${w.locationName}`, 'warning');
-    } else {
-      void this.alert.toast(`Weather telemetry synced (${w.windSpeedMph} MPH, RH ${w.humidityPercent}%)`, 'success');
-    }
-  }
-
-  onVillageWeatherChange(event: Event): void {
-    const val = (event.target as HTMLSelectElement).value;
-    if (val) this.weatherVillageChanges.next(val);
-  }
-
-  toggleLiveMode(): void {
-    if (this.isLiveMode()) {
-      const live = this.sprayService.liveWeather();
-      this.windSpeed.set(live.windSpeedMph);
-      this.temperature.set(live.temperatureF);
-      this.humidity.set(live.humidityPercent);
-      this.isLiveMode.set(false);
-      void this.alert.toast('Switched to Drift Simulation Mode', 'info');
-    } else {
-      this.isLiveMode.set(true);
-      void this.alert.toast('Switched to Live Telemetry Mode', 'success');
-    }
-  }
-
-  syncToLiveTelemetry(): void {
-    const live = this.sprayService.liveWeather();
-    this.windSpeed.set(live.windSpeedMph);
-    this.temperature.set(live.temperatureF);
-    this.humidity.set(live.humidityPercent);
-    this.isLiveMode.set(true);
-    void this.alert.toast('Synced with live OpenWeatherMap telemetry', 'success');
-  }
-
-  availableJobVillages = computed(() => {
-    const set = new Set<string>();
-    for (const j of this.sprayService.jobs()) {
-      if (j.villageName) set.add(j.villageName);
-    }
-    return Array.from(set).sort();
-  });
-
-  availableJobTreatments = computed(() => {
-    const set = new Set<string>();
-    for (const j of this.sprayService.jobs()) {
-      if (j.treatmentType) set.add(j.treatmentType);
-    }
-    return Array.from(set).sort();
-  });
-
-  hasActiveJobFilters = computed(() => {
-    return (
-      this.selectedFilter() !== 'All' ||
-      this.selectedVillage() !== 'All' ||
-      this.selectedTreatment() !== 'All' ||
-      this.selectedDateFilter() !== 'All' ||
-      this.searchQuery().trim().length > 0
-    );
-  });
-
-  statusCount(status: string): number {
-    const list = this.sprayService.jobs();
-    if (status === 'All') return list.length;
-    return list.filter(j => j.status === status).length;
-  }
-
-  filteredJobs = computed(() => {
-    const list = this.sprayService.jobs();
-    const filter = this.selectedFilter();
-    const village = this.selectedVillage();
-    const treatment = this.selectedTreatment();
-    const dateFilter = this.selectedDateFilter();
-    const q = this.searchQuery().toLowerCase().trim();
-    const order = this.sortOrder();
-
-    const filtered = list.filter(job => {
-      const matchFilter = filter === 'All' || job.status === filter;
-      const matchVillage = village === 'All' || job.villageName === village;
-      const matchTreatment = treatment === 'All' || job.treatmentType === treatment;
-      const matchDate = dateFilter === 'All' || job.targetDate === dateFilter;
-      const matchQuery = !q ||
-        job.farmName.toLowerCase().includes(q) ||
-        job.clientName.toLowerCase().includes(q) ||
-        job.villageName.toLowerCase().includes(q) ||
-        job.id.toLowerCase().includes(q) ||
-        (job.phone && job.phone.toLowerCase().includes(q)) ||
-        (job.chemicalProduct && job.chemicalProduct.toLowerCase().includes(q)) ||
-        (job.treatmentType && job.treatmentType.toLowerCase().includes(q)) ||
-        (job.assignedDriverName && job.assignedDriverName.toLowerCase().includes(q));
-      return matchFilter && matchVillage && matchTreatment && matchDate && matchQuery;
-    });
-
-    return [...filtered].sort((a, b) => {
-      if (order === 'date-asc') {
-        return a.targetDate.localeCompare(b.targetDate);
-      }
-      if (order === 'kanals-desc') {
-        return (b.kanals || 0) - (a.kanals || 0);
-      }
-      if (order === 'cost-desc') {
-        return (b.estimatedCost || 0) - (a.estimatedCost || 0);
-      }
-      return b.targetDate.localeCompare(a.targetDate);
-    });
-  });
-
-  safeJobsPage = computed(() => {
-    const totalPages = Math.max(1, Math.ceil(this.filteredJobs().length / Math.max(1, this.jobsPageSize())));
-    return Math.min(Math.max(1, this.jobsPage()), totalPages);
-  });
-
-  paginatedJobs = computed(() => {
-    const start = (this.safeJobsPage() - 1) * this.jobsPageSize();
-    return this.filteredJobs().slice(start, start + this.jobsPageSize());
-  });
-
-  setStatusFilter(status: string): void {
-    this.selectedFilter.set(status);
-    this.jobsPage.set(1);
-  }
-
-  setDateFilter(date: string): void {
-    this.selectedDateFilter.set(date);
-    this.jobsPage.set(1);
-  }
-
-  toggleDateFilter(date: string): void {
-    this.selectedDateFilter.set(this.selectedDateFilter() === date ? 'All' : date);
-    this.jobsPage.set(1);
-  }
-
-  onVillageFilterChange(event: Event): void {
-    this.selectedVillage.set((event.target as HTMLSelectElement).value);
-    this.jobsPage.set(1);
-  }
-
-  onTreatmentFilterChange(event: Event): void {
-    this.selectedTreatment.set((event.target as HTMLSelectElement).value);
-    this.jobsPage.set(1);
-  }
-
-  onSortOrderChange(event: Event): void {
-    const val = (event.target as HTMLSelectElement).value as 'date-desc' | 'date-asc' | 'kanals-desc' | 'cost-desc';
-    this.sortOrder.set(val);
-    this.jobsPage.set(1);
-  }
-
-  onJobsPageSizeChange(size: number): void {
-    this.jobsPageSize.set(size);
-    this.jobsPage.set(1);
-  }
-
-  clearSearch(): void {
-    this.searchQuery.set('');
-    this.jobsPage.set(1);
-  }
-
-  resetJobFilters(): void {
-    this.selectedFilter.set('All');
-    this.selectedVillage.set('All');
-    this.selectedTreatment.set('All');
-    this.selectedDateFilter.set('All');
-    this.searchQuery.set('');
-    this.sortOrder.set('date-desc');
-    this.jobsPage.set(1);
-    void this.alert.toast('All table filters cleared', 'info');
-  }
-
-  updateWind(event: Event): void {
-    const val = Number((event.target as HTMLInputElement).value);
-    this.windSpeed.set(val);
-    this.isLiveMode.set(false);
-  }
-
-  updateTemp(event: Event): void {
-    const val = Number((event.target as HTMLInputElement).value);
-    this.temperature.set(val);
-    this.isLiveMode.set(false);
-  }
-
-  updateHumidity(event: Event): void {
-    const val = Number((event.target as HTMLInputElement).value);
-    this.humidity.set(val);
-    this.isLiveMode.set(false);
-  }
-
-  updateSearch(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.searchQuery.set(val);
-    this.jobsPage.set(1);
-  }
 
   async changeJobStatus(job: SprayJob, event: Event): Promise<void> {
     const selectEl = event.target as HTMLSelectElement;

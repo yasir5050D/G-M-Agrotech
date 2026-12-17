@@ -73,7 +73,8 @@ export class App {
     ];
     if (role === 'ADMIN' || role === 'SUPERVISOR') return [
       { id: 'management', label: 'Operations', items: [
-        { label: 'Dispatch', route: 'dispatch', icon: 'calendar_view_week' },
+        { label: 'Operations Overview', route: 'dispatch', icon: 'dashboard' },
+        { label: 'Booking Records', route: 'dispatch-bookings', icon: 'table_view' },
         { label: 'Fleet Rigs', route: 'driver', icon: 'local_shipping' },
         { label: 'Orchard Ledgers', route: 'subscription', icon: 'receipt_long' }
       ] },

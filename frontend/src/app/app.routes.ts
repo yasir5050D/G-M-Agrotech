@@ -33,6 +33,7 @@ export const routes: Routes = [
   { path: 'driver-bookings', component: DriverView, canActivate: [roleGuard('DRIVER')] },
   { path: 'driver', component: DriverView, canActivate: [roleGuard('DRIVER', 'ADMIN', 'SUPERVISOR')] },
   { path: 'dispatch', component: DispatchView, canActivate: [roleGuard('ADMIN', 'SUPERVISOR')] },
+  { path: 'dispatch-bookings', component: DispatchView, canActivate: [roleGuard('ADMIN', 'SUPERVISOR')] },
   { path: 'admin-growers', component: DispatchView, canActivate: [roleGuard('ADMIN')] },
   { path: 'admin-users', component: DispatchView, canActivate: [roleGuard('ADMIN')] },
   { path: 'admin-roles', component: DispatchView, canActivate: [roleGuard('ADMIN')] },
