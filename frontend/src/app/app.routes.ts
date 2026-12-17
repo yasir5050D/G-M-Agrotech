@@ -5,7 +5,10 @@ import { CalculatorView } from './components/calculator-view/calculator-view';
 import { ContactView } from './components/contact-view/contact-view';
 import { DispatchView } from './components/dispatch-view/dispatch-view';
 import { DriverView } from './components/driver-view/driver-view';
-import { GrowerBookingsView } from './components/grower-bookings-view/grower-bookings-view';
+import { GrowerOverviewView } from './components/grower-overview-view/grower-overview-view';
+import { GrowerOrchardsView } from './components/grower-orchards-view/grower-orchards-view';
+import { GrowerSprayBookingsView } from './components/grower-spray-bookings-view/grower-spray-bookings-view';
+import { GrowerTreatmentSummaryView } from './components/grower-treatment-summary-view/grower-treatment-summary-view';
 import { HomeView } from './components/home-view/home-view';
 import { LoginView } from './components/login-view/login-view';
 import { OrchardMapView } from './components/orchard-map-view/orchard-map-view';
@@ -25,7 +28,10 @@ export const routes: Routes = [
   { path: 'login', component: LoginView },
   { path: 'register', component: RegisterView },
 
-  { path: 'grower-bookings', component: GrowerBookingsView, canActivate: [growerGuard] },
+  { path: 'grower-bookings', component: GrowerOverviewView, canActivate: [growerGuard] },
+  { path: 'grower-orchards', component: GrowerOrchardsView, canActivate: [growerGuard] },
+  { path: 'grower-spray-bookings', component: GrowerSprayBookingsView, canActivate: [growerGuard] },
+  { path: 'grower-treatment-summary', component: GrowerTreatmentSummaryView, canActivate: [growerGuard] },
   { path: 'orchard-map', component: OrchardMapView, canActivate: [growerGuard] },
   { path: 'calculator', component: CalculatorView, canActivate: [growerGuard] },
   { path: 'subscription', component: SubscriptionView, canActivate: [roleGuard('GROWER', 'ADMIN', 'SUPERVISOR')] },

@@ -9,7 +9,10 @@ import { AboutView } from './components/about-view/about-view';
 import { ContactView } from './components/contact-view/contact-view';
 import { RegisterView } from './components/register-view/register-view';
 import { LoginView } from './components/login-view/login-view';
-import { GrowerBookingsView } from './components/grower-bookings-view/grower-bookings-view';
+import { GrowerOverviewView } from './components/grower-overview-view/grower-overview-view';
+import { GrowerOrchardsView } from './components/grower-orchards-view/grower-orchards-view';
+import { GrowerSprayBookingsView } from './components/grower-spray-bookings-view/grower-spray-bookings-view';
+import { GrowerTreatmentSummaryView } from './components/grower-treatment-summary-view/grower-treatment-summary-view';
 import { PortalView } from './components/portal-view/portal-view';
 import { CalculatorView } from './components/calculator-view/calculator-view';
 import { DispatchView } from './components/dispatch-view/dispatch-view';
@@ -37,7 +40,7 @@ interface SideNavGroup {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, Header, HomeView, AboutView, ContactView, RegisterView, LoginView, GrowerBookingsView, PortalView, CalculatorView, DispatchView, SubscriptionView, StartupView, AdvisorView, RatesView, DriverView, OrchardMapView, BookingModal],
+  imports: [MatIconModule, Header, HomeView, AboutView, ContactView, RegisterView, LoginView, GrowerOverviewView, GrowerOrchardsView, GrowerSprayBookingsView, GrowerTreatmentSummaryView, PortalView, CalculatorView, DispatchView, SubscriptionView, StartupView, AdvisorView, RatesView, DriverView, OrchardMapView, BookingModal],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -53,7 +56,10 @@ export class App {
     const role = this.sprayService.currentUserRole();
     if (role === 'GROWER') return [
       { id: 'orchard', label: 'Orchards', items: [
-        { label: 'Spray Management', route: 'grower-bookings', icon: 'yard' },
+        { label: 'Overview', route: 'grower-bookings', icon: 'dashboard' },
+        { label: 'My Orchards', route: 'grower-orchards', icon: 'yard' },
+        { label: 'Spray Bookings', route: 'grower-spray-bookings', icon: 'event_note' },
+        { label: 'Treatment Summary', route: 'grower-treatment-summary', icon: 'science' },
         { label: 'Orchard Map', route: 'orchard-map', icon: 'map' }
       ] },
       { id: 'operations', label: 'Tools & Services', items: [
