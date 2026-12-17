@@ -129,7 +129,7 @@ export async function listGrowerTreatmentSummary(req: AuthenticatedRequest, res:
       const type = group.treatmentType || 'Spray';
       const row = summary.get(type) || { type, count: 0, completed: 0, upcoming: 0, litres: 0, chemicals: new Set<string>() };
       row.count += group._count._all;
-      if ([JobStatus.COMPLETED, JobStatus.INVOICED_AND_FULLY_PAID].includes(group.status)) row.completed += group._count._all;
+      if (group.status === JobStatus.COMPLETED || group.status === JobStatus.INVOICED_AND_FULLY_PAID) row.completed += group._count._all;
       else if (group.status !== JobStatus.CANCELLED) row.upcoming += group._count._all;
       row.litres += (group._sum.tankeysRequired || 0) * group.tankeySizeLiters;
       if (group.chemicalProduct) row.chemicals.add(group.chemicalProduct);
