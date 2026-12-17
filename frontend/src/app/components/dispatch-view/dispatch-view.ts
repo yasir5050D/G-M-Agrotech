@@ -1,28 +1,48 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, computed } from '@angular/core';
+import { Router } from '@angular/router';
 import { ReactiveFormsModule, FormGroup, FormControl, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
-import { SprayJob, JobStatus, EquipmentType, UserAccount, DailyDateAvailability } from '../../models/spray.models';
+import { SprayJob, JobStatus, EquipmentType, DailyDateAvailability } from '../../models/spray.models';
 import { PaginationBar } from '../pagination-bar/pagination-bar';
+import { AdminGrowersView } from '../admin-growers-view/admin-growers-view';
+import { AdminUsersView } from '../admin-users-view/admin-users-view';
+import { AdminRolesView } from '../admin-roles-view/admin-roles-view';
+import { AdminOnboardView } from '../admin-onboard-view/admin-onboard-view';
 import { Subject, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-dispatch-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule, PaginationBar],
+  imports: [ReactiveFormsModule, MatIconModule, PaginationBar, AdminGrowersView, AdminUsersView, AdminRolesView, AdminOnboardView],
   templateUrl: './dispatch-view.html',
   styleUrl: './dispatch-view.css',
 })
 export class DispatchView {
-  activeSection = signal<'overview' | 'bookings'>('overview');
+  activeSection = signal<'overview' | 'bookings' | 'growers' | 'users' | 'roles' | 'onboard'>('overview');
   sprayService = inject(SprayData);
+  private router = inject(Router);
   private alert = inject(Alert);
   private destroyRef = inject(DestroyRef);
   private weatherVillageChanges = new Subject<string>();
 
   constructor() {
+    effect(() => {
+      const routeSection: Record<string, 'growers' | 'users' | 'roles' | 'onboard'> = {
+        'admin-growers': 'growers',
+        'admin-users': 'users',
+        'admin-roles': 'roles',
+        'admin-onboard': 'onboard'
+      };
+      const route = this.sprayService.activeTab();
+      if (routeSection[route]) {
+        this.activeSection.set(routeSection[route]);
+      } else if (route === 'dispatch') {
+        this.activeSection.set('overview');
+      }
+    });
     this.weatherVillageChanges.pipe(
       map((village) => village.trim()),
       filter((village) => village.length > 0),
@@ -61,20 +81,7 @@ export class DispatchView {
   activeComplianceJob = signal<SprayJob | null>(null);
   newJobModalOpen = signal(false);
 
-  // Admin Staff & User Management Modal State
-  userMgmtModalOpen = signal(false);
-  mgmtTab = signal<'directory' | 'onboard' | 'roles'>('directory');
-  staffSearchQuery = signal('');
-  staffRoleFilter = signal<string>('ALL');
-  usersPage = signal<number>(1);
-  usersPageSize = signal<number>(5);
-  roleSearchQuery = signal<string>('');
-  rolesPage = signal<number>(1);
-  rolesPageSize = signal<number>(4);
-  onboardError = signal('');
-  onboardSuccess = signal('');
-  isCreatingStaff = signal(false);
-  roleModalError = signal('');
+  isManagementPage = computed(() => ['growers', 'users', 'roles', 'onboard'].includes(this.activeSection()));
 
   // Executive Dashboard Metrics
   totalAccountsCount = computed(() => this.sprayService.getAllKnownUsers().length);
@@ -126,179 +133,8 @@ export class DispatchView {
     ).length;
   }
 
-  availableStaffRoles = computed(() => {
-    return this.sprayService.dynamicRoles().filter(r => r.toUpperCase() !== 'ADMIN');
-  });
-
-  filteredUsers = computed(() => {
-    const list = this.sprayService.getAllKnownUsers();
-    const roleFilter = this.staffRoleFilter();
-    const q = this.staffSearchQuery().toLowerCase().trim();
-    return list.filter(u => {
-      const matchRole = roleFilter === 'ALL' || u.role.toUpperCase() === roleFilter.toUpperCase();
-      const matchQuery = !q ||
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q) ||
-        (u.villageName && u.villageName.toLowerCase().includes(q)) ||
-        (u.farmName && u.farmName.toLowerCase().includes(q)) ||
-        (u.phone && u.phone.toLowerCase().includes(q));
-      return matchRole && matchQuery;
-    });
-  });
-
-  safeUsersPage = computed(() => {
-    const totalPages = Math.max(1, Math.ceil(this.filteredUsers().length / Math.max(1, this.usersPageSize())));
-    return Math.min(Math.max(1, this.usersPage()), totalPages);
-  });
-
-  paginatedUsers = computed(() => {
-    const start = (this.safeUsersPage() - 1) * this.usersPageSize();
-    return this.filteredUsers().slice(start, start + this.usersPageSize());
-  });
-
-  filteredRoles = computed(() => {
-    const q = this.roleSearchQuery().toLowerCase().trim();
-    const roles = this.sprayService.dynamicRoles();
-    if (!q) return roles;
-    return roles.filter(r => r.toLowerCase().includes(q));
-  });
-
-  safeRolesPage = computed(() => {
-    const totalPages = Math.max(1, Math.ceil(this.filteredRoles().length / Math.max(1, this.rolesPageSize())));
-    return Math.min(Math.max(1, this.rolesPage()), totalPages);
-  });
-
-  paginatedRoles = computed(() => {
-    const start = (this.safeRolesPage() - 1) * this.rolesPageSize();
-    return this.filteredRoles().slice(start, start + this.rolesPageSize());
-  });
-
-  countUsersInRole(role: string): number {
-    return this.sprayService.getAllKnownUsers().filter(u => u.role.toUpperCase() === role.toUpperCase()).length;
-  }
-
-  staffForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
-    phone: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    role: new FormControl('DRIVER', { nonNullable: true, validators: [Validators.required] }),
-    password: new FormControl('staff123', { nonNullable: true, validators: [Validators.required, Validators.minLength(4)] }),
-    tractorModel: new FormControl('Standard 4WD Orchard Rig', { nonNullable: true }),
-    trolleyNumber: new FormControl('JK-03-TR-5541 (1,500L Tankey)', { nonNullable: true }),
-    assignedZone: new FormControl('Core Service Belt (0-4 km)', { nonNullable: true })
-  });
-
-  updateStaffSearch(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.staffSearchQuery.set(val);
-    this.usersPage.set(1);
-  }
-
-  onStaffRoleFilterChange(event: Event): void {
-    const val = (event.target as HTMLSelectElement).value;
-    this.staffRoleFilter.set(val);
-    this.usersPage.set(1);
-  }
-
-  onUsersPageSizeChange(size: number): void {
-    this.usersPageSize.set(size);
-    this.usersPage.set(1);
-  }
-
-  updateRoleSearch(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.roleSearchQuery.set(val);
-    this.rolesPage.set(1);
-  }
-
-  onRolesPageSizeChange(size: number): void {
-    this.rolesPageSize.set(size);
-    this.rolesPage.set(1);
-  }
-
-  async onboardStaff(): Promise<void> {
-    if (this.staffForm.invalid) return;
-
-    const val = this.staffForm.value;
-    const ok = await this.alert.confirm({
-      title: `Onboard ${val.name} as ${val.role}?`,
-      text: `Create active login credentials for ${val.email} under G&M Agrotech Solutions depot operations?`,
-      confirmText: 'Activate Account',
-      cancelText: 'Review',
-      icon: 'question'
-    });
-    if (!ok) return;
-
-    this.onboardError.set('');
-    this.onboardSuccess.set('');
-    this.isCreatingStaff.set(true);
-
-    const res = await this.sprayService.adminRegisterStaff({
-      name: (val.name || '').trim(),
-      email: (val.email || '').trim(),
-      phone: (val.phone || '').trim(),
-      role: (val.role || 'DRIVER').trim().toUpperCase(),
-      password: (val.password || 'staff123').trim(),
-      tractorModel: val.tractorModel || undefined,
-      trolleyNumber: val.trolleyNumber || undefined,
-      assignedZone: val.assignedZone || undefined
-    });
-
-    this.isCreatingStaff.set(false);
-
-    if (!res.success && res.error) {
-      this.onboardError.set(res.error);
-      void this.alert.error('Onboarding Failed', res.error);
-    } else {
-      const msg = `Account created for ${val.name} (${val.role}) with instant access.`;
-      this.onboardSuccess.set(msg);
-      this.staffForm.patchValue({
-        name: '',
-        email: '',
-        phone: ''
-      });
-      this.mgmtTab.set('directory');
-      void this.alert.success('Staff Account Activated', msg);
-    }
-  }
-
-  async deleteStaff(u: UserAccount): Promise<void> {
-    const ok = await this.alert.confirm({
-      danger: true,
-      title: `Remove Account for ${u.name}?`,
-      text: `Revoke access for ${u.email} (${u.role})? This cannot be undone.`,
-      confirmText: 'Remove Account',
-      cancelText: 'Keep User'
-    });
-    if (!ok) return;
-
-    const res = await this.sprayService.adminDeleteUser(u.id);
-    if (res.success) {
-      void this.alert.toast(`Removed ${u.name}`, 'info');
-    } else if (res.error) {
-      void this.alert.error('Cannot Remove User', res.error);
-    }
-  }
-
-  async addRole(raw: string, inputEl: HTMLInputElement): Promise<void> {
-    if (this.sprayService.currentUserRole() !== 'ADMIN') {
-      this.roleModalError.set('Unauthorized: Only administrators can add or manage system roles.');
-      return;
-    }
-    const trimmed = raw.trim().toUpperCase();
-    if (!trimmed) {
-      this.roleModalError.set('Please enter a role name.');
-      return;
-    }
-    const res = await this.sprayService.addDynamicRole(trimmed);
-    if (!res.success && res.error) {
-      this.roleModalError.set(res.error);
-      return;
-    }
-    this.roleModalError.set('');
-    inputEl.value = '';
-    void this.alert.toast(`Role ${trimmed} added`, 'success');
+  openAdminSection(section: 'admin-growers' | 'admin-users' | 'admin-roles' | 'admin-onboard'): void {
+    void this.router.navigateByUrl(`/${section}`);
   }
 
   newJobForm = new FormGroup({

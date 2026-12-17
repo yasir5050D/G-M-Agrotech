@@ -77,6 +77,12 @@ export class App {
         { label: 'Fleet Rigs', route: 'driver', icon: 'local_shipping' },
         { label: 'Orchard Ledgers', route: 'subscription', icon: 'receipt_long' }
       ] },
+      ...(role === 'ADMIN' ? [{ id: 'admin', label: 'System Admin', items: [
+        { label: 'Growers', route: 'admin-growers', icon: 'agriculture' },
+        { label: 'Users & Staff', route: 'admin-users', icon: 'manage_accounts' },
+        { label: 'Roles', route: 'admin-roles', icon: 'badge' },
+        { label: 'Add Staff', route: 'admin-onboard', icon: 'person_add' }
+      ] }] : []),
       { id: 'operations', label: 'Services', items: [
         { label: 'Rate Card', route: 'rates', icon: 'payments' },
         { label: 'Agronomist', route: 'advisor', icon: 'psychiatry' }

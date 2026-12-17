@@ -352,11 +352,11 @@
       <!-- EXECUTION LOG MODAL -->
       @if (selectedJobForLog(); as job) {
         <div class="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-lg w-full border border-stone-200 shadow-2xl p-6 sm:p-8 space-y-4 animate-in fade-in">
+          <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-2xl p-5 sm:p-6 space-y-4 animate-in fade-in">
             <div class="flex items-center justify-between pb-3 border-b border-stone-200">
               <div>
-                <h3 class="text-base font-black text-stone-900">Record Spray Execution Log</h3>
-                <span class="text-xs text-stone-500">{{ job.id }} &middot; {{ job.clientName }}</span>
+                <h3 class="text-lg font-bold text-stone-900">Complete spray run</h3>
+                <span class="text-xs text-stone-500">{{ job.farmName }} · {{ job.clientName }} · {{ job.id }}</span>
               </div>
               <button
                 type="button"
@@ -368,10 +368,11 @@
               </button>
             </div>
 
-            <form [formGroup]="logForm" (ngSubmit)="submitLog()" class="space-y-4 text-xs">
-              <div class="grid grid-cols-2 gap-3">
+            <form [formGroup]="logForm" (ngSubmit)="submitLog()" class="space-y-4 text-sm">
+              <p class="text-xs text-stone-600">Enter the two required readings to finish this run. Other field notes are optional.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label for="actualTankeysPumped" class="block font-bold text-stone-700 mb-1">Tankeys Pumped *</label>
+                  <label for="actualTankeysPumped" class="block font-semibold text-stone-700 mb-1">Loads sprayed *</label>
                   <input
                     id="actualTankeysPumped"
                     type="number"
@@ -380,7 +381,7 @@
                   />
                 </div>
                 <div>
-                  <label for="operatingBarPressure" class="block font-bold text-stone-700 mb-1">HTP Pressure (Bar) *</label>
+                  <label for="operatingBarPressure" class="block font-semibold text-stone-700 mb-1">Pump pressure (bar) *</label>
                   <input
                     id="operatingBarPressure"
                     type="number"
@@ -391,9 +392,12 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-3">
+              <details class="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
+                <summary class="cursor-pointer font-semibold text-stone-700">Add optional field details</summary>
+                <div class="mt-4 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label for="hoseLengthDeployedMeters" class="block font-bold text-stone-700 mb-1">Hose Length Deployed</label>
+                  <label for="hoseLengthDeployedMeters" class="block font-semibold text-stone-700 mb-1">Hose length used</label>
                   <select
                     id="hoseLengthDeployedMeters"
                     formControlName="hoseLengthDeployedMeters"
@@ -407,7 +411,7 @@
                   </select>
                 </div>
                 <div>
-                  <label for="dieselConsumedLitres" class="block font-bold text-stone-700 mb-1">Diesel Consumed (L)</label>
+                  <label for="dieselConsumedLitres" class="block font-semibold text-stone-700 mb-1">Diesel used (litres)</label>
                   <input
                     id="dieselConsumedLitres"
                     type="number"
@@ -418,7 +422,7 @@
               </div>
 
               <div>
-                <label for="chemicalsAppliedSummary" class="block font-bold text-stone-700 mb-1">Chemicals &amp; Agitation Notes</label>
+                <label for="chemicalsAppliedSummary" class="block font-semibold text-stone-700 mb-1">Chemicals used</label>
                 <textarea
                   id="chemicalsAppliedSummary"
                   rows="2"
@@ -428,21 +432,23 @@
               </div>
 
               <div>
-                <label for="driverNotesField" class="block font-bold text-stone-700 mb-1">Field Observations / Grower Remarks</label>
+                <label for="driverNotesField" class="block font-semibold text-stone-700 mb-1">Field notes</label>
                 <input
                   id="driverNotesField"
                   type="text"
                   formControlName="notes"
                   class="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-stone-900 bg-white"
-                  placeholder="e.g. Upper 28-ft central leader thoroughly drenched, uniform canopy fog."
+                  placeholder="Add a note if needed"
                 />
               </div>
 
+                </div>
+              </details>
               <!-- Balance Collection Notice in INR -->
-              <div class="p-3 bg-stone-50 rounded-xl border border-stone-200 flex items-center justify-between">
+              <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between">
                 <div>
-                  <span class="text-stone-500 block text-[11px] font-medium">Balance to Collect from Grower:</span>
-                  <strong class="text-stone-900 text-sm font-black">{{ sprayService.formatInr(job.estimatedCost - job.advanceAmountPaid) }}</strong>
+                  <span class="text-stone-600 block text-xs">Balance to collect</span>
+                  <strong class="text-stone-900 text-lg font-bold">{{ sprayService.formatInr(job.estimatedCost - job.advanceAmountPaid) }}</strong>
                 </div>
                 <span class="text-xs font-bold text-stone-800">
                   Cash / UPI (₹ INR)
@@ -462,7 +468,7 @@
                   class="py-2.5 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <mat-icon class="text-sm">verified</mat-icon>
-                  <span>Submit Log &amp; Mark Completed</span>
+                  <span>Mark spray complete</span>
                 </button>
               </div>
             </form>
