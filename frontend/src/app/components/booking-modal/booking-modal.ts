@@ -1,4 +1,4 @@
-﻿import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed, effect } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
@@ -286,7 +286,7 @@ export class BookingModal {
 
     const ok = await this.alert.confirm({
       title: isUnsafe ? 'High-Wind Drift Alert Active' : 'Confirm Orchard Spray Booking?',
-      text: `${f.farmName} (${kanals} Kanals) in ${f.villageName} on ${this.selectedDate()} (${f.preferredTimeSlot}). Estimated tariff ${this.sprayService.formatInr(this.calculatedTotalCost())} with ${this.sprayService.formatInr(this.calculatedAdvance())} advance deposit.${isUnsafe ? ' Current wind speed is high; consider switching to Early Morning (06:00 - 09:00).' : !isDateAvailable ? ' Note: All 4 slots on this date are booked — your request will be placed on Priority Waitlist.' : ''}`,
+      text: `${f.farmName} (${kanals} Kanals) in ${f.villageName} on ${this.selectedDate()} (${f.preferredTimeSlot}). Estimated tariff ${this.sprayService.formatInr(this.calculatedTotalCost())}. No advance payment is recorded with this booking request.${isUnsafe ? ' Current wind speed is high; consider switching to Early Morning (06:00 - 09:00).' : !isDateAvailable ? ' Note: All 4 slots on this date are booked — your request will be placed on Priority Waitlist.' : ''}`,
       confirmText: isDateAvailable ? 'Confirm & Lock Slot' : 'Join Priority Waitlist',
       cancelText: 'Edit Booking',
       icon: isUnsafe ? 'warning' : 'question'
@@ -316,7 +316,7 @@ export class BookingModal {
         treatmentType: (f.treatmentType as TreatmentType) || 'Apple Scab & Black Rot Protective Fungicide',
         chemicalProduct: (f.treatmentType as string) || 'Apple Scab & Protective Fungicide',
         paymentMethod: 'UPI / Instant Bank Pay',
-        advancePaid: this.calculatedAdvance(),
+        advancePaid: 0,
         notes: `Direct dialog booking (${this.sprayService.getSprayOptionLabel(this.activeSprayOption())}). Daily Slot requested for ${this.selectedDate()}.`
         ,orchardId: this.selectedOrchardId() || undefined
       });

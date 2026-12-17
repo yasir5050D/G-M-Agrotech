@@ -1,34 +1,50 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
+import { pageMeta, readListQuery } from '../lib/list-query.js';
 
 export async function getNotifications(req: AuthenticatedRequest, res: Response) {
   try {
+    const query = readListQuery(req, 20);
     const isAdmin = req.auth!.role.toUpperCase() === 'ADMIN';
     const phoneFilter = typeof req.query['phone'] === 'string' ? req.query['phone'].trim() : undefined;
+    const searchWhere = query.search ? { OR: [
+      { recipient: { contains: query.search, mode: 'insensitive' as const } },
+      { phone: { contains: query.search, mode: 'insensitive' as const } },
+      { title: { contains: query.search, mode: 'insensitive' as const } },
+      { message: { contains: query.search, mode: 'insensitive' as const } },
+    ] } : {};
+    const readFilter = req.query['read'] === 'true' ? { read: true } : req.query['read'] === 'false' ? { read: false } : {};
+    const statusFilter = typeof req.query['status'] === 'string' && req.query['status'] !== 'ALL' && req.query['status'] !== 'UNREAD'
+      ? { status: req.query['status'] } : {};
 
     if (isAdmin) {
+      const where = { ...(phoneFilter ? { phone: { contains: phoneFilter } } : {}), ...readFilter, ...statusFilter, ...(query.search ? { AND: [searchWhere] } : {}) };
+      const [total, unreadCount] = await Promise.all([prisma.notification.count({ where }), prisma.notification.count({ where: { ...(phoneFilter ? { phone: { contains: phoneFilter } } : {}), read: false } })]);
       const notifications = await prisma.notification.findMany({
-        where: phoneFilter ? { phone: { contains: phoneFilter } } : {},
+        where,
         orderBy: { createdAt: 'desc' },
-        take: 100,
+        skip: query.skip, take: query.pageSize,
       });
-      return res.json({ success: true, notifications });
+      return res.json({ success: true, notifications, pagination: pageMeta(query.page, query.pageSize, total), unreadCount });
     }
 
     const user = await prisma.user.findUnique({ where: { id: req.auth!.sub }, select: { phone: true } });
-    const notifications = await prisma.notification.findMany({
-      where: {
+    const ownershipWhere = {
         OR: [
           { booking: { growerUserId: req.auth!.sub } },
           ...(user?.phone ? [{ phone: user.phone }] : []),
         ],
-      },
+    };
+    const where = { AND: [ownershipWhere, ...(query.search ? [searchWhere] : []), readFilter, statusFilter] };
+    const [total, unreadCount] = await Promise.all([prisma.notification.count({ where }), prisma.notification.count({ where: { ...ownershipWhere, read: false } })]);
+    const notifications = await prisma.notification.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      skip: query.skip, take: query.pageSize,
     });
 
-    return res.json({ success: true, notifications });
+    return res.json({ success: true, notifications, pagination: pageMeta(query.page, query.pageSize, total), unreadCount });
   } catch (err) {
     console.error('Fetch notifications failed:', err);
     return res.status(500).json({ error: 'Failed to load notifications' });

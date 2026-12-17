@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { Alert } from '../../services/alert';
 import { SprayData } from '../../services/spray-data';
 import { PaginationBar } from '../pagination-bar/pagination-bar';
+import { ApiService } from '../../services/api.service';
 
 @Component({
   selector: 'app-admin-roles-view', imports: [PaginationBar], changeDetection: ChangeDetectionStrategy.OnPush,
@@ -14,22 +17,23 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
       <div class="overflow-x-auto rounded-xl border border-stone-200"><table class="w-full text-left text-sm"><thead class="bg-stone-50 text-xs text-stone-500"><tr><th class="px-4 py-3">Role name</th><th class="px-4 py-3">Accounts</th></tr></thead><tbody class="divide-y divide-stone-100">
         @for (role of rows(); track role) { <tr><td class="px-4 py-3 font-semibold text-stone-900">{{ role }}</td><td class="px-4 py-3 text-stone-600">{{ countUsers(role) }}</td></tr> } @empty { <tr><td colspan="2" class="p-8 text-center text-stone-400">No roles found.</td></tr> }
       </tbody></table></div>
-      <app-pagination-bar [totalItems]="filtered().length" [currentPage]="safePage()" [pageSize]="pageSize()" [pageSizeOptions]="[5, 10, 20]" itemLabel="roles" selectId="admin-roles-page-size" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event); page.set(1)" />
+      <app-pagination-bar [totalItems]="result().total" [currentPage]="result().page" [pageSize]="pageSize()" [pageSizeOptions]="[5, 10, 20]" itemLabel="roles" selectId="admin-roles-page-size" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event); page.set(1)" />
     </section>
   `,
 })
 export class AdminRolesView {
-  private spray = inject(SprayData); private alert = inject(Alert);
+  private spray = inject(SprayData); private alert = inject(Alert); private api = inject(ApiService);
   search = signal(''); draft = signal(''); error = signal(''); page = signal(1); pageSize = signal(10);
-  filtered = computed(() => { const q = this.search().trim().toLowerCase(); return this.spray.dynamicRoles().filter(role => !q || role.toLowerCase().includes(q)); });
-  safePage = computed(() => Math.min(this.page(), Math.max(1, Math.ceil(this.filtered().length / this.pageSize()))));
-  rows = computed(() => this.filtered().slice((this.safePage() - 1) * this.pageSize(), this.safePage() * this.pageSize()));
-  countUsers(role: string): number { return this.spray.getAllKnownUsers().filter(user => user.role.toUpperCase() === role.toUpperCase()).length; }
+  refreshKey = signal(0);
+  query = computed(() => ({ page: this.page(), pageSize: this.pageSize(), search: this.search(), refresh: this.refreshKey() }));
+  result = toSignal(toObservable(this.query).pipe(debounceTime(150), switchMap(({ refresh: _refresh, ...query }) => this.api.getRoles(query)), map(response => ({ rows: response.roles, total: response.pagination?.total ?? response.roles.length, page: response.pagination?.page ?? this.page(), counts: response.roleCounts || {} })), catchError(() => of({ rows: [] as string[], total: 0, page: 1, counts: {} as Record<string, number> }))), { initialValue: { rows: [] as string[], total: 0, page: 1, counts: {} as Record<string, number> } });
+  rows = computed(() => this.result().rows);
+  countUsers(role: string): number { return this.result().counts[role.toUpperCase()] || 0; }
   async addRole(): Promise<void> {
     const role = this.draft().trim().toUpperCase();
     if (!role) return;
     const result = await this.spray.addDynamicRole(role);
     if (!result.success) { this.error.set(result.error || 'Could not add role.'); return; }
-    this.error.set(''); this.draft.set(''); void this.alert.toast(`Role ${role} added`, 'success');
+    this.error.set(''); this.draft.set(''); this.refreshKey.update(value => value + 1); void this.alert.toast(`Role ${role} added`, 'success');
   }
 }

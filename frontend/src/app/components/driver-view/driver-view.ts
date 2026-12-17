@@ -1,4 +1,6 @@
 import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,6 +8,7 @@ import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
 import { SprayJob, JobStatus } from '../../models/spray.models';
 import { PaginationBar } from '../pagination-bar/pagination-bar';
+import { ApiService } from '../../services/api.service';
 
 @Component({
   selector: 'app-driver-view',
@@ -19,6 +22,7 @@ export class DriverView {
   sprayService = inject(SprayData);
   private alert = inject(Alert);
   private fb = inject(FormBuilder);
+  private api = inject(ApiService);
 
   currentDriver = this.sprayService.currentDriver;
   assignedJobs = this.sprayService.driverAssignedJobs;
@@ -36,72 +40,24 @@ export class DriverView {
   runsPage = signal<number>(1);
   runsPageSize = signal<number>(4);
 
-  baseRuns = computed(() => {
-    if (!this.isAdminOrSupervisor()) {
-      return this.assignedJobs();
-    }
-    const all = this.sprayService.jobs();
-    const drvId = this.selectedDriverFilter();
-    if (drvId === 'ALL') return all;
-    return all.filter(j => j.assignedDriverId === drvId);
-  });
-
-  filteredRuns = computed(() => {
-    const list = this.baseRuns();
-    const status = this.runsStatusFilter();
-    const q = this.runsSearch().toLowerCase().trim();
-    return list.filter(job => {
-      const matchStatus = status === 'ALL' || job.status === status;
-      const matchQuery = !q ||
-        job.id.toLowerCase().includes(q) ||
-        job.clientName.toLowerCase().includes(q) ||
-        job.farmName.toLowerCase().includes(q) ||
-        job.villageName.toLowerCase().includes(q) ||
-        job.chemicalProduct.toLowerCase().includes(q) ||
-        job.treatmentType.toLowerCase().includes(q);
-      return matchStatus && matchQuery;
-    });
-  });
-
-  safeRunsPage = computed(() => {
-    const totalPages = Math.max(1, Math.ceil(this.filteredRuns().length / Math.max(1, this.runsPageSize())));
-    return Math.min(Math.max(1, this.runsPage()), totalPages);
-  });
-
-  paginatedRuns = computed(() => {
-    const start = (this.safeRunsPage() - 1) * this.runsPageSize();
-    return this.filteredRuns().slice(start, start + this.runsPageSize());
-  });
+  runsQuery = computed(() => ({ page: this.runsPage(), pageSize: this.runsPageSize(), search: this.runsSearch(), status: this.runsStatusFilter(), driverId: this.selectedDriverFilter() }));
+  runsResult = toSignal(toObservable(this.runsQuery).pipe(debounceTime(200), switchMap(query => this.api.getBookings(this.sprayService.currentUserRole(), undefined, undefined, query)), map(response => ({ rows: response.bookings.map(job => this.sprayService.mapBackendBooking(job)), total: response.pagination?.total ?? response.bookings.length, page: response.pagination?.page ?? this.runsPage() })), catchError(() => of({ rows: [] as SprayJob[], total: 0, page: 1 }))), { initialValue: { rows: [] as SprayJob[], total: 0, page: 1 } });
+  filteredRuns = computed(() => this.runsResult().rows);
+  safeRunsPage = computed(() => this.runsResult().page);
+  runTotal = computed(() => this.runsResult().total);
+  paginatedRuns = computed(() => this.runsResult().rows);
 
   // Search & Pagination for Execution Logs
   logsSearch = signal<string>('');
   logsPage = signal<number>(1);
   logsPageSize = signal<number>(3);
 
-  filteredLogs = computed(() => {
-    const all = this.driverLogs();
-    const q = this.logsSearch().toLowerCase().trim();
-    const drvId = this.isAdminOrSupervisor() ? this.selectedDriverFilter() : 'ALL';
-    return all.filter(log => {
-      const matchDriver = drvId === 'ALL' || log.driverId === drvId;
-      const matchQuery = !q ||
-        log.jobId.toLowerCase().includes(q) ||
-        log.driverName.toLowerCase().includes(q) ||
-        (log.chemicalsAppliedSummary && log.chemicalsAppliedSummary.toLowerCase().includes(q)) ||
-        (log.notes && log.notes.toLowerCase().includes(q));
-      return matchDriver && matchQuery;
-    });
-  });
-
-  safeLogsPage = computed(() => {
-    const totalPages = Math.max(1, Math.ceil(this.filteredLogs().length / Math.max(1, this.logsPageSize())));
-    return Math.min(Math.max(1, this.logsPage()), totalPages);
-  });
-
-  paginatedLogs = computed(() => {
-    const start = (this.safeLogsPage() - 1) * this.logsPageSize();
-    return this.filteredLogs().slice(start, start + this.logsPageSize());
-  });
+  logsQuery = computed(() => ({ page: this.logsPage(), pageSize: this.logsPageSize(), search: this.logsSearch(), driverId: this.isAdminOrSupervisor() ? this.selectedDriverFilter() : undefined }));
+  logsResult = toSignal(toObservable(this.logsQuery).pipe(debounceTime(200), switchMap(query => this.api.getDriverLogs(this.currentDriver()?.id, query)), map(response => ({ rows: response.logs.map(log => this.sprayService.mapBackendDriverLog(log)), total: response.pagination?.total ?? response.logs.length, page: response.pagination?.page ?? this.logsPage() })), catchError(() => of({ rows: [], total: 0, page: 1 }))), { initialValue: { rows: [], total: 0, page: 1 } });
+  filteredLogs = computed(() => this.logsResult().rows);
+  safeLogsPage = computed(() => this.logsResult().page);
+  logTotal = computed(() => this.logsResult().total);
+  paginatedLogs = computed(() => this.logsResult().rows);
 
   selectedJobForLog = signal<SprayJob | null>(null);
 

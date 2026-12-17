@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormGroup, FormControl, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
 import { AppleTreeType, TreatmentType, SprayJob, SprayServiceOption } from '../../models/spray.models';
 import { PaginationBar } from '../pagination-bar/pagination-bar';
+import { ApiService } from '../../services/api.service';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-portal-view',
@@ -16,6 +18,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
 })
 export class PortalView {
   sprayService = inject(SprayData);
+  private api = inject(ApiService);
   private alert = inject(Alert);
   Math = Math;
 
@@ -25,10 +28,8 @@ export class PortalView {
   selectedPaymentTier = signal<'30%' | '50%' | '100%'>('30%');
   feedbackPage = signal(1);
   feedbackPageSize = signal(3);
-  paginatedFeedback = computed(() => {
-    const start = (this.feedbackPage() - 1) * this.feedbackPageSize();
-    return this.sprayService.feedbacks().slice(start, start + this.feedbackPageSize());
-  });
+  feedbackResult = toSignal(toObservable(computed(() => ({ page: this.feedbackPage(), pageSize: this.feedbackPageSize() }))).pipe(switchMap(query => this.api.getFeedbacks(query)), map(response => ({ rows: response.feedbacks.map(item => this.sprayService.mapBackendFeedback(item)), total: response.pagination?.total ?? response.feedbacks.length })), catchError(() => of({ rows: [], total: 0 }))), { initialValue: { rows: [], total: 0 } });
+  paginatedFeedback = computed(() => this.feedbackResult().rows);
 
   onFeedbackPageSizeChange(size: number): void {
     this.feedbackPageSize.set(size);

@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
+import { pageMeta, readListQuery } from '../lib/list-query.js';
 
 export const createLogSchema = z.object({
   bookingId: z.string().min(1),
@@ -15,11 +16,25 @@ export const createLogSchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
-export async function listDrivers(_req: Request, res: Response) {
+export async function listDrivers(req: Request, res: Response) {
+  const query = readListQuery(req);
+  const status = typeof req.query['status'] === 'string' ? req.query['status'] : '';
+  const where = {
+    ...(status && status !== 'ALL' ? { status: status as DriverStatus } : {}),
+    ...(query.search ? { OR: [
+      { user: { fullName: { contains: query.search, mode: 'insensitive' as const } } },
+      { user: { phone: { contains: query.search, mode: 'insensitive' as const } } },
+      { rigLabel: { contains: query.search, mode: 'insensitive' as const } },
+      { trolleyNumber: { contains: query.search, mode: 'insensitive' as const } },
+      { assignedZone: { contains: query.search, mode: 'insensitive' as const } },
+    ] } : {}),
+  };
   try {
+    const total = await prisma.driverProfile.count({ where });
     const drivers = await prisma.driverProfile.findMany({
+      where,
       include: { user: { select: { fullName: true, phone: true } } },
-      orderBy: { completedJobsCount: 'desc' },
+      orderBy: { completedJobsCount: 'desc' }, skip: query.skip, take: query.pageSize,
     });
     return res.json({
       success: true,
@@ -28,7 +43,7 @@ export async function listDrivers(_req: Request, res: Response) {
         trolleyNumber: d.trolleyNumber, tankeyCapacity: d.tankeyCapacity, pumpType: d.pumpType,
         experienceYears: d.experienceYears, assignedZone: d.assignedZone, status: d.status,
         rating: d.rating, completedJobsCount: d.completedJobsCount,
-      })),
+      })), pagination: pageMeta(query.page, query.pageSize, total),
     });
   } catch (err) {
     console.error('Fetch drivers failed:', err);
@@ -38,7 +53,18 @@ export async function listDrivers(_req: Request, res: Response) {
 
 export async function listDriverLogs(req: AuthenticatedRequest, res: Response) {
   try {
-    const where = req.auth!.role === 'DRIVER' && req.auth!.driverId ? { driverId: req.auth!.driverId } : {};
+    const query = readListQuery(req);
+    const where = {
+      ...(req.auth!.role === 'DRIVER' && req.auth!.driverId ? { driverId: req.auth!.driverId } : {}),
+      ...(req.auth!.role !== 'DRIVER' && typeof req.query['driverId'] === 'string' && req.query['driverId'] !== 'ALL' ? { driverId: req.query['driverId'] } : {}),
+      ...(query.search ? { OR: [
+        { booking: { bookingNumber: { contains: query.search, mode: 'insensitive' as const } } },
+        { booking: { growerName: { contains: query.search, mode: 'insensitive' as const } } },
+        { chemicalsAppliedSummary: { contains: query.search, mode: 'insensitive' as const } },
+        { notes: { contains: query.search, mode: 'insensitive' as const } },
+      ] } : {}),
+    };
+    const total = await prisma.driverSprayLog.count({ where });
     const logs = await prisma.driverSprayLog.findMany({
       where,
       include: {
@@ -46,9 +72,9 @@ export async function listDriverLogs(req: AuthenticatedRequest, res: Response) {
         booking: { select: { bookingNumber: true, growerName: true, villageName: true } },
       },
       orderBy: { completedAt: 'desc' },
-      take: 100,
+      skip: query.skip, take: query.pageSize,
     });
-    return res.json({ success: true, logs });
+    return res.json({ success: true, logs, pagination: pageMeta(query.page, query.pageSize, total) });
   } catch (err) {
     console.error('Fetch driver logs failed:', err);
     return res.status(500).json({ error: 'Failed to load driver logs' });

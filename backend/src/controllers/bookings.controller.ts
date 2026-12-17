@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
+import { pageMeta, readListQuery } from '../lib/list-query.js';
 
 export const createBookingSchema = z.object({
   growerName: z.string().trim().min(2).max(120), farmName: z.string().trim().min(2).max(160),
@@ -53,19 +54,97 @@ export async function getAvailability(req: Request, res: Response) {
 
 export async function listBookings(req: AuthenticatedRequest, res: Response) {
   const role = req.auth!.role.toUpperCase();
+  const query = readListQuery(req);
+  const statusMap: Record<string, JobStatus> = {
+    'Quote Pending': JobStatus.QUOTE_PENDING,
+    'Booking Requested & Confirmed': JobStatus.BOOKING_REQUESTED_AND_CONFIRMED,
+    'Advance Paid & Scheduled': JobStatus.ADVANCE_PAID_AND_SCHEDULED,
+    'Tankey Filling & En Route': JobStatus.TANKEY_FILLING_AND_EN_ROUTE,
+    'Completed': JobStatus.COMPLETED,
+    'Invoiced & Fully Paid': JobStatus.INVOICED_AND_FULLY_PAID,
+    'Waitlist (Capacity Full)': JobStatus.WAITLIST_CAPACITY_FULL,
+    'Cancelled': JobStatus.CANCELLED,
+  };
   try {
-    const where = role === 'ADMIN' || role === 'SUPERVISOR' ? {}
+    const scope = role === 'ADMIN' || role === 'SUPERVISOR' ? {}
       : role === 'DRIVER' && req.auth!.driverId ? { assignedDriverId: req.auth!.driverId }
       : { OR: [{ growerUserId: req.auth!.sub }, { email: req.auth!.email }] };
+    const searchWhere = query.search ? { OR: [
+      { bookingNumber: { contains: query.search, mode: 'insensitive' as const } },
+      { farmName: { contains: query.search, mode: 'insensitive' as const } },
+      { growerName: { contains: query.search, mode: 'insensitive' as const } },
+      { villageName: { contains: query.search, mode: 'insensitive' as const } },
+      { phone: { contains: query.search, mode: 'insensitive' as const } },
+      { treatmentType: { contains: query.search, mode: 'insensitive' as const } },
+      { chemicalProduct: { contains: query.search, mode: 'insensitive' as const } },
+    ] } : {};
+    const requestedStatus = typeof req.query['status'] === 'string' ? req.query['status'] : '';
+    const where = {
+      ...scope,
+      ...(requestedStatus === 'ACTIVE' ? { status: { notIn: [JobStatus.COMPLETED, JobStatus.INVOICED_AND_FULLY_PAID, JobStatus.CANCELLED] } } : {}),
+      ...(requestedStatus === 'COMPLETED' ? { status: { in: [JobStatus.COMPLETED, JobStatus.INVOICED_AND_FULLY_PAID] } } : {}),
+      ...(requestedStatus && requestedStatus !== 'All' && statusMap[requestedStatus] ? { status: statusMap[requestedStatus] } : {}),
+      ...(role !== 'DRIVER' && typeof req.query['driverId'] === 'string' && req.query['driverId'] !== 'ALL' ? { assignedDriverId: req.query['driverId'] } : {}),
+      ...(typeof req.query['village'] === 'string' && req.query['village'] !== 'All' ? { villageName: req.query['village'] } : {}),
+      ...(typeof req.query['treatment'] === 'string' && req.query['treatment'] !== 'All' ? { treatmentType: req.query['treatment'] } : {}),
+      ...(query.search ? { AND: [searchWhere] } : {}),
+    };
+    const sortKey = typeof req.query['sort'] === 'string' ? req.query['sort'] : 'date-desc';
+    const orderBy = sortKey === 'date-asc' ? { targetDate: 'asc' as const }
+      : sortKey === 'kanals-desc' ? { kanals: 'desc' as const }
+      : sortKey === 'cost-desc' ? { estimatedCostInr: 'desc' as const }
+      : { targetDate: 'desc' as const };
+    const total = await prisma.booking.count({ where });
     const bookings = await prisma.booking.findMany({
       where,
       include: { assignedDriver: { include: { user: { select: { fullName: true, phone: true } } } } },
-      orderBy: { createdAt: 'desc' }, take: 100,
+      orderBy, skip: query.skip, take: query.pageSize,
     });
-    return res.json({ success: true, bookings, role });
+    const values = await prisma.booking.groupBy({ by: ['status'], _count: { _all: true }, where: scope });
+    const statuses = Object.fromEntries(values.map((item) => [item.status, item._count._all]));
+    const [villages, treatments] = role === 'ADMIN' || role === 'SUPERVISOR'
+      ? await Promise.all([
+        prisma.booking.findMany({ distinct: ['villageName'], select: { villageName: true }, orderBy: { villageName: 'asc' } }),
+        prisma.booking.findMany({ distinct: ['treatmentType'], select: { treatmentType: true }, orderBy: { treatmentType: 'asc' } }),
+      ])
+      : [[], []];
+    return res.json({ success: true, bookings, role, pagination: pageMeta(query.page, query.pageSize, total), statusCounts: statuses, filters: { villages: villages.map((item) => item.villageName), treatments: treatments.map((item) => item.treatmentType) } });
   } catch (err) {
     console.error('Failed to list bookings:', err);
     return res.status(500).json({ error: 'Failed to load bookings' });
+  }
+}
+
+export async function listGrowerTreatmentSummary(req: AuthenticatedRequest, res: Response) {
+  const query = readListQuery(req);
+  try {
+    const groups = await prisma.booking.groupBy({
+      by: ['treatmentType', 'chemicalProduct', 'status', 'tankeySizeLiters'],
+      where: { growerUserId: req.auth!.sub },
+      _count: { _all: true },
+      _sum: { tankeysRequired: true },
+    });
+    const summary = new Map<string, { type: string; count: number; completed: number; upcoming: number; litres: number; chemicals: Set<string> }>();
+    for (const group of groups) {
+      const type = group.treatmentType || 'Spray';
+      const row = summary.get(type) || { type, count: 0, completed: 0, upcoming: 0, litres: 0, chemicals: new Set<string>() };
+      row.count += group._count._all;
+      if ([JobStatus.COMPLETED, JobStatus.INVOICED_AND_FULLY_PAID].includes(group.status)) row.completed += group._count._all;
+      else if (group.status !== JobStatus.CANCELLED) row.upcoming += group._count._all;
+      row.litres += (group._sum.tankeysRequired || 0) * group.tankeySizeLiters;
+      if (group.chemicalProduct) row.chemicals.add(group.chemicalProduct);
+      summary.set(type, row);
+    }
+    const search = query.search.toLowerCase();
+    const filtered = [...summary.values()]
+      .map((row) => ({ ...row, chemicals: [...row.chemicals].join(', ') }))
+      .filter((row) => !search || `${row.type} ${row.chemicals}`.toLowerCase().includes(search))
+      .sort((a, b) => b.count - a.count);
+    const rows = filtered.slice(query.skip, query.skip + query.pageSize);
+    return res.json({ success: true, rows, pagination: pageMeta(query.page, query.pageSize, filtered.length) });
+  } catch (err) {
+    console.error('Failed to load grower treatment summary:', err);
+    return res.status(500).json({ error: 'Failed to load treatment summary' });
   }
 }
 
@@ -102,7 +181,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response) {
     const hoseFee = data.hosePipeLengthMeters >= 300 ? rateCard.pipeLabor300mInr : data.hosePipeLengthMeters >= 200 ? rateCard.pipeLabor200mInr : 0;
     const mobFee = data.distanceKm > rateCard.freeZoneRadiusKm ? (data.distanceKm - rateCard.freeZoneRadiusKm) * rateCard.mobilizationPerKmBeyond4Km : 0;
     const estimatedCostInr = Math.round(tankeysRequired * tankeyRate + hoseFee + mobFee);
-    const advanceAmountPaidInr = data.advancePaid ?? Math.round(estimatedCostInr * (rateCard.advanceDepositPercent / 100));
+    const advanceAmountPaidInr = Math.max(0, Number(data.advancePaid) || 0);
     const openDriver = isAvailable ? await prisma.driverProfile.findFirst({ where: { status: 'AVAILABLE' } }) : null;
     const bookingNumber = `JOB-${Math.floor(310 + Math.random() * 90000)}`;
     const receiptNumber = `ADV-INR-${Math.floor(10000 + Math.random() * 89999)}`;
@@ -118,14 +197,14 @@ export async function createBooking(req: AuthenticatedRequest, res: Response) {
         tankeysRequired, sprayServiceOption: isOperator ? SprayServiceOption.OPERATOR_SPRAY : SprayServiceOption.SELF_SPRAY,
         hosePipeLengthMeters: data.hosePipeLengthMeters, treatmentType: data.treatmentType, targetDate: data.targetDate,
         preferredTimeSlot: data.preferredTimeSlot, slotNumber, status, currency: 'INR', estimatedCostInr,
-        advanceAmountPaidInr, paymentStatus, paymentMethod: data.paymentMethod || 'UPI / Instant Bank Pay', receiptNumber,
+        advanceAmountPaidInr, paymentStatus, paymentMethod: data.paymentMethod || 'UPI / Instant Bank Pay', receiptNumber: advanceAmountPaidInr > 0 ? receiptNumber : null,
         assignedDriverId: openDriver?.id, chemicalProduct: data.chemicalProduct, growerRemarks: data.growerRemarks,
       } });
       const notification = await tx.notification.create({ data: {
         bookingId: booking.id, recipient: data.growerName, phone: data.phone, targetDate: data.targetDate, slotNumber,
         isAvailable, title: isAvailable ? 'Booking Confirmed' : 'Date Full - Standby',
         message: isAvailable
-          ? `Spray slot #${slotNumber} of ${maxCapacity} confirmed for ${data.targetDate} (${data.preferredTimeSlot}). Ref: ${receiptNumber}.`
+          ? `Spray slot #${slotNumber} of ${maxCapacity} confirmed for ${data.targetDate} (${data.preferredTimeSlot}).${advanceAmountPaidInr > 0 ? ` Advance receipt: ${receiptNumber}.` : ''}`
           : `Date ${data.targetDate} has reached daily capacity (${maxCapacity}/${maxCapacity}). Added to priority waitlist.`,
         status: isAvailable ? 'Confirmed Available' : 'Waitlist (Date Full)',
       } });

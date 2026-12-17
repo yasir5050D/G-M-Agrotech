@@ -3,6 +3,7 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
+import { pageMeta, readListQuery } from '../lib/list-query.js';
 
 const orchardSchema = z.object({
   name: z.string().trim().min(2).max(160),
@@ -21,12 +22,16 @@ function mapTreeType(raw: string): AppleTreeType {
 }
 
 export async function listGrowerOrchards(req: AuthenticatedRequest, res: Response) {
+  const query = readListQuery(req);
+  const where = { growerUserId: req.auth!.sub, ...(query.search ? { OR: [
+    { name: { contains: query.search, mode: 'insensitive' as const } },
+    { villageName: { contains: query.search, mode: 'insensitive' as const } },
+    { appleVariety: { contains: query.search, mode: 'insensitive' as const } },
+  ] } : {}) };
   try {
-    const orchards = await prisma.orchard.findMany({
-      where: { growerUserId: req.auth!.sub },
-      orderBy: { createdAt: 'desc' },
-    });
-    return res.json({ success: true, orchards });
+    const total = await prisma.orchard.count({ where });
+    const orchards = await prisma.orchard.findMany({ where, orderBy: { createdAt: 'desc' }, skip: query.skip, take: query.pageSize });
+    return res.json({ success: true, orchards, pagination: pageMeta(query.page, query.pageSize, total) });
   } catch (err) {
     console.error('List grower orchards failed:', err);
     return res.status(500).json({ error: 'Failed to load orchards' });

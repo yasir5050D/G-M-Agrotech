@@ -1690,15 +1690,15 @@ export class SprayData {
     if (!user) return;
 
     const requests = [
-      firstValueFrom(this.api.getBookings(user.role)),
-      firstValueFrom(this.api.getNotifications()),
+      firstValueFrom(this.api.getBookings(user.role, undefined, undefined, { pageSize: 100 })),
+      firstValueFrom(this.api.getNotifications(undefined, { pageSize: 100 })),
       ...(user.role === 'ADMIN' || user.role === 'DRIVER'
-        ? [firstValueFrom(this.api.getDriverLogs(user.driverId))]
+        ? [firstValueFrom(this.api.getDriverLogs(user.driverId, { pageSize: 100 }))]
         : []),
       ...(user.role === 'ADMIN'
-        ? [firstValueFrom(this.api.getUsers()), firstValueFrom(this.api.getRoles())]
+        ? [firstValueFrom(this.api.getUsers({ pageSize: 100 })), firstValueFrom(this.api.getRoles({ pageSize: 100 }))]
         : []),
-      ...(user.role === 'GROWER' ? [firstValueFrom(this.api.getOrchards())] : [])
+      ...(user.role === 'GROWER' ? [firstValueFrom(this.api.getOrchards({ pageSize: 100 }))] : [])
     ];
     const results = await Promise.allSettled(requests);
     const bookingsResult = results[0];
@@ -1757,7 +1757,7 @@ export class SprayData {
     };
   }
 
-  private mapBackendBooking(value: unknown): SprayJob {
+  mapBackendBooking(value: unknown): SprayJob {
     const booking = value as Record<string, unknown>;
     const assigned = booking['assignedDriver'] as Record<string, unknown> | null;
     const assignedUser = assigned?.['user'] as Record<string, unknown> | undefined;
@@ -1826,7 +1826,7 @@ export class SprayData {
     };
   }
 
-  private mapBackendNotification(value: unknown): GrowerNotification {
+  mapBackendNotification(value: unknown): GrowerNotification {
     const item = value as Record<string, unknown>;
     const booking = this.jobs().find((job) => job.id === item['bookingId']);
     const isAvailable = Boolean(item['isAvailable']);
@@ -1847,7 +1847,7 @@ export class SprayData {
     };
   }
 
-  private mapBackendDriverLog(value: unknown): DriverSprayLog {
+  mapBackendDriverLog(value: unknown): DriverSprayLog {
     const item = value as Record<string, unknown>;
     const driver = item['driver'] as Record<string, unknown> | undefined;
     const driverUser = driver?.['user'] as Record<string, unknown> | undefined;
@@ -1866,7 +1866,7 @@ export class SprayData {
     };
   }
 
-  private mapBackendFeedback(value: unknown): GrowerFeedback {
+  mapBackendFeedback(value: unknown): GrowerFeedback {
     const item = value as Record<string, unknown>;
     return {
       id: String(item['id'] || ''),
@@ -2803,9 +2803,7 @@ export class SprayData {
       : 0;
 
     const estimatedCost = Math.round(baseCost + hoseFee + mobFee);
-    const advancePaid = data.advancePaid !== undefined
-      ? data.advancePaid
-      : Math.round(estimatedCost * (rc.advanceDepositPercent / 100));
+    const advancePaid = Math.max(0, Number(data.advancePaid) || 0);
     const timeSlot = data.preferredTimeSlot || 'Early Morning (06:00 - 09:00)';
 
     let slotNumber: number | undefined;
@@ -2821,7 +2819,7 @@ export class SprayData {
       slotNumber = bookedCount + 1;
       jobStatus = advancePaid > 0 ? 'Advance Paid & Scheduled' : 'Booking Requested & Confirmed';
       notifStatus = 'Confirmed Available';
-      notifMessage = `✅ G&M Agrotech Solutions - Spray Slot Reserved! Hello ${data.clientName}, your booking for ${data.targetDate} (${timeSlot}) at ${data.villageName} (${kanals} Kanals) is AVAILABLE and CONFIRMED. Daily Slot #${slotNumber} of 4 is locked for our tractor trolley tankey sprayer rig.${weatherNotice} Reference: ${receiptNum}.`;
+      notifMessage = `✅ G&M Agrotech Solutions - Spray Slot Reserved! Hello ${data.clientName}, your booking for ${data.targetDate} (${timeSlot}) at ${data.villageName} (${kanals} Kanals) is AVAILABLE and CONFIRMED. Daily Slot #${slotNumber} of 4 is locked for our tractor trolley tankey sprayer rig.${weatherNotice}${advancePaid > 0 ? ` Advance receipt: ${receiptNum}.` : ''}`;
     } else {
       jobStatus = 'Waitlist (Capacity Full)';
       notifStatus = 'Waitlist (Date Full)';
@@ -2865,7 +2863,7 @@ export class SprayData {
           : 'Unpaid',
       advanceAmountPaid: advancePaid,
       paymentMethod: data.paymentMethod || 'UPI / Instant Bank Pay',
-      paymentReceiptNumber: receiptNum,
+      paymentReceiptNumber: advancePaid > 0 ? receiptNum : undefined,
       paymentTimestamp: advancePaid > 0 ? new Date().toISOString() : undefined,
       assignedDriverId: openDriver ? openDriver.id : undefined,
       assignedDriverName: openDriver ? openDriver.name : undefined,

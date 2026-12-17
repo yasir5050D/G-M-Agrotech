@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest, hashPassword, signSessionToken, verifyPassword } from '../middleware/auth.js';
+import { pageMeta, readListQuery } from '../lib/list-query.js';
 
 const loginSchema = z.object({ email: z.string().email().max(160), password: z.string().min(6).max(128) });
 const registerSchema = z.object({
@@ -151,10 +152,16 @@ export async function deleteUser(req: AuthenticatedRequest, res: Response) {
   }
 }
 
-export async function getRoles(_req: Request, res: Response) {
+export async function getRoles(req: Request, res: Response) {
+  const query = readListQuery(req);
+  const where = query.search ? { name: { contains: query.search, mode: 'insensitive' as const } } : {};
   try {
-    const roles = await prisma.roleDefinition.findMany({ orderBy: { name: 'asc' } });
-    return res.json({ success: true, roles: roles.map((r) => r.name) });
+    const [total, roles, userRoles] = await Promise.all([
+      prisma.roleDefinition.count({ where }),
+      prisma.roleDefinition.findMany({ where, orderBy: { name: 'asc' }, skip: query.skip, take: query.pageSize }),
+      prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
+    ]);
+    return res.json({ success: true, roles: roles.map((r) => r.name), pagination: pageMeta(query.page, query.pageSize, total), roleCounts: Object.fromEntries(userRoles.map((item) => [item.role, item._count._all])) });
   } catch (err) {
     console.error('Fetch roles failed:', err);
     return res.status(500).json({ error: 'Failed to load roles' });
@@ -176,10 +183,24 @@ export async function createRole(req: AuthenticatedRequest, res: Response) {
   }
 }
 
-export async function listUsers(_req: AuthenticatedRequest, res: Response) {
+export async function listUsers(req: AuthenticatedRequest, res: Response) {
+  const query = readListQuery(req);
+  const role = typeof req.query['role'] === 'string' ? req.query['role'].toUpperCase() : '';
+  const where = {
+    ...(role === 'STAFF' ? { role: { not: UserRole.GROWER } } : role && role !== 'ALL' ? { role: role as UserRole } : {}),
+    ...(query.search ? { OR: [
+      { fullName: { contains: query.search, mode: 'insensitive' as const } },
+      { email: { contains: query.search, mode: 'insensitive' as const } },
+      { phone: { contains: query.search, mode: 'insensitive' as const } },
+      { farmName: { contains: query.search, mode: 'insensitive' as const } },
+      { villageName: { contains: query.search, mode: 'insensitive' as const } },
+    ] } : {}),
+  };
   try {
-    const users = await prisma.user.findMany({ include: { driverProfile: true }, orderBy: { createdAt: 'desc' } });
-    return res.json({ success: true, users: users.map(sanitizeUser) });
+    const total = await prisma.user.count({ where });
+    const users = await prisma.user.findMany({ where, include: { driverProfile: true }, orderBy: { createdAt: 'desc' }, skip: query.skip, take: query.pageSize });
+    const roleRows = await prisma.user.groupBy({ by: ['role'], _count: { _all: true } });
+    return res.json({ success: true, users: users.map(sanitizeUser), pagination: pageMeta(query.page, query.pageSize, total), roleCounts: Object.fromEntries(roleRows.map((item) => [item.role, item._count._all])) });
   } catch (err) {
     console.error('Fetch users failed:', err);
     return res.status(500).json({ error: 'Failed to load users' });

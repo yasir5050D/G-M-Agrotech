@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed, output } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
+import { ApiService } from '../../services/api.service';
 import { Router } from '@angular/router';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-header',
@@ -15,6 +18,7 @@ import { Router } from '@angular/router';
 export class Header {
   sprayService = inject(SprayData);
   private alert = inject(Alert);
+  private api = inject(ApiService);
   private router = inject(Router);
   mobileOpen = signal(false);
   notifOpen = signal(false);
@@ -25,36 +29,10 @@ export class Header {
   notifPage = signal<number>(1);
   notifPageSize = signal<number>(3);
   showAllNotifications = signal(false);
-
-  visibleNotifications = computed(() => {
-    const notifications = this.sprayService.notifications();
-    return this.showAllNotifications() ? notifications : notifications.slice(0, 5);
-  });
-
-  filteredNotifications = computed(() => {
-    const list = this.sprayService.notifications();
-    const f = this.notifFilter();
-    const q = this.notifSearch().toLowerCase().trim();
-    return list.filter(n => {
-      const matchFilter = f === 'ALL' || (f === 'UNREAD' ? !n.read : n.status === f);
-      const matchQuery = !q ||
-        n.growerName.toLowerCase().includes(q) ||
-        n.villageName.toLowerCase().includes(q) ||
-        n.message.toLowerCase().includes(q) ||
-        n.jobId.toLowerCase().includes(q);
-      return matchFilter && matchQuery;
-    });
-  });
-
-  safeNotifPage = computed(() => {
-    const totalPages = Math.max(1, Math.ceil(this.filteredNotifications().length / Math.max(1, this.notifPageSize())));
-    return Math.min(Math.max(1, this.notifPage()), totalPages);
-  });
-
-  paginatedNotifications = computed(() => {
-    const start = (this.safeNotifPage() - 1) * this.notifPageSize();
-    return this.filteredNotifications().slice(start, start + this.notifPageSize());
-  });
+  notificationRefresh = signal(0);
+  notificationQuery = computed(() => ({ page: this.notifPage(), pageSize: this.showAllNotifications() ? 10 : 5, search: this.notifSearch(), read: this.notifFilter() === 'UNREAD' ? false : undefined, status: this.notifFilter() !== 'ALL' && this.notifFilter() !== 'UNREAD' ? this.notifFilter() : undefined, refresh: this.notificationRefresh() }));
+  notificationResult = toSignal(toObservable(this.notificationQuery).pipe(switchMap(({ refresh: _refresh, ...query }) => this.api.getNotifications(undefined, query)), map(response => ({ rows: response.notifications.map(item => this.sprayService.mapBackendNotification(item)), total: response.pagination?.total ?? response.notifications.length, page: response.pagination?.page ?? 1, totalPages: response.pagination?.totalPages ?? 1, unreadCount: response.unreadCount ?? 0 })), catchError(() => of({ rows: [], total: 0, page: 1, totalPages: 1, unreadCount: 0 }))), { initialValue: { rows: [], total: 0, page: 1, totalPages: 1, unreadCount: 0 } });
+  visibleNotifications = computed(() => this.notificationResult().rows);
 
   onNotifSearch(event: Event): void {
     this.notifSearch.set((event.target as HTMLInputElement).value);
@@ -67,8 +45,13 @@ export class Header {
   }
 
   onNotifPageSizeChange(size: number): void {
-    this.notifPageSize.set(size);
+    this.showAllNotifications.set(size > 5);
     this.notifPage.set(1);
+  }
+
+  changeNotificationPage(direction: -1 | 1): void {
+    const nextPage = this.notificationResult().page + direction;
+    if (nextPage >= 1 && nextPage <= this.notificationResult().totalPages) this.notifPage.set(nextPage);
   }
 
   userInitials = computed(() => {

@@ -17,6 +17,29 @@ import {
 const STORAGE_KEY_API_URL = 'agrispray_api_base_url_v1';
 const STORAGE_KEY_AUTH_TOKEN = 'agrispray_session_token_v1';
 
+export interface ServerListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  role?: string;
+  status?: string;
+  village?: string;
+  treatment?: string;
+  sort?: string;
+  driverId?: string;
+  read?: boolean;
+}
+
+export interface ServerPageMeta { page: number; pageSize: number; total: number; totalPages: number; }
+
+function queryParams(query: ServerListQuery): HttpParams {
+  let params = new HttpParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params = params.set(key, String(value));
+  }
+  return params;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -155,8 +178,8 @@ export class ApiService {
     });
   }
 
-  getRoles(): Observable<{ success: boolean; roles: string[] }> {
-    return this.http.get<{ success: boolean; roles: string[] }>(`${this.apiBaseUrl()}/auth/roles`);
+  getRoles(query: ServerListQuery = {}): Observable<{ success: boolean; roles: string[]; pagination?: ServerPageMeta; roleCounts?: Record<string, number> }> {
+    return this.http.get<{ success: boolean; roles: string[]; pagination?: ServerPageMeta; roleCounts?: Record<string, number> }>(`${this.apiBaseUrl()}/auth/roles`, { params: queryParams(query) });
   }
 
   createRole(role: string): Observable<{ success: boolean; roles: string[] }> {
@@ -167,17 +190,17 @@ export class ApiService {
     );
   }
 
-  getUsers(): Observable<{ success: boolean; users: UserAccount[] }> {
+  getUsers(query: ServerListQuery = {}): Observable<{ success: boolean; users: UserAccount[]; pagination?: ServerPageMeta; roleCounts?: Record<string, number> }> {
     return this.http.get<{ success: boolean; users: UserAccount[] }>(
       `${this.apiBaseUrl()}/auth/users`,
-      { headers: this.getHeaders('ADMIN') }
+      { headers: this.getHeaders('ADMIN'), params: queryParams(query) }
     );
   }
 
-  getOrchards(): Observable<{ success: boolean; orchards: GrowerOrchard[] }> {
+  getOrchards(query: ServerListQuery = {}): Observable<{ success: boolean; orchards: GrowerOrchard[]; pagination?: ServerPageMeta }> {
     return this.http.get<{ success: boolean; orchards: GrowerOrchard[] }>(
       `${this.apiBaseUrl()}/orchards`,
-      { headers: this.getHeaders('GROWER') }
+      { headers: this.getHeaders('GROWER'), params: queryParams(query) }
     );
   }
 
@@ -212,10 +235,16 @@ export class ApiService {
   }
 
   // Bookings APIs
-  getBookings(role?: string, driverId?: string, growerId?: string): Observable<{ success: boolean; bookings: SprayJob[]; role: string }> {
+  getBookings(role?: string, driverId?: string, growerId?: string, query: ServerListQuery = {}): Observable<{ success: boolean; bookings: SprayJob[]; role: string; pagination?: ServerPageMeta; statusCounts?: Record<string, number>; filters?: { villages: string[]; treatments: string[] } }> {
     return this.http.get<{ success: boolean; bookings: SprayJob[]; role: string }>(
       `${this.apiBaseUrl()}/bookings`,
-      { headers: this.getHeaders(role, driverId, growerId) }
+      { headers: this.getHeaders(role, driverId, growerId), params: queryParams(query) }
+    );
+  }
+
+  getGrowerTreatmentSummary(query: ServerListQuery = {}): Observable<{ success: boolean; rows: Array<{ type: string; count: number; completed: number; upcoming: number; litres: number; chemicals: string }>; pagination?: ServerPageMeta }> {
+    return this.http.get<{ success: boolean; rows: Array<{ type: string; count: number; completed: number; upcoming: number; litres: number; chemicals: string }>; pagination?: ServerPageMeta }>(
+      `${this.apiBaseUrl()}/bookings/treatment-summary`, { headers: this.getHeaders('GROWER'), params: queryParams(query) }
     );
   }
 
@@ -283,10 +312,10 @@ export class ApiService {
     return this.http.get<{ success: boolean; drivers: DriverProfile[] }>(`${this.apiBaseUrl()}/drivers`);
   }
 
-  getDriverLogs(driverId?: string): Observable<{ success: boolean; logs: DriverSprayLog[] }> {
+  getDriverLogs(driverId?: string, query: ServerListQuery = {}): Observable<{ success: boolean; logs: DriverSprayLog[]; pagination?: ServerPageMeta }> {
     return this.http.get<{ success: boolean; logs: DriverSprayLog[] }>(
       `${this.apiBaseUrl()}/drivers/logs`,
-      { headers: this.getHeaders('DRIVER', driverId) }
+      { headers: this.getHeaders('DRIVER', driverId), params: queryParams({ ...query, driverId: query.driverId || driverId }) }
     );
   }
 
@@ -314,9 +343,9 @@ export class ApiService {
     );
   }
 
-  getFeedbacks(): Observable<{ success: boolean; feedbacks: GrowerFeedback[] }> {
+  getFeedbacks(query: ServerListQuery = {}): Observable<{ success: boolean; feedbacks: GrowerFeedback[]; pagination?: ServerPageMeta }> {
     return this.http.get<{ success: boolean; feedbacks: GrowerFeedback[] }>(
-      `${this.apiBaseUrl()}/inquiries/feedbacks`
+      `${this.apiBaseUrl()}/inquiries/feedbacks`, { params: queryParams(query) }
     );
   }
 
@@ -340,10 +369,11 @@ export class ApiService {
   }
 
   // Notifications
-  getNotifications(phone?: string): Observable<{ success: boolean; notifications: GrowerNotification[] }> {
-    const url = phone ? `${this.apiBaseUrl()}/notifications?phone=${encodeURIComponent(phone)}` : `${this.apiBaseUrl()}/notifications`;
-    return this.http.get<{ success: boolean; notifications: GrowerNotification[] }>(url, {
-      headers: this.getHeaders()
+  getNotifications(phone?: string, query: ServerListQuery = {}): Observable<{ success: boolean; notifications: GrowerNotification[]; pagination?: ServerPageMeta; unreadCount?: number }> {
+    let params = queryParams(query);
+    if (phone) params = params.set('phone', phone);
+    return this.http.get<{ success: boolean; notifications: GrowerNotification[]; pagination?: ServerPageMeta; unreadCount?: number }>(`${this.apiBaseUrl()}/notifications`, {
+      headers: this.getHeaders(), params
     });
   }
 

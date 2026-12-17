@@ -230,7 +230,7 @@
                   aria-label="Orchard Alerts"
                 >
                   <mat-icon class="text-xl">notifications_none</mat-icon>
-                  @if (sprayService.unreadNotificationCount() > 0) {
+                  @if (notificationResult().unreadCount > 0) {
                     <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-emerald-600 rounded-full ring-2 ring-white"></span>
                   }
                 </button>
@@ -245,7 +245,7 @@
                       </div>
                       <button
                         type="button"
-                        (click)="sprayService.markAllNotificationsAsRead()"
+                        (click)="sprayService.markAllNotificationsAsRead(); notificationRefresh.update(value => value + 1)"
                         class="text-[11px] text-emerald-800 hover:underline font-semibold cursor-pointer"
                       >
                         Mark all read
@@ -272,11 +272,12 @@
                       }
                     </div>
 
-                    @if (sprayService.notifications().length > 5) {
-                      <button type="button" class="w-full py-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-50 rounded-lg" (click)="showAllNotifications.set(!showAllNotifications())">
-                        {{ showAllNotifications() ? 'Show recent notifications' : 'Show all notifications' }}
-                      </button>
-                    }
+                    <div class="flex items-center justify-between gap-2 border-t border-stone-100 pt-2">
+                      <button type="button" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-600 disabled:opacity-40" (click)="changeNotificationPage(-1)" [disabled]="notificationResult().page <= 1">Previous</button>
+                      <span class="text-[10px] text-stone-500">{{ notificationResult().page }} / {{ notificationResult().totalPages }} · {{ notificationResult().total }}</span>
+                      <button type="button" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-600 disabled:opacity-40" (click)="changeNotificationPage(1)" [disabled]="notificationResult().page >= notificationResult().totalPages">Next</button>
+                      <button type="button" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50" (click)="showAllNotifications.set(!showAllNotifications()); notifPage.set(1)">{{ showAllNotifications() ? 'Recent' : 'More' }}</button>
+                    </div>
                   </div>
                 }
               </div>

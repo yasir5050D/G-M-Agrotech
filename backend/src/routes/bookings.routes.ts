@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { assignDriver, cancelGrowerBooking, createBooking, deleteBooking, getAvailability, listBookings, updateBookingStatus } from '../controllers/bookings.controller.js';
+import { assignDriver, cancelGrowerBooking, createBooking, deleteBooking, getAvailability, listBookings, listGrowerTreatmentSummary, updateBookingStatus } from '../controllers/bookings.controller.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 export const bookingsRouter = Router();
 
 // GET /api/bookings/availability?date=YYYY-MM-DD (Public daily capacity check)
 bookingsRouter.get('/availability', getAvailability);
+bookingsRouter.get('/treatment-summary', requireAuth, requireRole('GROWER'), listGrowerTreatmentSummary);
 
 // GET /api/bookings (Authenticated & RBAC scoped)
 bookingsRouter.get('/', requireAuth, listBookings);

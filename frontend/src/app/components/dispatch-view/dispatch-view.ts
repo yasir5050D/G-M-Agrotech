@@ -65,7 +65,8 @@ export class DispatchView {
     kanals: new FormControl<number>(12, { nonNullable: true, validators: [Validators.min(1)] }),
     equipmentType: new FormControl<EquipmentType>('Tractor & Trolley-Mounted Tankey Sprayer (HTP High-Pressure Pump & Long Hose Pipes)', { nonNullable: true }),
     targetDate: new FormControl(new Date().toISOString().substring(0, 10), { nonNullable: true, validators: [Validators.required] }),
-    advanceAmount: new FormControl<number>(2025, { nonNullable: true }),
+    advanceTaken: new FormControl(false, { nonNullable: true }),
+    advanceAmount: new FormControl<number>(0, { nonNullable: true, validators: [Validators.min(0)] }),
     paymentMethod: new FormControl<'UPI / Instant Bank Pay' | 'Credit/Debit Card' | 'Cash Advance Voucher'>('UPI / Instant Bank Pay', { nonNullable: true }),
     chemicalProduct: new FormControl('Mancozeb 75% WP + Captan Protective Mix')
   });
@@ -130,6 +131,10 @@ export class DispatchView {
   async submitNewJob(): Promise<void> {
     if (this.newJobForm.invalid) return;
     const val = this.newJobForm.value;
+    if (val.advanceTaken && !(Number(val.advanceAmount) > 0)) {
+      await this.alert.error('Advance Amount Required', 'Enter the amount received, or leave Advance received unchecked.');
+      return;
+    }
 
     const matchVil = this.sprayService.villages().find(v => v.name === val.villageName);
     const dist = matchVil ? matchVil.distanceKm : 1.5;
@@ -138,7 +143,7 @@ export class DispatchView {
     const tankeysReq = Math.max(1, Math.ceil(kanals / 4.5));
     const rc = this.sprayService.rateCard();
     const est = tankeysReq * (rc.ratePer1500LTankeyInr || 2625);
-    const adv = Number(val.advanceAmount) || 0;
+    const adv = val.advanceTaken ? Number(val.advanceAmount) || 0 : 0;
 
     const ok = await this.alert.confirm({
       title: 'Create Orchard Dispatch?',

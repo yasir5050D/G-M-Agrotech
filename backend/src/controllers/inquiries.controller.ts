@@ -3,6 +3,7 @@ import { InquiryStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
+import { pageMeta, readListQuery } from '../lib/list-query.js';
 
 export const createInquirySchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -56,10 +57,18 @@ export async function updateInquiryStatus(req: AuthenticatedRequest, res: Respon
   }
 }
 
-export async function listFeedbacks(_req: Request, res: Response) {
+export async function listFeedbacks(req: Request, res: Response) {
+  const query = readListQuery(req, 6);
+  const where = query.search ? { OR: [
+    { growerName: { contains: query.search, mode: 'insensitive' as const } },
+    { villageName: { contains: query.search, mode: 'insensitive' as const } },
+    { treatmentDone: { contains: query.search, mode: 'insensitive' as const } },
+    { reviewText: { contains: query.search, mode: 'insensitive' as const } },
+  ] } : {};
   try {
-    const feedbacks = await prisma.feedback.findMany({ orderBy: { createdAt: 'desc' }, take: 24 });
-    return res.json({ success: true, feedbacks });
+    const total = await prisma.feedback.count({ where });
+    const feedbacks = await prisma.feedback.findMany({ where, orderBy: { createdAt: 'desc' }, skip: query.skip, take: query.pageSize });
+    return res.json({ success: true, feedbacks, pagination: pageMeta(query.page, query.pageSize, total) });
   } catch (err) {
     console.error('List feedbacks failed:', err);
     return res.status(500).json({ error: 'Failed to load feedbacks' });
