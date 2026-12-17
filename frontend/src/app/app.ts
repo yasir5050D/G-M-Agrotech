@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { NavigationEnd, Router } from '@angular/router';
@@ -23,6 +23,18 @@ import { BookingModal } from './components/booking-modal/booking-modal';
 import { SprayData } from './services/spray-data';
 import { Alert } from './services/alert';
 
+interface SideNavItem {
+  label: string;
+  route: string;
+  icon: string;
+}
+
+interface SideNavGroup {
+  id: string;
+  label: string;
+  items: SideNavItem[];
+}
+
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +47,47 @@ export class App {
   private alert = inject(Alert);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  sideNavExpanded = signal(true);
+  mobileSideNavOpen = signal(false);
+  expandedGroups = signal<Record<string, boolean>>({ orchard: true, operations: true, management: true });
+
+  sideNavGroups = computed<SideNavGroup[]>(() => {
+    const role = this.sprayService.currentUserRole();
+    if (role === 'GROWER') return [
+      { id: 'orchard', label: 'Orchards', items: [
+        { label: 'Spray Management', route: 'grower-bookings', icon: 'yard' },
+        { label: 'Orchard Map', route: 'orchard-map', icon: 'map' }
+      ] },
+      { id: 'operations', label: 'Tools & Services', items: [
+        { label: 'Tankey Calculator', route: 'calculator', icon: 'calculate' },
+        { label: 'Season Pass', route: 'subscription', icon: 'card_membership' },
+        { label: 'Rates', route: 'rates', icon: 'payments' }
+      ] }
+    ];
+    if (role === 'DRIVER') return [
+      { id: 'management', label: 'My Work', items: [
+        { label: 'Assigned Runs', route: 'driver-bookings', icon: 'assignment' },
+        { label: 'Spray Logs', route: 'driver', icon: 'fact_check' }
+      ] },
+      { id: 'operations', label: 'Tools', items: [
+        { label: 'Tankey Calculator', route: 'calculator', icon: 'calculate' }
+      ] }
+    ];
+    if (role === 'ADMIN' || role === 'SUPERVISOR') return [
+      { id: 'management', label: 'Operations', items: [
+        { label: 'Dispatch', route: 'dispatch', icon: 'calendar_view_week' },
+        { label: 'Fleet Rigs', route: 'driver', icon: 'local_shipping' },
+        { label: 'Orchard Ledgers', route: 'subscription', icon: 'receipt_long' }
+      ] },
+      { id: 'operations', label: 'Services', items: [
+        { label: 'Rate Card', route: 'rates', icon: 'payments' },
+        { label: 'Agronomist', route: 'advisor', icon: 'psychiatry' }
+      ] }
+    ];
+    return [{ id: 'management', label: 'Agronomy', items: [
+      { label: 'Agronomist Advisor', route: 'advisor', icon: 'psychiatry' }
+    ] }];
+  });
 
   constructor() {
     this.router.events.pipe(
@@ -44,6 +97,33 @@ export class App {
       const tab = this.router.url.split('?')[0].replace(/^\//, '') || 'home';
       this.sprayService.activeTab.set(tab);
     });
+  }
+
+  toggleSideNav(): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches) {
+      this.sideNavExpanded.update((expanded) => !expanded);
+      return;
+    }
+    this.mobileSideNavOpen.update((open) => !open);
+  }
+
+  toggleSideNavGroup(groupId: string): void {
+    this.expandedGroups.update((groups) => ({ ...groups, [groupId]: !groups[groupId] }));
+  }
+
+  toggleSideNavExpansion(): void {
+    if (typeof window !== 'undefined' && !window.matchMedia('(min-width: 1024px)').matches) {
+      this.mobileSideNavOpen.set(false);
+      return;
+    }
+    this.sideNavExpanded.update((expanded) => !expanded);
+  }
+
+  navigateFromSideNav(route: string): void {
+    this.sprayService.activeTab.set(route);
+    void this.router.navigateByUrl(`/${route}`);
+    this.mobileSideNavOpen.set(false);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   copyNotification(text: string): void {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, computed, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
@@ -19,6 +19,7 @@ export class Header {
   private router = inject(Router);
   mobileOpen = signal(false);
   notifOpen = signal(false);
+  sideNavToggle = output<void>();
 
   notifSearch = signal<string>('');
   notifFilter = signal<string>('ALL');

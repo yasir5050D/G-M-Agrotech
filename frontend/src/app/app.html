@@ -1,10 +1,60 @@
 <div class="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
   
   <!-- Header -->
-  <app-header />
+  <app-header (sideNavToggle)="toggleSideNav()" />
+
+  @if (sprayService.isLoggedIn()) {
+    @if (mobileSideNavOpen()) {
+      <button type="button" class="fixed inset-x-0 top-16 bottom-0 z-20 bg-stone-950/40 lg:hidden" (click)="mobileSideNavOpen.set(false)" aria-label="Close side navigation"></button>
+    }
+    <aside class="side-nav fixed left-0 top-16 bottom-0 z-30 bg-white border-r border-stone-200 shadow-lg lg:shadow-none transition-all duration-200 -translate-x-full lg:translate-x-0" [class.nav-expanded]="sideNavExpanded()" [class.nav-collapsed]="!sideNavExpanded()" [class.translate-x-0]="mobileSideNavOpen()" [class.-translate-x-full]="!mobileSideNavOpen()">
+      <div class="h-full flex flex-col overflow-y-auto p-3">
+        <div class="flex items-center justify-between px-2 py-3 mb-2 border-b border-stone-100">
+          @if (sideNavExpanded()) {
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-stone-400">Workspace</span>
+          }
+          <button type="button" class="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500" (click)="toggleSideNavExpansion()" [attr.aria-label]="sideNavExpanded() ? 'Collapse side navigation' : 'Expand side navigation'" [title]="sideNavExpanded() ? 'Collapse menu' : 'Expand menu'">
+            <mat-icon class="text-lg">{{ sideNavExpanded() ? 'left_panel_close' : 'left_panel_open' }}</mat-icon>
+          </button>
+        </div>
+
+        <nav class="flex-1 space-y-4" aria-label="Signed-in workspace">
+          @for (group of sideNavGroups(); track group.id) {
+            <section>
+              @if (sideNavExpanded()) {
+                <button type="button" class="w-full flex items-center justify-between px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400 hover:text-stone-700" (click)="toggleSideNavGroup(group.id)" [attr.aria-expanded]="expandedGroups()[group.id] !== false">
+                  <span>{{ group.label }}</span>
+                  <mat-icon class="text-sm">{{ expandedGroups()[group.id] === false ? 'expand_more' : 'expand_less' }}</mat-icon>
+                </button>
+                @if (expandedGroups()[group.id] !== false) {
+                  <div class="space-y-1">
+                    @for (item of group.items; track item.route) {
+                      <button type="button" (click)="navigateFromSideNav(item.route)" [class]="sprayService.activeTab() === item.route ? 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-emerald-50 text-emerald-900 font-bold text-xs' : 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-stone-600 hover:bg-stone-50 font-semibold text-xs'">
+                        <mat-icon class="text-lg shrink-0">{{ item.icon }}</mat-icon>
+                        <span>{{ item.label }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              } @else {
+                <div class="space-y-1">
+                  @for (item of group.items; track item.route) {
+                    <button type="button" (click)="navigateFromSideNav(item.route)" [title]="item.label" [attr.aria-label]="item.label" [class]="sprayService.activeTab() === item.route ? 'w-full flex items-center justify-center px-3 py-2.5 rounded-xl bg-emerald-50 text-emerald-900' : 'w-full flex items-center justify-center px-3 py-2.5 rounded-xl text-stone-600 hover:bg-stone-50'">
+                      <mat-icon class="text-lg">{{ item.icon }}</mat-icon>
+                    </button>
+                  }
+                </div>
+              }
+            </section>
+          }
+        </nav>
+      </div>
+    </aside>
+  }
 
   <!-- Main Viewport Content Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12">
+  <div class="app-main-shell flex-1" [class.nav-expanded]="sprayService.isLoggedIn() && sideNavExpanded()" [class.nav-collapsed]="sprayService.isLoggedIn() && !sideNavExpanded()">
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12">
     @switch (sprayService.activeTab()) {
       @case ('home') { <app-home-view /> }
       @case ('about') { <app-about-view /> }
@@ -46,6 +96,7 @@
       </div>
     </div>
   </footer>
+  </div>
 
   <!-- GLOBAL ON-DEMAND BOOKING DIALOG (OPENS INSTANTLY AS A MODAL) -->
   @if (sprayService.bookingModalOpen()) {

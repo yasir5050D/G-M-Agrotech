@@ -5,10 +5,10 @@
         <div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="text-[11px] font-bold tracking-wider uppercase text-emerald-800">
-              Orchard Operations &middot; Grower Ledger
+              YOUR FARM &middot; SPRAY DASHBOARD
             </div>
             <h1 class="text-2xl font-extrabold text-stone-900 tracking-tight">
-              {{ sprayService.currentUser()?.name || 'Grower Orchard Portal' }}
+              Welcome, {{ sprayService.currentUser()?.name || 'Grower' }}
             </h1>
             <p class="text-xs text-stone-600">
               {{ sprayService.currentUser()?.villageName || 'Orchard Service Belt' }}
@@ -35,17 +35,18 @@
               class="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold rounded-xl text-xs border border-stone-200 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <mat-icon class="text-sm">calculate</mat-icon>
-              <span>Tankey Calculator</span>
+              <span>Estimate Water &amp; Cost</span>
             </button>
           </div>
         </div>
 
-        <!-- 4-COLUMN HAIRLINE METRIC STRIP -->
+        @if (activeMenu() === 'OVERVIEW') {
+        <!-- Simple summary shown on the overview only -->
         <div class="grid grid-cols-2 sm:grid-cols-4 border-t border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 text-xs">
           <div class="p-4 space-y-0.5">
-            <span class="text-stone-500 block text-[11px] font-semibold">Bookings Done</span>
-            <span class="text-xl font-mono font-extrabold text-stone-900 block tabular-nums">{{ myBookings().length }} {{ myBookings().length === 1 ? 'Time' : 'Times' }}</span>
-            <span class="text-[11px] text-stone-500">{{ completedCount() }} done &middot; {{ upcomingCount() }} active</span>
+            <span class="text-stone-500 block text-[11px] font-semibold">Spray Bookings</span>
+            <span class="text-xl font-extrabold text-stone-900 block tabular-nums">{{ myBookings().length }}</span>
+            <span class="text-[11px] text-stone-500">{{ upcomingCount() }} upcoming · {{ completedCount() }} completed</span>
           </div>
 
           <div class="p-4 space-y-0.5">
@@ -55,9 +56,9 @@
           </div>
 
           <div class="p-4 space-y-0.5">
-            <span class="text-stone-500 block text-[11px] font-semibold">Total Volume</span>
-            <span class="text-xl font-mono font-extrabold text-stone-900 block tabular-nums">{{ totalTankeysBooked() }} Tankeys</span>
-            <span class="text-[11px] text-stone-500 font-mono tabular-nums">{{ totalLitresBooked().toLocaleString() }}L &middot; {{ totalKanalsBooked() }} Kanals</span>
+            <span class="text-stone-500 block text-[11px] font-semibold">Water Scheduled</span>
+            <span class="text-xl font-extrabold text-stone-900 block tabular-nums">{{ totalLitresBooked().toLocaleString() }} L</span>
+            <span class="text-[11px] text-stone-500">Across {{ totalKanalsBooked() }} kanals</span>
           </div>
 
           <div class="p-4 space-y-0.5">
@@ -66,8 +67,36 @@
             <span class="text-[11px] text-stone-500">UPI / Cash deposits</span>
           </div>
         </div>
+        }
       </div>
 
+      <nav class="grid grid-cols-2 lg:grid-cols-4 gap-2" aria-label="Grower menus">
+        <button type="button" (click)="activeMenu.set('OVERVIEW')" [attr.aria-pressed]="activeMenu() === 'OVERVIEW'" [class]="activeMenu() === 'OVERVIEW' ? 'p-3 rounded-xl bg-emerald-800 text-white text-left font-bold shadow-sm' : 'p-3 rounded-xl bg-white border border-stone-200 text-stone-700 text-left font-semibold hover:border-emerald-300'">
+          <span class="block text-sm">Overview</span><span class="block text-[11px] opacity-80">Your farm at a glance</span>
+        </button>
+        <button type="button" (click)="activeMenu.set('ORCHARDS')" [attr.aria-pressed]="activeMenu() === 'ORCHARDS'" [class]="activeMenu() === 'ORCHARDS' ? 'p-3 rounded-xl bg-emerald-800 text-white text-left font-bold shadow-sm' : 'p-3 rounded-xl bg-white border border-stone-200 text-stone-700 text-left font-semibold hover:border-emerald-300'">
+          <span class="block text-sm">My Orchards</span><span class="block text-[11px] opacity-80">{{ sprayService.orchards().length }} saved</span>
+        </button>
+        <button type="button" (click)="activeMenu.set('BOOKINGS')" [attr.aria-pressed]="activeMenu() === 'BOOKINGS'" [class]="activeMenu() === 'BOOKINGS' ? 'p-3 rounded-xl bg-emerald-800 text-white text-left font-bold shadow-sm' : 'p-3 rounded-xl bg-white border border-stone-200 text-stone-700 text-left font-semibold hover:border-emerald-300'">
+          <span class="block text-sm">Spray Bookings</span><span class="block text-[11px] opacity-80">{{ myBookings().length }} runs</span>
+        </button>
+        <button type="button" (click)="activeMenu.set('TREATMENTS')" [attr.aria-pressed]="activeMenu() === 'TREATMENTS'" [class]="activeMenu() === 'TREATMENTS' ? 'p-3 rounded-xl bg-emerald-800 text-white text-left font-bold shadow-sm' : 'p-3 rounded-xl bg-white border border-stone-200 text-stone-700 text-left font-semibold hover:border-emerald-300'">
+          <span class="block text-sm">Treatment Summary</span><span class="block text-[11px] opacity-80">Past spray types</span>
+        </button>
+      </nav>
+
+      @if (activeMenu() === 'OVERVIEW') {
+        <section class="bg-white rounded-2xl border border-stone-200 p-5 sm:p-7 space-y-3">
+          <h2 class="text-lg font-extrabold text-stone-900">What would you like to do?</h2>
+          <p class="text-sm text-stone-600">Choose a menu above to see your orchards, spray bookings, or treatment history. You can book a spray run anytime using the green button.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" (click)="activeMenu.set('ORCHARDS')" class="px-4 py-2 rounded-xl border border-stone-300 text-sm font-bold text-stone-700 hover:bg-stone-50">Open my orchards</button>
+            <button type="button" (click)="activeMenu.set('BOOKINGS')" class="px-4 py-2 rounded-xl bg-emerald-700 text-sm font-bold text-white hover:bg-emerald-800">View spray bookings</button>
+          </div>
+        </section>
+      }
+
+      @if (activeMenu() === 'ORCHARDS') {
       <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
         <div class="flex items-center justify-between gap-3 border-b border-stone-100 pb-3">
           <div>
@@ -75,12 +104,16 @@
               <mat-icon class="text-emerald-800 text-base">park</mat-icon>
               <span>My Orchards</span>
             </h2>
-            <p class="text-[11px] text-stone-500 mt-0.5">Save each orchard once and select it when booking a spray run.</p>
+            <p class="text-[11px] text-stone-500 mt-0.5">Keep each orchard separate and manage its own spray history.</p>
           </div>
-          <span class="text-xs font-mono font-bold text-stone-600">{{ sprayService.orchards().length }} saved</span>
+          <button type="button" (click)="showOrchardForm.set(!showOrchardForm())" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5">
+            <mat-icon class="text-sm">{{ showOrchardForm() ? 'close' : 'add' }}</mat-icon>
+            {{ showOrchardForm() ? 'Close form' : 'Add an orchard' }}
+          </button>
         </div>
 
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <div class="grid grid-cols-1 gap-5">
+          @if (showOrchardForm()) {
           <form [formGroup]="orchardForm" (ngSubmit)="addOrchard()" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
               <label for="grower-orchard-name" class="block font-bold text-stone-700 mb-1">Orchard name *</label>
@@ -120,8 +153,9 @@
               }
             </div>
           </form>
+          }
 
-          <div class="divide-y divide-stone-100">
+          <div class="divide-y divide-stone-100" style="display: none">
             @for (orchard of paginatedOrchards(); track orchard.id) {
               <div class="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -138,7 +172,7 @@
             }
           </div>
         </div>
-        <app-pagination-bar
+        <app-pagination-bar style="display: none"
           [totalItems]="sprayService.orchards().length"
           [currentPage]="orchardsPage()"
           [pageSize]="orchardsPageSize()"
@@ -213,8 +247,10 @@
           (pageSizeChange)="onOrchardPageSizeChange($event)"
         />
       </section>
+      }
 
       <!-- COMPACT SPRAYS USED & BOOKING COUNTS -->
+      @if (activeMenu() === 'TREATMENTS') {
       <section class="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
           <div>
@@ -278,8 +314,10 @@
           (pageSizeChange)="onSprayStatsPageSizeChange($event)"
         />
       </section>
+      }
 
       <!-- SEARCH, SPRAY TYPE & STATUS FILTER CONTROLS -->
+      @if (activeMenu() === 'BOOKINGS') {
       <div class="bg-white rounded-2xl border border-stone-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="inline-flex flex-wrap items-center p-1 bg-stone-100 rounded-xl border border-stone-200 text-xs">
           <button
@@ -465,6 +503,7 @@
           </div>
         }
       </div>
+      }
 
       <!-- OFFICIAL BOOKING VOUCHER MODAL -->
       @if (selectedJob(); as b) {

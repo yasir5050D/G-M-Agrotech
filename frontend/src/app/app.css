@@ -1,0 +1,21 @@
+.side-nav {
+  width: min(18rem, 88vw);
+ }
+
+@media (min-width: 1024px) {
+  .side-nav.nav-expanded {
+    width: 16rem;
+  }
+
+  .side-nav.nav-collapsed {
+    width: 5rem;
+  }
+
+  .app-main-shell.nav-expanded {
+    margin-left: 16rem;
+  }
+
+  .app-main-shell.nav-collapsed {
+    margin-left: 5rem;
+  }
+}

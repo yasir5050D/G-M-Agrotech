@@ -30,6 +30,8 @@ export class GrowerBookingsView {
   sprayService = inject(SprayData);
   private alert = inject(Alert);
 
+  activeMenu = signal<'OVERVIEW' | 'ORCHARDS' | 'BOOKINGS' | 'TREATMENTS'>('OVERVIEW');
+  showOrchardForm = signal(false);
   activeFilter = signal<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL');
   selectedSprayType = signal<string>('ALL');
   searchQuery = signal<string>('');
@@ -292,6 +294,7 @@ export class GrowerBookingsView {
   setStatusFilter(filter: 'ALL' | 'ACTIVE' | 'COMPLETED'): void {
     this.activeFilter.set(filter);
     this.bookingsPage.set(1);
+    this.activeMenu.set('BOOKINGS');
   }
 
   setSprayTypeFilter(sprayType: string): void {
@@ -302,6 +305,7 @@ export class GrowerBookingsView {
   toggleSprayTypeFilter(sprayType: string): void {
     this.selectedSprayType.set(this.selectedSprayType() === sprayType ? 'ALL' : sprayType);
     this.bookingsPage.set(1);
+    this.activeMenu.set('BOOKINGS');
   }
 
   onSprayTypeDropdownChange(event: Event): void {
