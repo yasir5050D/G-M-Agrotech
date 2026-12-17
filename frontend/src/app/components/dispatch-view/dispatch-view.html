@@ -786,7 +786,7 @@
       <!-- ADMIN STAFF & USER MANAGEMENT MODAL -->
       @if (userMgmtModalOpen() && sprayService.currentUserRole() === 'ADMIN') {
         <div class="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div class="bg-white rounded-3xl border border-stone-200 shadow-2xl max-w-3xl w-full p-6 sm:p-8 space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
+          <div class="bg-white rounded-3xl border border-stone-200 shadow-2xl max-w-5xl w-full p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
             
             <div class="flex items-center justify-between border-b border-stone-100 pb-3">
               <div class="flex items-center gap-2.5">
@@ -809,37 +809,37 @@
               </button>
             </div>
 
-            <div class="flex items-center gap-2 border-b border-stone-200 pb-2 text-xs">
+            <nav class="grid grid-cols-1 sm:grid-cols-3 gap-2 border-b border-stone-200 pb-3 text-xs" aria-label="Staff management sections">
               <button
                 type="button"
                 (click)="mgmtTab.set('directory')"
-                class="px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                class="min-h-12 px-3.5 py-2 rounded-xl font-bold transition-colors cursor-pointer flex items-center gap-2 text-left"
                 [class]="mgmtTab() === 'directory' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'"
               >
                 <mat-icon class="text-xs">people</mat-icon>
-                <span>Users &amp; Staff ({{ filteredUsers().length }})</span>
+                <span>Accounts <span class="font-medium opacity-80">({{ filteredUsers().length }})</span></span>
               </button>
 
               <button
                 type="button"
                 (click)="mgmtTab.set('onboard'); onboardError.set(''); onboardSuccess.set('')"
-                class="px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                class="min-h-12 px-3.5 py-2 rounded-xl font-bold transition-colors cursor-pointer flex items-center gap-2 text-left"
                 [class]="mgmtTab() === 'onboard' ? 'bg-emerald-800 text-white' : 'text-stone-600 hover:bg-stone-100'"
               >
                 <mat-icon class="text-xs">person_add</mat-icon>
-                <span>+ Onboard Staff / Driver</span>
+                <span>Add staff account</span>
               </button>
 
               <button
                 type="button"
                 (click)="mgmtTab.set('roles')"
-                class="px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                class="min-h-12 px-3.5 py-2 rounded-xl font-bold transition-colors cursor-pointer flex items-center gap-2 text-left"
                 [class]="mgmtTab() === 'roles' ? 'bg-amber-800 text-white' : 'text-stone-600 hover:bg-stone-100'"
               >
                 <mat-icon class="text-xs">badge</mat-icon>
-                <span>Dynamic Roles ({{ sprayService.dynamicRoles().length }})</span>
+                <span>Roles <span class="font-medium opacity-80">({{ sprayService.dynamicRoles().length }})</span></span>
               </button>
-            </div>
+            </nav>
 
             <!-- TAB 1: DIRECTORY -->
             @if (mgmtTab() === 'directory') {
@@ -880,61 +880,29 @@
                   </select>
                 </div>
 
-                <div class="divide-y divide-stone-100 border border-stone-200 rounded-2xl overflow-hidden bg-white">
-                  @for (u of paginatedUsers(); track u.id) {
-                    <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-stone-50/70 transition-colors">
-                      <div class="flex items-center gap-3">
-                        <div
-                          class="w-8 h-8 rounded-xl font-bold flex items-center justify-center text-xs shrink-0"
-                          [class]="u.role === 'ADMIN' ? 'bg-amber-100 text-amber-900 font-mono' : u.role === 'DRIVER' ? 'bg-blue-100 text-blue-900' : 'bg-emerald-100 text-emerald-900'"
-                        >
-                          {{ u.name.substring(0, 2).toUpperCase() }}
-                        </div>
-                        <div>
-                          <div class="flex items-center gap-2">
-                            <strong class="text-stone-900 font-bold">{{ u.name }}</strong>
-                            <span
-                              class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
-                              [class]="u.role === 'ADMIN' ? 'bg-amber-100 text-amber-900 border border-amber-300' : u.role === 'DRIVER' ? 'bg-blue-100 text-blue-900 border border-blue-200' : 'bg-emerald-100 text-emerald-900 border border-emerald-200'"
-                            >
-                              {{ u.role }}
-                            </span>
-                          </div>
-                          <div class="text-[11px] text-stone-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                            <span>{{ u.email }}</span>
-                            <span>&middot;</span>
-                            <span>{{ u.phone }}</span>
-                            @if (u.tractorModel) {
-                              <span>&middot;</span>
-                              <span class="text-blue-800 font-semibold">{{ u.tractorModel }} ({{ u.trolleyNumber }})</span>
-                            }
-                            @if (u.farmName) {
-                              <span>&middot;</span>
-                              <span class="text-emerald-800">{{ u.farmName }}</span>
-                            }
-                          </div>
-                        </div>
-                      </div>
-
-                      <div class="flex items-center gap-2 shrink-0">
-                        @if (u.id.startsWith('USR-NEW-') || (u.id.startsWith('USR-') && u.role !== 'ADMIN')) {
-                          <button
-                            type="button"
-                            (click)="deleteStaff(u)"
-                            class="px-2.5 py-1 text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        } @else {
-                          <span class="text-[10px] font-mono text-stone-400">System Root</span>
-                        }
-                      </div>
-                    </div>
-                  } @empty {
-                    <div class="p-6 text-center text-stone-400 text-xs">
-                      No staff or grower accounts match your search or role filter.
-                    </div>
-                  }
+                <div class="max-h-[48vh] overflow-auto rounded-xl border border-stone-200 bg-white">
+                  <table class="w-full min-w-[720px] text-left text-xs">
+                    <thead class="sticky top-0 bg-stone-50 text-stone-500">
+                      <tr class="border-b border-stone-200"><th class="px-4 py-3">Account</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Contact</th><th class="px-4 py-3">Orchard / Equipment</th><th class="px-4 py-3 text-right">Action</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                      @for (u of paginatedUsers(); track u.id) {
+                        <tr class="hover:bg-stone-50">
+                          <td class="px-4 py-3"><div class="font-bold text-stone-900">{{ u.name }}</div><div class="mt-0.5 text-[11px] text-stone-500">{{ u.email }}</div></td>
+                          <td class="px-4 py-3"><span class="rounded-full px-2.5 py-1 text-[10px] font-bold" [class]="u.role === 'ADMIN' ? 'bg-amber-100 text-amber-900' : u.role === 'DRIVER' ? 'bg-blue-100 text-blue-900' : 'bg-emerald-100 text-emerald-900'">{{ u.role }}</span></td>
+                          <td class="px-4 py-3 text-stone-600">{{ u.phone }}</td>
+                          <td class="px-4 py-3 text-stone-600">{{ u.farmName || (u.tractorModel ? u.tractorModel + ' · ' + u.trolleyNumber : '—') }}<div class="text-[11px] text-stone-400">{{ u.villageName || '' }}</div></td>
+                          <td class="px-4 py-3 text-right">
+                            @if (u.id.startsWith('USR-NEW-') || (u.id.startsWith('USR-') && u.role !== 'ADMIN')) {
+                              <button type="button" (click)="deleteStaff(u)" class="rounded-lg bg-red-50 px-3 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100">Remove</button>
+                            } @else { <span class="text-[10px] font-mono text-stone-400">System Root</span> }
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr><td colspan="5" class="p-8 text-center text-stone-400">No accounts match your search or role filter.</td></tr>
+                      }
+                    </tbody>
+                  </table>
                 </div>
 
                 <app-pagination-bar
@@ -1133,25 +1101,17 @@
                     </div>
                   </div>
 
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    @for (r of paginatedRoles(); track r) {
-                      <div
-                        class="px-3 py-2 rounded-xl text-xs font-mono font-bold border flex items-center justify-between gap-2"
-                        [class]="r === 'ADMIN' ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-stone-50 text-stone-800 border-stone-200'"
-                      >
-                        <span class="flex items-center gap-1.5">
-                          <mat-icon class="text-xs">{{ r === 'ADMIN' ? 'security' : 'badge' }}</mat-icon>
-                          <span>{{ r }}</span>
-                        </span>
-                        <span class="text-[10px] font-sans font-semibold text-stone-500">
-                          {{ countUsersInRole(r) }} users
-                        </span>
-                      </div>
-                    } @empty {
-                      <div class="col-span-2 text-center py-4 text-stone-400">
-                        No dynamic roles match "{{ roleSearchQuery() }}".
-                      </div>
-                    }
+                  <div class="max-h-[48vh] overflow-auto rounded-xl border border-stone-200 bg-white">
+                    <table class="w-full text-left text-xs">
+                      <thead class="sticky top-0 bg-stone-50 text-stone-500"><tr class="border-b border-stone-200"><th class="px-4 py-3">Role</th><th class="px-4 py-3">Accounts</th></tr></thead>
+                      <tbody class="divide-y divide-stone-100">
+                        @for (r of paginatedRoles(); track r) {
+                          <tr class="hover:bg-stone-50"><td class="px-4 py-3 font-bold text-stone-900">{{ r }}</td><td class="px-4 py-3 text-stone-600">{{ countUsersInRole(r) }} accounts</td></tr>
+                        } @empty {
+                          <tr><td colspan="2" class="p-8 text-center text-stone-400">No roles match “{{ roleSearchQuery() }}”.</td></tr>
+                        }
+                      </tbody>
+                    </table>
                   </div>
 
                   <app-pagination-bar
