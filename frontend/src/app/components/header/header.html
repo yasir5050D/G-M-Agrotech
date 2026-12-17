@@ -1,5 +1,5 @@
 <header class="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-40 transition-all">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" [style.max-width]="sprayService.isLoggedIn() ? 'none' : null">
         <div class="flex items-center justify-between gap-8 h-16">
           
           <!-- Public brand stays in the header; signed-in brand lives in the side navigation. -->
@@ -185,7 +185,7 @@
           </nav>
 
           <!-- Right Action Zone -->
-          <div class="flex items-center gap-3 shrink-0">
+          <div class="flex items-center gap-3 shrink-0" [class.ml-auto]="sprayService.isLoggedIn()" [class.w-full]="sprayService.isLoggedIn()">
             
             <!-- Authenticated Grower Booking CTA -->
             @if (sprayService.isLoggedIn() && (sprayService.currentUserRole() === 'GROWER' || sprayService.currentUserRole() === 'ADMIN')) {
@@ -218,6 +218,7 @@
 
             } @else {
               <!-- Authenticated State -->
+              <div class="ml-auto flex items-center gap-3 sm:gap-4">
 
               <!-- Notification Drawer Bell -->
               <div class="relative">
@@ -283,7 +284,7 @@
               <button
                 type="button"
                 (click)="sideNavToggle.emit()"
-                class="p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg focus:outline-none"
+                class="lg:hidden p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg focus:outline-none"
                 aria-label="Toggle side navigation"
                 title="Toggle side navigation"
               >
@@ -315,6 +316,7 @@
                 >
                   <mat-icon class="text-lg">logout</mat-icon>
                 </button>
+              </div>
               </div>
             }
 

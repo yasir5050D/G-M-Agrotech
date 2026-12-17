@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed, effect } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed, effect } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
@@ -25,6 +25,20 @@ export class BookingModal {
   errorMessage = signal('');
   isSubmitting = signal(false);
   selectedOrchardId = signal('');
+  bookingStep = signal<1 | 2 | 3>(1);
+
+  nextBookingStep(): void {
+    if (this.bookingStep() === 1) {
+      const required = ['clientName', 'phone', 'farmName', 'villageName', 'kanals', 'appleTreeType'] as const;
+      required.forEach((name) => this.bookingForm.controls[name].markAsTouched());
+      if (required.some((name) => this.bookingForm.controls[name].invalid)) return;
+    }
+    this.bookingStep.update((step) => Math.min(3, step + 1) as 1 | 2 | 3);
+  }
+
+  previousBookingStep(): void {
+    this.bookingStep.update((step) => Math.max(1, step - 1) as 1 | 2 | 3);
+  }
 
   timeSlots = [
     { id: 1, label: 'Early Morning (06:00 - 09:00)', shortName: 'Early Morning', hours: '06:00 - 09:00' },
