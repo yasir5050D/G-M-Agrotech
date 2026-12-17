@@ -9,10 +9,13 @@
     }
     <aside class="side-nav fixed left-0 top-16 bottom-0 z-30 bg-white border-r border-stone-200 shadow-lg lg:shadow-none transition-all duration-200 -translate-x-full lg:translate-x-0" [class.nav-expanded]="sideNavExpanded()" [class.nav-collapsed]="!sideNavExpanded()" [class.translate-x-0]="mobileSideNavOpen()" [class.-translate-x-full]="!mobileSideNavOpen()">
       <div class="h-full flex flex-col overflow-y-auto p-3">
-        <div class="flex items-center justify-between px-2 py-3 mb-2 border-b border-stone-100">
-          @if (sideNavExpanded()) {
-            <span class="text-[10px] font-extrabold uppercase tracking-widest text-stone-400">Workspace</span>
-          }
+        <div class="flex items-center justify-between gap-2 px-2 py-3 mb-2 border-b border-stone-100" [class.flex-col]="!sideNavExpanded()">
+          <div class="flex items-center gap-2 min-w-0">
+            <img src="/src/assets/images/gm_agrotech_logo_1796634086147.jpg" alt="G&M Agrotech Solutions logo" class="w-9 h-9 rounded-lg object-cover border border-stone-200 shrink-0" />
+            @if (sideNavExpanded()) {
+              <span class="text-sm font-extrabold leading-tight text-stone-900">G&amp;M Agrotech Solutions</span>
+            }
+          </div>
           <button type="button" class="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500" (click)="toggleSideNavExpansion()" [attr.aria-label]="sideNavExpanded() ? 'Collapse side navigation' : 'Expand side navigation'" [title]="sideNavExpanded() ? 'Collapse menu' : 'Expand menu'">
             <mat-icon class="text-lg">{{ sideNavExpanded() ? 'left_panel_close' : 'left_panel_open' }}</mat-icon>
           </button>
@@ -105,12 +108,12 @@
 
   <!-- GROWER NOTIFICATION MODAL (INSTANT AVAILABILITY CONFIRMATION) -->
   @if (sprayService.activeNotificationModal(); as notif) {
-    <div class="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl max-w-lg w-full border border-stone-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div class="fixed inset-0 z-50 bg-stone-950/55 flex items-center justify-center p-4" (click)="sprayService.closeNotificationModal()">
+      <div class="bg-white rounded-2xl max-w-md w-full border border-stone-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150" (click)="$event.stopPropagation()">
         
         <!-- Header Banner -->
         <div
-          class="p-6 text-white"
+          class="px-5 py-4 text-white"
           [class]="notif.isAvailable ? 'bg-stone-900' : 'bg-stone-900'"
         >
           <div class="flex items-center justify-between mb-3">
@@ -140,15 +143,12 @@
               <h3 class="text-base sm:text-lg font-black text-white leading-snug">
                 {{ notif.isAvailable ? 'Tractor Spray Slot Reserved' : 'Daily Capacity Limit Reached' }}
               </h3>
-              <p class="text-xs text-stone-300 mt-0.5">
-                {{ notif.isAvailable ? 'Grower availability verified for tractor trolley rig' : 'Added to priority waitlist for this calendar date' }}
-              </p>
             </div>
           </div>
         </div>
 
         <!-- Body Details -->
-        <div class="p-6 space-y-4 text-xs">
+        <div class="p-5 space-y-3 text-sm">
           
           <!-- Key Meta Card -->
           <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
@@ -181,18 +181,7 @@
             </div>
           </div>
 
-          <!-- Notification Message Preview (SMS / WhatsApp Dispatch) -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-700 text-[11px] uppercase tracking-wide">
-                Dispatched Grower Notification Alert
-              </span>
-              <span class="text-[10px] text-slate-400">Sent via In-App / SMS</span>
-            </div>
-            <div class="p-3 bg-slate-900 text-emerald-300 font-mono text-[11px] rounded-xl border border-slate-800 leading-relaxed break-words whitespace-pre-wrap select-all">
-              {{ notif.message }}
-            </div>
-          </div>
+          <p class="text-stone-600 leading-relaxed">{{ notif.message }}</p>
 
           <!-- Action Buttons -->
           <div class="pt-2 flex flex-col sm:flex-row items-center gap-2">
@@ -207,17 +196,8 @@
 
             <button
               type="button"
-              (click)="copyNotification(notif.message)"
-              class="w-full sm:w-auto py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <mat-icon class="text-[18px]">content_copy</mat-icon>
-              <span>Copy Alert</span>
-            </button>
-
-            <button
-              type="button"
               (click)="sprayService.closeNotificationModal()"
-              class="w-full sm:w-auto py-2.5 px-3 text-slate-500 hover:text-slate-800 font-medium"
+              class="w-full sm:w-auto py-2.5 px-4 text-slate-600 hover:text-slate-900 font-semibold rounded-xl border border-stone-200"
             >
               Done
             </button>

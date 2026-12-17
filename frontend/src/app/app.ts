@@ -21,7 +21,6 @@ import { DriverView } from './components/driver-view/driver-view';
 import { OrchardMapView } from './components/orchard-map-view/orchard-map-view';
 import { BookingModal } from './components/booking-modal/booking-modal';
 import { SprayData } from './services/spray-data';
-import { Alert } from './services/alert';
 
 interface SideNavItem {
   label: string;
@@ -44,7 +43,6 @@ interface SideNavGroup {
 })
 export class App {
   sprayService = inject(SprayData);
-  private alert = inject(Alert);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   sideNavExpanded = signal(true);
@@ -126,10 +124,4 @@ export class App {
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  copyNotification(text: string): void {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(text);
-      void this.alert.toast('Alert copied to clipboard', 'success');
-    }
-  }
 }

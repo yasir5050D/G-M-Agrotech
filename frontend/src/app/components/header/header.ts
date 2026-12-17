@@ -3,13 +3,12 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { SprayData } from '../../services/spray-data';
 import { Alert } from '../../services/alert';
-import { PaginationBar } from '../pagination-bar/pagination-bar';
 import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatIconModule, PaginationBar],
+  imports: [CommonModule, MatIconModule],
   templateUrl: './header.html',
   styleUrl: './header.css',
 })
@@ -25,6 +24,12 @@ export class Header {
   notifFilter = signal<string>('ALL');
   notifPage = signal<number>(1);
   notifPageSize = signal<number>(3);
+  showAllNotifications = signal(false);
+
+  visibleNotifications = computed(() => {
+    const notifications = this.sprayService.notifications();
+    return this.showAllNotifications() ? notifications : notifications.slice(0, 5);
+  });
 
   filteredNotifications = computed(() => {
     const list = this.sprayService.notifications();
