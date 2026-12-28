@@ -9,10 +9,10 @@
           referrerpolicy="no-referrer"
         />
         <h1 class="text-2xl sm:text-3xl font-black text-stone-900">
-          Register Your Apple Orchard
+          Create your grower account
         </h1>
         <p class="text-xs sm:text-sm text-stone-600 max-w-md mx-auto">
-          Create an orchard grower account to schedule tractor &amp; trolley spray runs, lock daily morning/afternoon slots, and view spray history.
+          Save your details once to book sprays and manage your orchards.
         </p>
       </div>
 
@@ -36,7 +36,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label for="grower-name" class="block font-bold text-stone-700 mb-1">
-                Grower / Orchardist Full Name *
+                Your name *
               </label>
               <input
                 id="grower-name"
@@ -52,7 +52,7 @@
 
             <div>
               <label for="grower-phone" class="block font-bold text-stone-700 mb-1">
-                Mobile / WhatsApp Number *
+                Phone number *
               </label>
               <input
                 id="grower-phone"
@@ -71,7 +71,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label for="grower-email" class="block font-bold text-stone-700 mb-1">
-                Email Address (Login ID) *
+                Email address *
               </label>
               <input
                 id="grower-email"
@@ -87,7 +87,7 @@
 
             <div>
               <label for="grower-password" class="block font-bold text-stone-700 mb-1">
-                Account Password *
+                Password *
               </label>
               <input
                 id="grower-password"
@@ -106,13 +106,13 @@
           <div class="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-3">
             <div class="flex items-center gap-1.5 text-emerald-950 font-bold text-[11px] uppercase tracking-wide">
               <mat-icon class="text-sm text-emerald-700">park</mat-icon>
-              <span>Orchard Location Details</span>
+              <span>Orchard details</span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label for="grower-village" class="block font-bold text-stone-700 mb-1">
-                  Village Location (0-4 km Zone) *
+                  Village *
                 </label>
                 <div class="relative">
                   <select
@@ -130,12 +130,12 @@
                     <mat-icon class="text-sm">expand_more</mat-icon>
                   </div>
                 </div>
-                <span class="text-[10px] text-stone-500 mt-1 block">Core apple orchard service belt</span>
+                <span class="text-[10px] text-stone-500 mt-1 block">Choose the village where your orchard is located.</span>
               </div>
 
               <div>
                 <label for="grower-farm" class="block font-bold text-stone-700 mb-1">
-                  Farm / Orchard Name (Optional)
+                  Orchard name (optional)
                 </label>
                 <input
                   id="grower-farm"
@@ -160,7 +160,7 @@
                 <span>Creating Grower Account...</span>
               } @else {
                 <mat-icon class="text-sm">how_to_reg</mat-icon>
-                <span>Register Orchard &amp; Access Bookings</span>
+                <span>Create account</span>
               }
             </button>
           </div>
@@ -169,7 +169,7 @@
 
         <!-- FOOTER LOGIN LINK -->
         <div class="pt-4 border-t border-stone-100 text-center text-stone-600 text-xs">
-          Already registered as a Grower or Staff?
+          Already have an account?
           <button
             type="button"
             (click)="sprayService.activeTab.set('login')"

@@ -25,19 +25,19 @@ export class BookingModal {
   errorMessage = signal('');
   isSubmitting = signal(false);
   selectedOrchardId = signal('');
-  bookingStep = signal<1 | 2 | 3>(1);
+  bookingStep = signal<1 | 2>(1);
 
   nextBookingStep(): void {
     if (this.bookingStep() === 1) {
-      const required = ['clientName', 'phone', 'farmName', 'villageName', 'kanals', 'appleTreeType'] as const;
+      const required = ['farmName', 'villageName', 'kanals'] as const;
       required.forEach((name) => this.bookingForm.controls[name].markAsTouched());
       if (required.some((name) => this.bookingForm.controls[name].invalid)) return;
     }
-    this.bookingStep.update((step) => Math.min(3, step + 1) as 1 | 2 | 3);
+    this.bookingStep.set(2);
   }
 
   previousBookingStep(): void {
-    this.bookingStep.update((step) => Math.max(1, step - 1) as 1 | 2 | 3);
+    this.bookingStep.set(1);
   }
 
   timeSlots = [
@@ -48,6 +48,7 @@ export class BookingModal {
   ];
 
   selectedDate = signal<string>(this.getDefaultDate());
+  minSelectableDate = this.getDefaultDate();
 
   bookingForm = this.fb.group({
     clientName: ['', Validators.required],

@@ -1,4 +1,4 @@
-﻿<div
+<div
       class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
@@ -49,11 +49,11 @@
         <div class="p-5 overflow-y-auto space-y-4 text-xs">
           <div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3">
             <div class="flex items-center justify-between text-[11px] font-semibold text-stone-600">
-              <span>Step {{ bookingStep() }} of 3</span>
-              <span>{{ bookingStep() === 1 ? 'Your orchard' : bookingStep() === 2 ? 'Spray and timing' : 'Review and send' }}</span>
+              <span>Step {{ bookingStep() }} of 2</span>
+              <span>{{ bookingStep() === 1 ? 'Your orchard' : 'Spray and date' }}</span>
             </div>
-            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-emerald-100"><div class="h-full rounded-full bg-emerald-700 transition-all" [style.width.%]="bookingStep() * 33.333"></div></div>
-            <p class="mt-2 text-[11px] text-stone-600">First tell us about your orchard. Then choose a spray date and review the estimate.</p>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-emerald-100"><div class="h-full rounded-full bg-emerald-700 transition-all" [style.width.%]="bookingStep() * 50"></div></div>
+            <p class="mt-2 text-[11px] text-stone-600">Add your orchard details, then choose the spray and date.</p>
           </div>
 
           @if (errorMessage()) {
@@ -63,62 +63,13 @@
             </div>
           }
 
-          <!-- 1. LIVE 14-DAY DATE & CAPACITY SELECTOR -->
-          <div class="space-y-2" [hidden]="bookingStep() !== 2">
-            <div class="flex items-center justify-between">
-              <div class="font-bold text-stone-900 flex items-center gap-1.5 text-sm">
-                <mat-icon class="text-emerald-700 text-sm">calendar_month</mat-icon>
-                <span>Choose a date</span>
-              </div>
-              <span class="text-[11px] text-stone-500 hidden sm:inline">{{ sprayService.rateCard().maxDailyBookingsLimit || 4 }} bookings per day</span>
-            </div>
-
-            <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
-              @for (day of upcomingDates(); track day.date) {
-                <button
-                  type="button"
-                  (click)="pickDate(day.date)"
-                  class="shrink-0 p-2 rounded-xl border text-center transition-all cursor-pointer min-w-[76px] focus:outline-none"
-                  [class]="selectedDate() === day.date
-                    ? 'bg-stone-900 text-white border-stone-900 shadow-md ring-2 ring-emerald-500'
-                    : day.isAvailable
-                      ? 'bg-stone-50 hover:bg-emerald-50 text-stone-800 border-stone-200 hover:border-emerald-300'
-                      : 'bg-rose-50/70 text-stone-600 border-rose-200 hover:bg-rose-100/60'"
-                >
-                  <div class="text-[10px] font-bold uppercase tracking-wider" [class]="selectedDate() === day.date ? 'text-stone-300' : 'text-stone-500'">
-                    {{ day.dayOfWeek }}
-                  </div>
-                  <div class="text-xs font-mono font-bold my-0.5">
-                    {{ day.date.substring(5) }}
-                  </div>
-                  @if (day.bookedCount >= day.maxCapacity) {
-                    <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white uppercase">
-                      0/{{ day.maxCapacity }} Full
-                    </span>
-                  } @else if (day.remainingSlots === 1) {
-                    <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-stone-950 uppercase">
-                      1 Left
-                    </span>
-                  } @else {
-                    <span
-                      class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded uppercase"
-                      [class]="selectedDate() === day.date ? 'bg-emerald-400 text-stone-950' : 'bg-emerald-100 text-emerald-800'"
-                    >
-                      {{ day.remainingSlots }}/4 Open
-                    </span>
-                  }
-                </button>
-              }
-            </div>
-          </div>
-
           <!-- FORM -->
           <form [formGroup]="bookingForm" (ngSubmit)="onSubmit()" class="space-y-5">
             
             @if (sprayService.orchards().length > 0) {
               <div [hidden]="bookingStep() !== 1">
               <div class="space-y-1.5">
-                <label for="modal-saved-orchard" class="block font-bold text-stone-700 text-xs">Use a saved orchard</label>
+              <label for="modal-saved-orchard" class="block text-sm font-semibold text-stone-700">Choose your orchard</label>
                 <select
                   id="modal-saved-orchard"
                   [value]="selectedOrchardId()"
@@ -134,183 +85,66 @@
               </div>
             }
 
-            <!-- 2. GROWER CONTACT DETAILS -->
             <div class="space-y-3 pt-2 border-t border-stone-100" [hidden]="bookingStep() !== 1">
-              <div class="flex items-center gap-1.5 font-bold text-stone-900 uppercase text-[11px] tracking-wider">
-                <mat-icon class="text-emerald-700 text-sm">person</mat-icon>
-                <span>2. Orchard Grower &amp; Village Location</span>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label for="modal-grower-name" class="block font-bold text-stone-700 mb-1">Grower / Farmer Name *</label>
-                  <input
-                    id="modal-grower-name"
-                    type="text"
-                    formControlName="clientName"
-                    placeholder="e.g. Ghulam Mohammad Dar"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                  @if (bookingForm.get('clientName')?.touched && bookingForm.get('clientName')?.invalid) {
-                    <span class="text-[10px] text-red-600 block mt-1">Grower name is required</span>
-                  }
+              <p class="text-xs text-stone-500">We’ll use your account name and phone number for this request.</p>
+              @if (selectedOrchardId()) {
+                <div class="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950">
+                  <p class="font-semibold">Saved orchard selected</p>
+                  <p class="mt-1">{{ bookingForm.value.farmName }} · {{ bookingForm.value.villageName }} · {{ bookingForm.value.kanals }} kanals</p>
+                  <button type="button" (click)="selectedOrchardId.set('')" class="mt-2 text-xs font-semibold underline">Enter a different orchard</button>
                 </div>
-
-                <div>
-                  <label for="modal-phone" class="block font-bold text-stone-700 mb-1">Mobile / WhatsApp Number *</label>
-                  <input
-                    id="modal-phone"
-                    type="tel"
-                    formControlName="phone"
-                    placeholder="+91 94191 55667"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-                  />
-                  @if (bookingForm.get('phone')?.touched && bookingForm.get('phone')?.invalid) {
-                    <span class="text-[10px] text-red-600 block mt-1">Mobile number is required</span>
-                  }
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label for="modal-farm-name" class="block font-bold text-stone-700 mb-1">Farm / Orchard Name *</label>
-                  <input
-                    id="modal-farm-name"
-                    type="text"
-                    formControlName="farmName"
-                    placeholder="e.g. Dar Apple Orchard Block A"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label for="modal-village" class="block font-bold text-stone-700 mb-1">Village Location (0-4 km Zone) *</label>
-                  <div class="relative">
-                    <select
-                      id="modal-village"
-                      formControlName="villageName"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 appearance-none pr-8 cursor-pointer"
-                    >
-                      @for (v of sprayService.villages(); track v.id) {
-                        <option [value]="v.name">
-                          {{ v.name }} ({{ v.distanceKm }} km) — {{ v.isWithinCurrentZone ? 'Free Tractor Transit' : 'Extended' }}
-                        </option>
-                      }
+              } @else {
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label for="modal-farm-name" class="space-y-1 text-sm font-medium text-stone-700">Orchard name
+                    <input id="modal-farm-name" type="text" formControlName="farmName" placeholder="For example, Upper orchard" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  </label>
+                  <label for="modal-village" class="space-y-1 text-sm font-medium text-stone-700">Village
+                    <select id="modal-village" formControlName="villageName" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                      @for (v of sprayService.villages(); track v.id) { <option [value]="v.name">{{ v.name }}</option> }
                     </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-stone-500">
-                      <mat-icon class="text-sm">expand_more</mat-icon>
-                    </div>
-                  </div>
-                  <span class="text-[10px] text-stone-500 mt-1 block">0–4 km Core Zone (Free Tractor Transit)</span>
+                  </label>
+                  <label for="modal-kanals" class="space-y-1 text-sm font-medium text-stone-700 sm:col-span-2">Orchard area (kanals)
+                    <input id="modal-kanals" type="number" min="1" max="1000" formControlName="kanals" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    <span class="block text-xs font-normal text-stone-500">About {{ calculatedAcres().toFixed(1) }} acres</span>
+                  </label>
                 </div>
-              </div>
+              }
             </div>
 
             <!-- 3. ORCHARD SIZING & SPRAY REQUIREMENTS -->
-            <div class="space-y-3 pt-2 border-t border-stone-100">
+            <div class="space-y-3 pt-2 border-t border-stone-100" [hidden]="bookingStep() !== 2">
+              <label for="modal-target-date" class="block space-y-1.5 text-sm font-semibold text-stone-700">Choose a spray date
+                <input id="modal-target-date" type="date" [value]="selectedDate()" [min]="minSelectableDate" (change)="pickDate($any($event.target).value)" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </label>
+              <p class="text-xs text-stone-500">{{ selectedDateAvailability().isAvailable ? 'This date has space.' : 'This date is full. You can still request a place on the waitlist.' }}</p>
               <div class="flex items-center gap-1.5 font-bold text-stone-900 uppercase text-[11px] tracking-wider">
                 <mat-icon class="text-emerald-700 text-sm">park</mat-icon>
-                <span>3. Orchard Sizing &amp; Spray Canopy Specs</span>
+                <span>Spray details</span>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5" [hidden]="bookingStep() !== 1">
+              <div class="grid gap-3.5">
                 <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label for="modal-kanals" class="font-bold text-stone-700">Orchard Area (Kanals) *</label>
-                    <span class="text-[11px] font-mono font-bold text-emerald-800">
-                      {{ bookingForm.value.kanals }} Kanals ({{ (calculatedAcres()).toFixed(2) }} Acres)
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <input
-                      id="modal-kanals"
-                      type="number"
-                      min="1"
-                      max="100"
-                      formControlName="kanals"
-                      class="w-24 px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs font-mono font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                    <!-- Quick Presets -->
-                    <div class="flex items-center gap-1">
-                      @for (preset of [6, 10, 14, 20]; track preset) {
-                        <button
-                          type="button"
-                          (click)="bookingForm.patchValue({ kanals: preset })"
-                          class="px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer"
-                          [class]="bookingForm.value.kanals === preset ? 'bg-emerald-100 border-emerald-400 text-emerald-900 font-bold' : 'bg-stone-100 border-stone-200 text-stone-700 hover:bg-stone-200'"
-                        >
-                          {{ preset }}K
-                        </button>
-                      }
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label for="modal-tree-type" class="block font-bold text-stone-700 mb-1">Tree Canopy Type *</label>
-                  <select
-                    id="modal-tree-type"
-                    formControlName="appleTreeType"
-                    class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option value="Traditional Tall Apple Trees (Large Canopy, 25-30 ft)">
-                      Traditional Tall Trees (Large Canopy, 25-30 ft)
-                    </option>
-                    <option value="Semi-Dwarf Apple Trees (Medium Canopy, 12-18 ft)">
-                      Semi-Dwarf Trees (Medium Canopy, 12-18 ft)
-                    </option>
-                    <option value="High-Density Trellis System (Spindle Bush, 8-12 ft)">
-                      High-Density Trellis System (Spindle Bush, 8-12 ft)
-                    </option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5" [hidden]="bookingStep() !== 2">
-                <div>
-                  <label for="modal-treatment" class="block font-bold text-stone-700 mb-1">Treatment &amp; Stage *</label>
+                  <label for="modal-treatment" class="block text-sm font-semibold text-stone-700 mb-1">What should we spray for?</label>
                   <select
                     id="modal-treatment"
                     formControlName="treatmentType"
                     class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
-                    <option value="Apple Scab & Black Rot Protective Fungicide">
-                      Apple Scab &amp; Black Rot Fungicide
-                    </option>
-                    <option value="Horticultural Mineral Oil (HMO) Scale Wash">
-                      Horticultural Mineral Oil (Scale Wash)
-                    </option>
-                    <option value="Codling Moth & Red Spider Mite High-Pressure Spray">
-                      Codling Moth &amp; Mite High-Pressure Wash
-                    </option>
-                    <option value="Pre-Harvest Calcium & Stop-Drop Wash">
-                      Pre-Harvest Calcium &amp; Stop-Drop Wash
-                    </option>
-                    <option value="Post-Harvest Dormant Copper Wash">
-                      Post-Harvest Dormant Copper Wash
-                    </option>
+                    <option value="Apple Scab & Black Rot Protective Fungicide">Leaf disease (scab or black rot)</option>
+                    <option value="Horticultural Mineral Oil (HMO) Scale Wash">Scale insects</option>
+                    <option value="Codling Moth & Red Spider Mite High-Pressure Spray">Codling moth or spider mites</option>
+                    <option value="Pre-Harvest Calcium & Stop-Drop Wash">Fruit protection before harvest</option>
+                    <option value="Post-Harvest Dormant Copper Wash">After-harvest orchard care</option>
                   </select>
                 </div>
 
-                <div>
-                  <label for="modal-hose" class="block font-bold text-stone-700 mb-1">Reinforced Hose Pipe Reach *</label>
-                  <select
-                    id="modal-hose"
-                    formControlName="hosePipeLengthMeters"
-                    class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option [value]="150">150 Meters (Standard Orchard Entry)</option>
-                    <option [value]="200">200 Meters (Extended Reach)</option>
-                    <option [value]="250">250 Meters (Hill Terraces &amp; Deep Blocks)</option>
-                    <option [value]="300">300 Meters (Distant Valley Reach)</option>
-                  </select>
-                </div>
+
               </div>
 
               <!-- Spraying Option & Tanker Capacity -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1" [hidden]="bookingStep() !== 2">
+              <div class="space-y-3 pt-1" [hidden]="bookingStep() !== 2">
                 <div class="space-y-1.5">
-                  <span class="block font-bold text-stone-700">Spraying Service Option *</span>
+                  <span class="block font-bold text-stone-700">Who will spray?</span>
                   <div class="grid grid-cols-2 gap-2">
                     <label
                       for="modal-opt-self"
@@ -327,11 +161,11 @@
                         formControlName="sprayServiceOption"
                         class="sr-only"
                       />
-                      <span class="font-bold text-xs block">Self Spray</span>
+                      <span class="font-bold text-xs block">I will spray</span>
                       <span class="font-mono font-extrabold text-emerald-800 text-xs mt-0.5">
                         ₹{{ sprayService.rateCard().ratePerLiterInr.toFixed(2) }} / Litre
                       </span>
-                      <span class="text-[10px] text-stone-500 mt-0.5">Grower holds gun</span>
+                      <span class="text-[10px] text-stone-500 mt-0.5">I use the spray gun</span>
                     </label>
 
                     <label
@@ -349,242 +183,37 @@
                         formControlName="sprayServiceOption"
                         class="sr-only"
                       />
-                      <span class="font-bold text-xs block">Our Person</span>
+                      <span class="font-bold text-xs block">Spray operator</span>
                       <span class="font-mono font-extrabold text-emerald-800 text-xs mt-0.5">
                         ₹{{ sprayService.rateCard().operatorRatePerLiterInr.toFixed(2) }} / Litre
                       </span>
-                      <span class="text-[10px] text-stone-500 mt-0.5">Our sprayman sprays</span>
+                      <span class="text-[10px] text-stone-500 mt-0.5">G&amp;M operator sprays</span>
                     </label>
                   </div>
                 </div>
 
-                <div>
-                  <label for="modal-tankey-size" class="block font-bold text-stone-700 mb-1.5">Tanker Capacity *</label>
-                  <select
-                    id="modal-tankey-size"
-                    formControlName="tankeySizeLiters"
-                    class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white text-xs text-stone-900 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option [ngValue]="1000">1,000L Narrow Rig ({{ sprayService.formatInr(sprayService.getTankeyRate(1000, activeSprayOption())) }}/load)</option>
-                    <option [ngValue]="1500">1,500L Standard Tankey ({{ sprayService.formatInr(sprayService.getTankeyRate(1500, activeSprayOption())) }}/load)</option>
-                    <option [ngValue]="2000">2,000L Heavy Tankey ({{ sprayService.formatInr(sprayService.getTankeyRate(2000, activeSprayOption())) }}/load)</option>
-                  </select>
-                  <span class="text-[10px] text-stone-500 mt-1 block">
-                    Active tariff: {{ sprayService.getSprayOptionLabel(activeSprayOption()) }} (₹{{ sprayService.getPerLiterRate(activeSprayOption()).toFixed(2) }}/L)
-                  </span>
-                </div>
               </div>
             </div>
 
-            <!-- 4. PREFERRED TIME SLOT -->
-            <div class="space-y-2 pt-2 border-t border-stone-100" [hidden]="bookingStep() !== 2">
-              <div class="flex items-center justify-between">
-                <span class="block font-bold text-stone-900 uppercase text-[11px] tracking-wider">
-                  4. Select 3-Hour Daily Spray Window
-                </span>
-                <span class="text-[11px] font-semibold text-emerald-800 flex items-center gap-1">
-                  <mat-icon class="text-xs">light_mode</mat-icon>
-                  Morning Slots Agronomically Recommended
-                </span>
-              </div>
-
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                @for (slot of timeSlots; track slot.id) {
-                  <label
-                    [for]="'slot-' + slot.id"
-                    class="p-2.5 rounded-xl border text-center cursor-pointer transition-all flex flex-col justify-between relative"
-                    [class]="bookingForm.value.preferredTimeSlot === slot.label
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-bold ring-1 ring-emerald-500 shadow-2xs'
-                      : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'"
-                  >
-                    <input
-                      type="radio"
-                      [id]="'slot-' + slot.id"
-                      name="preferredTimeSlot"
-                      [value]="slot.label"
-                      formControlName="preferredTimeSlot"
-                      class="sr-only"
-                    />
-                    <div class="flex items-center justify-between">
-                      <span class="text-[10px] font-bold uppercase tracking-wider block" [class]="bookingForm.value.preferredTimeSlot === slot.label ? 'text-emerald-800' : 'text-stone-400'">
-                        Slot #{{ slot.id }}
-                      </span>
-                      @if (slot.id === 1) {
-                        <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-emerald-200 text-emerald-900 uppercase">
-                          Best
-                        </span>
-                      } @else if (slot.id === 4) {
-                        <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800 uppercase">
-                          Good
-                        </span>
-                      }
-                    </div>
-                    <span class="text-xs font-bold my-0.5 block leading-tight">
-                      {{ slot.shortName }}
-                    </span>
-                    <span class="text-[10px] text-stone-500 font-mono block">
-                      {{ slot.hours }}
-                    </span>
-                  </label>
-                }
-              </div>
+            <div class="space-y-1.5" [hidden]="bookingStep() !== 2">
+              <label for="modal-time-slot" class="block font-semibold text-stone-700">Preferred spray time</label>
+              <select id="modal-time-slot" formControlName="preferredTimeSlot" class="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                @for (slot of timeSlots; track slot.id) { <option [value]="slot.label">{{ slot.shortName }} ({{ slot.hours }})</option> }
+              </select>
+              <p class="text-xs text-stone-500">Early morning is recommended.</p>
             </div>
 
-            <!-- REAL-TIME WEATHER & DRIFT SAFETY SUGGESTIONS FOR GROWER -->
-            <div class="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2 text-xs" [hidden]="bookingStep() !== 3">
-              <h3 class="font-bold text-stone-900">Check your booking details</h3>
-              <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-stone-600">
-                <span>Farmer</span><strong class="text-stone-900">{{ bookingForm.value.clientName }}</strong>
-                <span>Orchard</span><strong class="text-stone-900">{{ bookingForm.value.farmName }}</strong>
-                <span>Village</span><strong class="text-stone-900">{{ bookingForm.value.villageName }}</strong>
-                <span>Area</span><strong class="text-stone-900">{{ bookingForm.value.kanals }} kanals</strong>
-                <span>Date and time</span><strong class="text-stone-900">{{ selectedDate() }} · {{ bookingForm.value.preferredTimeSlot }}</strong>
-                <span>Spray service</span><strong class="text-stone-900">{{ sprayService.getSprayOptionLabel(activeSprayOption()) }}</strong>
-              </div>
-            </div>
-            <div
-              class="p-4 rounded-2xl border transition-all space-y-3"
-              [hidden]="bookingStep() !== 3"
-              [class]="weatherSuggestion().driftStatus === 'Optimal'
-                ? 'bg-emerald-50/70 border-emerald-300'
-                : weatherSuggestion().driftStatus === 'Caution'
-                  ? 'bg-amber-50/70 border-amber-300'
-                  : 'bg-rose-50/80 border-rose-300'"
-            >
-              <!-- Heading & Live Metrics Pill Bar -->
-              <div
-                class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b"
-                [class]="weatherSuggestion().driftStatus === 'Optimal' ? 'border-emerald-200' : weatherSuggestion().driftStatus === 'Caution' ? 'border-amber-200' : 'border-rose-200'"
-              >
-                <div class="flex items-center gap-2">
-                  <mat-icon class="text-base" [class]="weatherSuggestion().driftStatus === 'Optimal' ? 'text-emerald-700' : weatherSuggestion().driftStatus === 'Caution' ? 'text-amber-700' : 'text-rose-700'">
-                    {{ weatherSuggestion().driftStatus === 'Optimal' ? 'cloud_done' : weatherSuggestion().driftStatus === 'Caution' ? 'cloud_sync' : 'cloud_off' }}
-                  </mat-icon>
-                  <div>
-                    <span class="font-bold text-stone-900 text-xs block">
-                      Live Weather Check &amp; Spray Advisory
-                    </span>
-                    <span class="text-[10px] text-stone-500">
-                      {{ weatherSuggestion().location }} &middot; Target Date {{ selectedDate() }}
-                    </span>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <!-- Wind Pill -->
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-white border border-stone-200 text-stone-800 shadow-2xs">
-                    <mat-icon class="text-[12px] text-emerald-700">air</mat-icon>
-                    Wind: {{ weatherSuggestion().windSpeedMph }} MPH ({{ weatherSuggestion().windDirection }})
-                  </span>
-                  <!-- Humidity Pill -->
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-white border border-stone-200 text-stone-800 shadow-2xs">
-                    <mat-icon class="text-[12px] text-blue-700">water_drop</mat-icon>
-                    RH: {{ weatherSuggestion().humidityPercent }}%
-                  </span>
-                  <!-- Temp Pill -->
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-white border border-stone-200 text-stone-800 shadow-2xs">
-                    <mat-icon class="text-[12px] text-amber-700">thermostat</mat-icon>
-                    {{ weatherSuggestion().temperatureF }}°F / {{ weatherSuggestion().temperatureC }}°C
-                  </span>
-                  <!-- Delta-T Pill -->
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-white border border-stone-200 text-stone-800 shadow-2xs">
-                    ΔT: {{ weatherSuggestion().deltaT }}°C
-                  </span>
-                </div>
-              </div>
-
-              <!-- Actionable Grower Guidance -->
-              <div class="space-y-2 text-xs">
-                <!-- Wind & Drift Assessment -->
-                <div class="flex items-start gap-2">
-                  <mat-icon class="text-sm shrink-0 mt-0.5" [class]="weatherSuggestion().driftStatus === 'Optimal' ? 'text-emerald-700' : weatherSuggestion().driftStatus === 'Caution' ? 'text-amber-700' : 'text-rose-700'">
-                    {{ weatherSuggestion().driftStatus === 'Optimal' ? 'check_circle' : weatherSuggestion().driftStatus === 'Caution' ? 'info' : 'warning' }}
-                  </mat-icon>
-                  <p class="leading-relaxed text-stone-700">
-                    <strong>Wind &amp; Drift Risk:</strong> {{ weatherSuggestion().windAdvice }}
-                  </p>
-                </div>
-
-                <!-- Slot Suitability Suggestion -->
-                <div class="flex items-start gap-2">
-                  <mat-icon class="text-sm shrink-0 mt-0.5 text-emerald-800">schedule</mat-icon>
-                  <div class="flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-stone-700 leading-relaxed">
-                    <p>
-                      <strong>Timing Advice:</strong> {{ weatherSuggestion().slotAdvice }}
-                    </p>
-                    @if (bookingForm.value.preferredTimeSlot !== 'Early Morning (06:00 - 09:00)') {
-                      <button
-                        type="button"
-                        (click)="applyRecommendedSlot()"
-                        class="self-start sm:self-auto shrink-0 px-2.5 py-1 text-[11px] font-bold text-emerald-950 bg-white hover:bg-emerald-100 border border-emerald-400 rounded-lg shadow-2xs transition-colors cursor-pointer"
-                      >
-                        ⚡ Switch to Early Morning (06:00 - 09:00)
-                      </button>
-                    }
-                  </div>
-                </div>
-
-                <!-- Treatment Formulation Advice -->
-                <div class="flex items-start gap-2">
-                  <mat-icon class="text-sm shrink-0 mt-0.5 text-stone-600">biotech</mat-icon>
-                  <p class="leading-relaxed text-stone-700">
-                    <strong>Chemical Wash Recommendation:</strong> {{ weatherSuggestion().treatmentAdvice }}
-                  </p>
-                </div>
-              </div>
+            <div class="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm" [hidden]="bookingStep() !== 2">
+              <span class="font-medium text-stone-800">Spray conditions: {{ weatherSuggestion().driftStatus }}</span>
+              <span class="ml-1 text-stone-500">Our team checks the weather again before the spray.</span>
             </div>
 
-            <!-- 5. TRANSPARENT RUPEE CALCULATION CARD -->
-            <div class="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 space-y-3" [hidden]="bookingStep() !== 3">
-              <div class="flex items-center justify-between text-emerald-950">
-                <span class="font-bold flex items-center gap-1.5 text-xs">
-                  <mat-icon class="text-sm text-emerald-700">payments</mat-icon>
-                  <span>Instant Transparent Cost Breakdown</span>
-                </span>
-                <span class="text-[11px] font-semibold text-emerald-800">
-                  {{ calculatedTankeys() }} × {{ activeTankeySize() }}L ({{ sprayService.getSprayOptionLabel(activeSprayOption()) }} &middot; ₹{{ sprayService.getPerLiterRate(activeSprayOption()).toFixed(2) }}/L)
-                </span>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4" [hidden]="bookingStep() !== 2">
+              <div class="flex items-center justify-between gap-3">
+                <div><p class="text-sm text-stone-600">Estimated total</p><strong class="text-2xl text-stone-900">{{ sprayService.formatInr(calculatedTotalCost()) }}</strong></div>
+                <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-stone-700">{{ selectedDateAvailability().isAvailable ? 'Date available' : 'Waitlist' }}</span>
               </div>
-
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1 border-t border-emerald-200/60">
-                <div>
-                  <span class="text-[10px] text-stone-500 uppercase font-bold block">Tankeys Required</span>
-                  <span class="text-sm font-extrabold text-stone-900 block mt-0.5">
-                    {{ calculatedTankeys() }} Loads
-                  </span>
-                </div>
-
-                <div>
-                  <span class="text-[10px] text-stone-500 uppercase font-bold block">Tractor Transit</span>
-                  <span class="text-sm font-extrabold text-emerald-700 block mt-0.5">
-                    {{ selectedVillageDistance() <= 4 ? 'Free (0-4 km)' : '+₹' + ((selectedVillageDistance() - 4) * 120).toFixed(0) }}
-                  </span>
-                </div>
-
-                <div>
-                  <span class="text-[10px] text-stone-500 uppercase font-bold block">Estimated Total</span>
-                  <span class="text-base font-black text-stone-900 block mt-0.5">
-                    {{ sprayService.formatInr(calculatedTotalCost()) }}
-                  </span>
-                </div>
-
-                <div>
-                  <span class="text-[10px] text-emerald-800 uppercase font-bold block">Advance paid</span>
-                  <span class="text-base font-black text-emerald-700 block mt-0.5">
-                    {{ sprayService.formatInr(0) }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="p-2 bg-white/80 rounded-xl border border-emerald-200 text-[11px] text-emerald-950 flex items-center justify-between">
-                <span class="flex items-center gap-1">
-                  <mat-icon class="text-sm text-emerald-700">verified</mat-icon>
-                  <span>Locking Slot on <strong>{{ selectedDate() }}</strong></span>
-                </span>
-                <span class="font-bold text-emerald-800">
-                  {{ selectedDateAvailability().isAvailable ? '✅ Date Available' : '⚠️ Date Full (Waitlist)' }}
-                </span>
-              </div>
+              <p class="mt-2 text-xs text-stone-600">No advance payment will be recorded with this booking request.</p>
             </div>
 
             <!-- MODAL ACTIONS -->
@@ -597,9 +226,9 @@
                 {{ bookingStep() === 1 ? 'Cancel' : 'Back' }}
               </button>
 
-              @if (bookingStep() < 3) {
+              @if (bookingStep() < 2) {
               <button type="button" (click)="nextBookingStep()" class="px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer">
-                <span>{{ bookingStep() === 1 ? 'Next: spray and date' : 'Review booking' }}</span>
+                <span>Continue</span>
                 <mat-icon class="text-sm">arrow_forward</mat-icon>
               </button>
               } @else {
@@ -610,10 +239,10 @@
               >
                 @if (isSubmitting()) {
                   <mat-icon class="text-sm animate-spin">refresh</mat-icon>
-                  <span>Securing Spray Slot...</span>
+                  <span>Sending request...</span>
                 } @else {
                   <mat-icon class="text-sm">check_circle</mat-icon>
-                  <span>Confirm &amp; Book Spray Run</span>
+                  <span>Send booking request</span>
                 }
               </button>
               }
