@@ -31,6 +31,20 @@ function mapTreeType(raw?: string): AppleTreeType {
   return AppleTreeType.TRADITIONAL_TALL;
 }
 
+async function readableBookingNumber(booking: { id: string; targetDate: string; createdAt: Date }): Promise<string> {
+  const sequence = await prisma.booking.count({
+    where: {
+      targetDate: booking.targetDate,
+      OR: [
+        { createdAt: { lt: booking.createdAt } },
+        { createdAt: booking.createdAt, id: { lte: booking.id } },
+      ],
+    },
+  });
+  const datePrefix = booking.targetDate.split('-').reverse().join('-');
+  return `${datePrefix}-${String(sequence).padStart(3, '0')}`;
+}
+
 export async function getAvailability(req: Request, res: Response) {
   const dateParam = typeof req.query['date'] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query['date'])
     ? req.query['date'] : new Date().toISOString().substring(0, 10);
@@ -100,6 +114,10 @@ export async function listBookings(req: AuthenticatedRequest, res: Response) {
       include: { assignedDriver: { include: { user: { select: { fullName: true, phone: true } } } } },
       orderBy, skip: query.skip, take: query.pageSize,
     });
+    const bookingsWithReadableNumbers = await Promise.all(bookings.map(async (booking) => ({
+      ...booking,
+      bookingNumber: await readableBookingNumber(booking),
+    })));
     const values = await prisma.booking.groupBy({ by: ['status'], _count: { _all: true }, where: scope });
     const statuses = Object.fromEntries(values.map((item) => [item.status, item._count._all]));
     const [villages, treatments] = role === 'ADMIN' || role === 'SUPERVISOR'
@@ -108,7 +126,7 @@ export async function listBookings(req: AuthenticatedRequest, res: Response) {
         prisma.booking.findMany({ distinct: ['treatmentType'], select: { treatmentType: true }, orderBy: { treatmentType: 'asc' } }),
       ])
       : [[], []];
-    return res.json({ success: true, bookings, role, pagination: pageMeta(query.page, query.pageSize, total), statusCounts: statuses, filters: { villages: villages.map((item) => item.villageName), treatments: treatments.map((item) => item.treatmentType) } });
+    return res.json({ success: true, bookings: bookingsWithReadableNumbers, role, pagination: pageMeta(query.page, query.pageSize, total), statusCounts: statuses, filters: { villages: villages.map((item) => item.villageName), treatments: treatments.map((item) => item.treatmentType) } });
   } catch (err) {
     console.error('Failed to list bookings:', err);
     return res.status(500).json({ error: 'Failed to load bookings' });
@@ -192,7 +210,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response) {
       try {
         const result = await prisma.$transaction(async (tx) => {
           const sameDateCount = await tx.booking.count({
-            where: { bookingNumber: { startsWith: `${bookingDatePrefix}-` } },
+            where: { targetDate: data.targetDate },
           });
           const bookingNumber = `${bookingDatePrefix}-${String(sameDateCount + 1).padStart(3, '0')}`;
           const booking = await tx.booking.create({ data: {

@@ -47,7 +47,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
           <tbody class="divide-y divide-stone-100">
             @for (job of rows(); track job.id) {
               <tr>
-                <td class="px-3 py-3"><strong class="block font-mono text-stone-900">{{ job.id }}</strong><span class="text-xs text-stone-500">{{ job.targetDate }}</span></td>
+                <td class="px-3 py-3"><strong class="block whitespace-nowrap font-mono text-stone-900">{{ job.bookingNumber || job.id }}</strong><span class="text-xs text-stone-500">Spray date: {{ job.targetDate }}</span></td>
                 <td class="px-3 py-3"><strong class="block text-stone-900">{{ job.farmName }}</strong><span class="text-xs text-stone-500">{{ job.clientName }} · {{ job.phone }}</span><span class="block max-w-56 truncate text-xs text-stone-500" [title]="job.treatmentType">{{ job.treatmentType }}</span></td>
                 <td class="px-3 py-3">{{ job.villageName }}<span class="block text-xs text-stone-500">{{ job.kanals || job.acreage * 8 }} kanals</span></td>
                 <td class="px-3 py-3"><strong>{{ spray.formatInr(job.estimatedCost) }}</strong><span class="block text-xs text-stone-500">Advance: {{ spray.formatInr(job.advanceAmountPaid) }}</span></td>
