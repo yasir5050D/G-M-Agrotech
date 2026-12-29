@@ -103,7 +103,7 @@ export class DriverView {
 
   async markEnRoute(job: SprayJob): Promise<void> {
     const ok = await this.alert.confirm({
-      title: `Dispatch Tractor Rig for ${job.id}?`,
+      title: `Dispatch tractor for ${job.bookingNumber || job.id}?`,
       text: `Confirm tankey filling & en route status for ${job.farmName} (${job.villageName}).`,
       confirmText: 'Mark En Route',
       cancelText: 'Cancel',
@@ -113,7 +113,7 @@ export class DriverView {
 
     try {
       await this.sprayService.updateJobStatusByDriver(job.id, 'Tankey Filling & En Route');
-      void this.alert.toast(`${job.id} marked Tankey Filling & En Route`, 'success');
+      void this.alert.toast(`${job.bookingNumber || job.id} marked Tankey Filling & En Route`, 'success');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not update booking status.';
       void this.alert.error('Status Update Failed', message);
@@ -140,7 +140,7 @@ export class DriverView {
     const balanceDue = Math.max(0, job.estimatedCost - job.advanceAmountPaid);
 
     const ok = await this.alert.confirm({
-      title: `Complete Run ${job.id} & Settle Balance?`,
+      title: `Complete run ${job.bookingNumber || job.id} & settle balance?`,
       text: `Log ${val.actualTankeysPumped} tankeys pumped at ${val.operatingBarPressure} Bar for ${job.farmName} and mark field balance of ${this.sprayService.formatInr(balanceDue)} as collected?`,
       confirmText: 'Submit Log & Complete',
       cancelText: 'Back to Form',
@@ -169,7 +169,7 @@ export class DriverView {
     this.selectedJobForLog.set(null);
     await this.alert.success(
       'Spray Execution Logged',
-      `${job.id} (${job.farmName}) is marked Completed and invoiced.`
+      `${job.bookingNumber || job.id} (${job.farmName}) is marked Completed and invoiced.`
     );
   }
 

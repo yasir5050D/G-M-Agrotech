@@ -406,7 +406,7 @@
               <!-- Header -->
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="font-mono text-xs font-bold text-stone-700 shrink-0">{{ job.id }}</span>
+                  <span class="font-mono text-xs font-bold text-stone-700 shrink-0">{{ job.bookingNumber || job.id }}</span>
                   <span class="text-stone-300">&middot;</span>
                   <h3 class="font-bold text-stone-900 text-sm truncate">{{ job.treatmentType }}</h3>
                 </div>
@@ -512,7 +512,7 @@
             <div class="flex items-center justify-between border-b border-stone-200 pb-3">
               <div>
                 <h3 class="font-black text-stone-900 text-base">Official Spray Run Voucher</h3>
-                <span class="text-[11px] text-stone-500 font-mono">Reference: {{ b.paymentReceiptNumber || b.id }}</span>
+                <span class="text-[11px] text-stone-500 font-mono">Reference: {{ b.paymentReceiptNumber || b.bookingNumber || b.id }}</span>
               </div>
               <button
                 type="button"

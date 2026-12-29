@@ -183,34 +183,46 @@ export async function createBooking(req: AuthenticatedRequest, res: Response) {
     const estimatedCostInr = Math.round(tankeysRequired * tankeyRate + hoseFee + mobFee);
     const advanceAmountPaidInr = Math.max(0, Number(data.advancePaid) || 0);
     const openDriver = isAvailable ? await prisma.driverProfile.findFirst({ where: { status: 'AVAILABLE' } }) : null;
-    const bookingNumber = `JOB-${Math.floor(310 + Math.random() * 90000)}`;
+    const bookingDatePrefix = data.targetDate.split('-').reverse().join('-');
     const receiptNumber = `ADV-INR-${Math.floor(10000 + Math.random() * 89999)}`;
     const paymentStatus = advanceAmountPaidInr >= estimatedCostInr ? PaymentStatus.FULLY_PAID_100_PERCENT : advanceAmountPaidInr > 0 ? PaymentStatus.ADVANCE_DEPOSIT_30_PERCENT : PaymentStatus.UNPAID;
     const status = isAvailable ? advanceAmountPaidInr > 0 ? JobStatus.ADVANCE_PAID_AND_SCHEDULED : JobStatus.BOOKING_REQUESTED_AND_CONFIRMED : JobStatus.WAITLIST_CAPACITY_FULL;
 
-    const result = await prisma.$transaction(async (tx) => {
-      const booking = await tx.booking.create({ data: {
-        bookingNumber, growerUserId: req.auth!.sub, orchardId: data.orchardId, growerName: data.growerName, farmName: data.farmName,
-        phone: data.phone, email: data.email || req.auth!.email, villageName: data.villageName, distanceKm: data.distanceKm,
-        appleTreeType: mapTreeType(data.appleTreeType), appleStage: data.appleStage, appleVariety: data.appleVariety,
-        kanals: data.kanals, treeCount: data.treeCount ?? Math.round(data.kanals * 20), tankeySizeLiters: data.tankeySizeLiters,
-        tankeysRequired, sprayServiceOption: isOperator ? SprayServiceOption.OPERATOR_SPRAY : SprayServiceOption.SELF_SPRAY,
-        hosePipeLengthMeters: data.hosePipeLengthMeters, treatmentType: data.treatmentType, targetDate: data.targetDate,
-        preferredTimeSlot: data.preferredTimeSlot, slotNumber, status, currency: 'INR', estimatedCostInr,
-        advanceAmountPaidInr, paymentStatus, paymentMethod: data.paymentMethod || 'UPI / Instant Bank Pay', receiptNumber: advanceAmountPaidInr > 0 ? receiptNumber : null,
-        assignedDriverId: openDriver?.id, chemicalProduct: data.chemicalProduct, growerRemarks: data.growerRemarks,
-      } });
-      const notification = await tx.notification.create({ data: {
-        bookingId: booking.id, recipient: data.growerName, phone: data.phone, targetDate: data.targetDate, slotNumber,
-        isAvailable, title: isAvailable ? 'Booking Confirmed' : 'Date Full - Standby',
-        message: isAvailable
-          ? `Spray slot #${slotNumber} of ${maxCapacity} confirmed for ${data.targetDate} (${data.preferredTimeSlot}).${advanceAmountPaidInr > 0 ? ` Advance receipt: ${receiptNumber}.` : ''}`
-          : `Date ${data.targetDate} has reached daily capacity (${maxCapacity}/${maxCapacity}). Added to priority waitlist.`,
-        status: isAvailable ? 'Confirmed Available' : 'Waitlist (Date Full)',
-      } });
-      return { booking, notification };
-    });
-    return res.status(201).json({ success: true, ...result, isAvailable });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          const sameDateCount = await tx.booking.count({
+            where: { bookingNumber: { startsWith: `${bookingDatePrefix}-` } },
+          });
+          const bookingNumber = `${bookingDatePrefix}-${String(sameDateCount + 1).padStart(3, '0')}`;
+          const booking = await tx.booking.create({ data: {
+            bookingNumber, growerUserId: req.auth!.sub, orchardId: data.orchardId, growerName: data.growerName, farmName: data.farmName,
+            phone: data.phone, email: data.email || req.auth!.email, villageName: data.villageName, distanceKm: data.distanceKm,
+            appleTreeType: mapTreeType(data.appleTreeType), appleStage: data.appleStage, appleVariety: data.appleVariety,
+            kanals: data.kanals, treeCount: data.treeCount ?? Math.round(data.kanals * 20), tankeySizeLiters: data.tankeySizeLiters,
+            tankeysRequired, sprayServiceOption: isOperator ? SprayServiceOption.OPERATOR_SPRAY : SprayServiceOption.SELF_SPRAY,
+            hosePipeLengthMeters: data.hosePipeLengthMeters, treatmentType: data.treatmentType, targetDate: data.targetDate,
+            preferredTimeSlot: data.preferredTimeSlot, slotNumber, status, currency: 'INR', estimatedCostInr,
+            advanceAmountPaidInr, paymentStatus, paymentMethod: data.paymentMethod || 'UPI / Instant Bank Pay', receiptNumber: advanceAmountPaidInr > 0 ? receiptNumber : null,
+            assignedDriverId: openDriver?.id, chemicalProduct: data.chemicalProduct, growerRemarks: data.growerRemarks,
+          } });
+          const notification = await tx.notification.create({ data: {
+            bookingId: booking.id, recipient: data.growerName, phone: data.phone, targetDate: data.targetDate, slotNumber,
+            isAvailable, title: isAvailable ? 'Booking Confirmed' : 'Date Full - Standby',
+            message: isAvailable
+              ? `Spray slot #${slotNumber} of ${maxCapacity} confirmed for ${data.targetDate} (${data.preferredTimeSlot}).${advanceAmountPaidInr > 0 ? ` Advance receipt: ${receiptNumber}.` : ''}`
+              : `Date ${data.targetDate} has reached daily capacity (${maxCapacity}/${maxCapacity}). Added to priority waitlist.`,
+            status: isAvailable ? 'Confirmed Available' : 'Waitlist (Date Full)',
+          } });
+          return { booking, notification };
+        });
+        return res.status(201).json({ success: true, ...result, isAvailable });
+      } catch (err) {
+        const code = (err as { code?: string }).code;
+        if (code !== 'P2002' || attempt === 4) throw err;
+      }
+    }
+    return res.status(500).json({ error: 'Could not assign a booking number' });
   } catch (err) {
     console.error('Create booking failed:', err);
     return res.status(500).json({ error: 'Failed to create spray booking' });

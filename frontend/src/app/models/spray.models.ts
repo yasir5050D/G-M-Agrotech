@@ -151,6 +151,7 @@ export interface VillageLocation {
 
 export interface SprayJob {
   id: string;
+  bookingNumber?: string;
   orchardId?: string;
   clientName: string;
   farmName: string;

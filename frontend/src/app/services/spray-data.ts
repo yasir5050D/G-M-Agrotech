@@ -1785,6 +1785,7 @@ export class SprayData {
     const kanals = Number(booking['kanals'] || 0);
     return {
       id: String(booking['id'] || ''),
+      bookingNumber: String(booking['bookingNumber'] || booking['id'] || ''),
       orchardId: String(booking['orchardId'] || '') || undefined,
       clientName: String(booking['growerName'] || ''),
       farmName: String(booking['farmName'] || ''),
@@ -2734,7 +2735,6 @@ export class SprayData {
       preferredTimeSlot: data.preferredTimeSlot
     });
     this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
-    this.activeNotificationModal.set(notification);
     void this.refreshDateAvailability(data.targetDate);
     return { job, notification, isAvailable: response.isAvailable };
   }
@@ -2829,8 +2829,11 @@ export class SprayData {
 
     const openDriver = this.availableDrivers().find(d => d.status === 'AVAILABLE') || this.availableDrivers()[0];
 
+    const bookingDatePrefix = data.targetDate.split('-').reverse().join('-');
+    const sameDateCount = this.jobs().filter((job) => job.id.startsWith(`${bookingDatePrefix}-`)).length;
     const newJob: SprayJob = {
-      id: `JOB-${Math.floor(310 + Math.random() * 9000)}`,
+      id: `${bookingDatePrefix}-${String(sameDateCount + 1).padStart(3, '0')}`,
+      bookingNumber: `${bookingDatePrefix}-${String(sameDateCount + 1).padStart(3, '0')}`,
       clientName: data.clientName,
       farmName: data.farmName,
       phone: data.phone,
@@ -2900,9 +2903,6 @@ export class SprayData {
     this.jobs.update(prev => [newJob, ...prev]);
     this.notifications.update(prev => [newNotif, ...prev]);
     this.persistAll();
-
-    // Trigger immediate on-screen notification dialog for the grower
-    this.activeNotificationModal.set(newNotif);
 
     return { job: newJob, notification: newNotif, isAvailable };
   }

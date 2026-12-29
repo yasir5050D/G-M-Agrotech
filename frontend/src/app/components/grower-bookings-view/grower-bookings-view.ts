@@ -275,7 +275,7 @@ export class GrowerBookingsView {
     const cancellable = ['Quote Pending', 'Booking Requested & Confirmed', 'Advance Paid & Scheduled'];
     if (!cancellable.includes(job.status)) return;
     const confirmed = await this.alert.confirm({
-      title: `Cancel spray run ${job.id}?`,
+      title: `Cancel spray run ${job.bookingNumber || job.id}?`,
       text: 'The booking will be removed from the active schedule. Contact the team about any advance payment refund.',
       confirmText: 'Cancel Spray Run',
       cancelText: 'Keep Booking',
@@ -284,7 +284,7 @@ export class GrowerBookingsView {
     if (!confirmed) return;
     try {
       await this.sprayService.cancelGrowerBooking(job.id);
-      void this.alert.toast(`Spray run ${job.id} cancelled`, 'info');
+      void this.alert.toast(`Spray run ${job.bookingNumber || job.id} cancelled`, 'info');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not cancel this spray run.';
       void this.alert.error('Booking Not Cancelled', message);

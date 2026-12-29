@@ -77,7 +77,7 @@ export class DispatchView {
     if (nextStatus === job.status) return;
 
     const ok = await this.alert.confirm({
-      title: `Update ${job.id} Status?`,
+      title: `Update ${job.bookingNumber || job.id} status?`,
       text: `Change dispatch status for ${job.farmName} (${job.clientName}) from "${job.status}" to "${nextStatus}"?`,
       confirmText: 'Update Status',
       cancelText: 'Keep Current',
@@ -91,7 +91,7 @@ export class DispatchView {
 
     try {
       await this.sprayService.updateJobStatus(job.id, nextStatus);
-      void this.alert.toast(`${job.id} status set to ${nextStatus}`, 'success');
+      void this.alert.toast(`${job.bookingNumber || job.id} status set to ${nextStatus}`, 'success');
     } catch (error) {
       selectEl.value = job.status;
       const message = error instanceof Error ? error.message : 'Could not update booking status.';
@@ -102,7 +102,7 @@ export class DispatchView {
   async deleteJob(job: SprayJob): Promise<void> {
     const ok = await this.alert.confirm({
       danger: true,
-      title: `Delete Dispatch ${job.id}?`,
+      title: `Delete dispatch ${job.bookingNumber || job.id}?`,
       text: `Permanently delete ${job.farmName} (${job.clientName}, ${job.villageName}) from dispatch records? This cannot be undone.`,
       confirmText: 'Delete Record',
       cancelText: 'Cancel'
@@ -111,7 +111,7 @@ export class DispatchView {
 
     try {
       await this.sprayService.deleteJob(job.id);
-      void this.alert.toast(`Deleted booking ${job.id}`, 'info');
+      void this.alert.toast(`Deleted booking ${job.bookingNumber || job.id}`, 'info');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not delete booking.';
       void this.alert.error('Delete Failed', message);
@@ -177,7 +177,7 @@ export class DispatchView {
       this.newJobModalOpen.set(false);
       await this.alert.success(
         'Orchard Dispatch Scheduled',
-        `Token ${created.job.id} created for ${created.job.farmName} in ${created.job.villageName} on ${created.job.targetDate}.`
+        `Booking ${created.job.bookingNumber || created.job.id} created for ${created.job.farmName} in ${created.job.villageName} on ${created.job.targetDate}.`
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not create dispatch.';

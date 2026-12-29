@@ -281,16 +281,14 @@ export class BookingModal {
 
     const f = this.bookingForm.value;
     const kanals = Number(f.kanals) || 12;
-    const weather = this.weatherSuggestion();
-    const isUnsafe = weather.driftStatus === 'Unsafe';
     const isDateAvailable = this.selectedDateAvailability().isAvailable;
 
     const ok = await this.alert.confirm({
-      title: isUnsafe ? 'High-Wind Drift Alert Active' : 'Confirm Orchard Spray Booking?',
-      text: `${f.farmName} (${kanals} Kanals) in ${f.villageName} on ${this.selectedDate()} (${f.preferredTimeSlot}). Estimated tariff ${this.sprayService.formatInr(this.calculatedTotalCost())}. No advance payment is recorded with this booking request.${isUnsafe ? ' Current wind speed is high; consider switching to Early Morning (06:00 - 09:00).' : !isDateAvailable ? ' Note: All 4 slots on this date are booked — your request will be placed on Priority Waitlist.' : ''}`,
+      title: 'Confirm spray booking?',
+      text: `${f.farmName} · ${this.selectedDate()} · estimated cost ${this.sprayService.formatInr(this.calculatedTotalCost())}.${isDateAvailable ? '' : ' This date is full; your request will join the waitlist.'}`,
       confirmText: isDateAvailable ? 'Confirm & Lock Slot' : 'Join Priority Waitlist',
       cancelText: 'Edit Booking',
-      icon: isUnsafe ? 'warning' : 'question'
+      icon: 'question'
     });
     if (!ok) return;
 
