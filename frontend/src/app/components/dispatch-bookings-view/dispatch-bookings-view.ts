@@ -32,49 +32,45 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
 
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         @for (job of rows(); track job.id) {
-          <article class="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-shadow hover:shadow-md">
-            <header class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <span class="text-xs font-medium uppercase tracking-wide text-stone-500">Booking</span>
-                <strong class="font-mono text-sm text-stone-900">{{ job.bookingNumber || job.id }}</strong>
-                @if (!job.isApproved && job.status === 'Quote Pending') {
-                  <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 motion-safe:animate-pulse">
-                    <span class="h-1.5 w-1.5 rounded-full bg-amber-600"></span>New booking
-                  </span>
-                }
-                <span class="w-full text-xs text-stone-500">Spray date: {{ job.targetDate }} · {{ job.preferredTimeSlot }}</span>
+          <article class="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
+            <header class="flex min-w-0 items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs font-medium uppercase tracking-wide text-stone-500">Booking <strong class="ml-1 font-mono text-stone-900">{{ job.bookingNumber || job.id }}</strong></p>
+                <h3 class="mt-2 truncate text-lg font-bold text-stone-900">{{ job.farmName }}</h3>
+                <p class="mt-0.5 truncate text-sm text-stone-500">{{ job.clientName }} · {{ job.villageName }}</p>
               </div>
-              <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-stone-700 ring-1 ring-stone-200">{{ job.status }}</span>
+              @if (!job.isApproved && job.status === 'Quote Pending') {
+                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1.5 text-xs font-bold text-amber-900 motion-safe:animate-pulse">
+                  <span class="h-1.5 w-1.5 rounded-full bg-amber-600"></span>New booking
+                </span>
+              } @else {
+                <span class="max-w-28 shrink-0 rounded-full bg-stone-100 px-2.5 py-1.5 text-center text-xs font-semibold leading-tight text-stone-700">{{ job.status }}</span>
+              }
             </header>
 
-            <div class="space-y-3 p-4 sm:p-5">
-              <div class="min-w-0">
-                <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Orchard</p>
-                <h3 class="mt-1 truncate text-lg font-bold text-stone-900">{{ job.farmName }}</h3>
-                <p class="mt-1 text-sm text-stone-600">{{ job.clientName }} <span class="px-1 text-stone-300">·</span> {{ job.phone }}</p>
-                <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
-                  <span>{{ job.villageName }}</span><span>{{ job.kanals }} kanals</span>
-                </div>
-                <p class="mt-3 line-clamp-2 text-sm text-stone-700" [title]="job.treatmentType">{{ job.treatmentType }}</p>
+            <section class="mt-4 rounded-2xl bg-emerald-50 px-4 py-4">
+              <p class="text-xs font-medium text-emerald-800">Spray date</p>
+              <p class="mt-1 text-xl font-bold text-stone-900">{{ job.targetDate }}</p>
+              <p class="mt-0.5 text-sm text-emerald-800">{{ job.preferredTimeSlot }}</p>
+            </section>
+
+            <dl class="mt-2 divide-y divide-stone-100 text-sm">
+              <div class="flex items-center justify-between gap-3 py-2.5"><dt class="text-stone-500">Orchard area</dt><dd class="text-right font-medium text-stone-900">{{ job.kanals }} kanals · {{ job.villageName }}</dd></div>
+              <div class="flex items-center justify-between gap-3 py-2.5"><dt class="text-stone-500">Estimated cost</dt><dd class="font-bold text-stone-900">{{ spray.formatInr(job.estimatedCost) }}</dd></div>
+              <div class="flex items-center justify-between gap-3 py-2.5"><dt class="text-stone-500">Advance received</dt><dd class="font-medium text-stone-900">{{ spray.formatInr(job.advanceAmountPaid) }}</dd></div>
+            </dl>
+
+            <div class="space-y-3 border-t border-stone-100 bg-white p-3 sm:px-5">
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" role="switch" [attr.aria-checked]="job.isApproved" [attr.aria-label]="job.isApproved ? 'Booking approved' : 'Approve booking'" (click)="setReview(job, 'isApproved')" class="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 text-left hover:bg-stone-50">
+                  <span class="min-w-0"><span class="block text-xs text-stone-500">Approval</span><span class="block truncate text-sm font-semibold" [class.text-emerald-800]="job.isApproved" [class.text-amber-800]="!job.isApproved">{{ job.isApproved ? 'Approved' : 'Pending' }}</span></span>
+                  <span class="relative h-5 w-9 shrink-0 rounded-full bg-stone-300 transition-colors" [class.bg-emerald-700]="job.isApproved"><span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" [class.translate-x-4]="job.isApproved"></span></span>
+                </button>
+                <button type="button" role="switch" [attr.aria-checked]="job.isVerified" [attr.aria-label]="job.isVerified ? 'Booking details verified' : 'Verify booking details'" (click)="setReview(job, 'isVerified')" class="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 text-left hover:bg-stone-50">
+                  <span class="min-w-0"><span class="block text-xs text-stone-500">Details</span><span class="block truncate text-sm font-semibold" [class.text-emerald-800]="job.isVerified" [class.text-stone-500]="!job.isVerified">{{ job.isVerified ? 'Verified' : 'Check' }}</span></span>
+                  <span class="relative h-5 w-9 shrink-0 rounded-full bg-stone-300 transition-colors" [class.bg-emerald-700]="job.isVerified"><span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" [class.translate-x-4]="job.isVerified"></span></span>
+                </button>
               </div>
-              <aside class="flex items-center justify-between gap-3 rounded-xl bg-emerald-50/70 px-4 py-3">
-                <div><p class="text-xs font-medium text-stone-500">Estimated cost</p><strong class="mt-0.5 block text-xl text-stone-900">{{ spray.formatInr(job.estimatedCost) }}</strong></div>
-                <p class="text-right text-xs text-stone-600">Advance received<br /><strong class="text-sm text-stone-800">{{ spray.formatInr(job.advanceAmountPaid) }}</strong></p>
-              </aside>
-            </div>
-
-            <div class="grid gap-2 border-t border-stone-100 bg-white px-4 py-3 sm:grid-cols-2 sm:px-5">
-              <button type="button" role="switch" [attr.aria-checked]="job.isApproved" [attr.aria-label]="job.isApproved ? 'Booking approved' : 'Approve booking'" (click)="setReview(job, 'isApproved')" class="flex min-h-10 items-center justify-between rounded-lg px-2 text-left hover:bg-stone-50">
-                <span class="text-sm"><span class="text-stone-600">Approval</span><span class="mx-2 font-semibold" [class.text-emerald-800]="job.isApproved" [class.text-amber-800]="!job.isApproved">{{ job.isApproved ? 'Approved' : 'Pending' }}</span></span>
-                <span class="relative h-5 w-9 rounded-full bg-stone-300 transition-colors" [class.bg-emerald-700]="job.isApproved"><span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" [class.translate-x-4]="job.isApproved"></span></span>
-              </button>
-              <button type="button" role="switch" [attr.aria-checked]="job.isVerified" [attr.aria-label]="job.isVerified ? 'Booking details verified' : 'Verify booking details'" (click)="setReview(job, 'isVerified')" class="flex min-h-10 items-center justify-between rounded-lg px-2 text-left hover:bg-stone-50">
-                <span class="text-sm"><span class="text-stone-600">Details</span><span class="mx-2 font-semibold" [class.text-emerald-800]="job.isVerified" [class.text-stone-500]="!job.isVerified">{{ job.isVerified ? 'Verified' : 'Not verified' }}</span></span>
-                <span class="relative h-5 w-9 rounded-full bg-stone-300 transition-colors" [class.bg-emerald-700]="job.isVerified"><span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" [class.translate-x-4]="job.isVerified"></span></span>
-              </button>
-            </div>
-
-            <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2 border-t border-stone-100 bg-stone-50/50 p-3 sm:px-5">
               <label class="min-w-0 flex-1 text-xs font-medium text-stone-600">Driver
                 <select [value]="job.assignedDriverId || ''" (change)="assignDriver(job, $event)" class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-800">
                   <option value="">{{ job.assignedDriverName || 'Assign a driver' }}</option>
@@ -83,8 +79,10 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                   }
                 </select>
               </label>
-              <details class="relative">
-                <summary class="cursor-pointer list-none rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-stone-700 hover:bg-stone-50">Notify</summary>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" (click)="view(job)" class="min-h-10 rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 hover:border-emerald-700 hover:text-emerald-800">View</button>
+                <details class="relative min-w-0">
+                <summary class="flex min-h-10 cursor-pointer list-none items-center justify-center rounded-lg border border-stone-300 bg-white px-2 text-sm font-semibold text-stone-700 hover:border-emerald-700 hover:text-emerald-800">Notify</summary>
                 <div class="absolute right-0 z-10 mt-1 w-48 rounded-xl border border-stone-200 bg-white p-1 shadow-lg">
                   <a [href]="whatsappLink(job)" target="_blank" rel="noopener noreferrer" class="block rounded-lg px-3 py-2 text-sm text-stone-700 hover:bg-stone-50">Message grower on WhatsApp</a>
                   @if (job.assignedDriverPhone) {
@@ -92,8 +90,8 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                   }
                 </div>
               </details>
-              <details class="relative">
-                <summary class="cursor-pointer list-none rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-stone-700 hover:bg-stone-50">More</summary>
+              <details class="relative min-w-0">
+                <summary class="flex min-h-10 cursor-pointer list-none items-center justify-center rounded-lg border border-stone-300 bg-white px-2 text-sm font-semibold text-stone-700 hover:border-emerald-700 hover:text-emerald-800">More</summary>
                 <div class="absolute right-0 z-10 mt-1 w-48 rounded-xl border border-stone-200 bg-white p-1 shadow-lg">
                   <label class="block px-3 py-2 text-xs text-stone-500">Booking progress
                     <select [value]="job.status" (change)="statusChange.emit({job, event: $event})" aria-label="Change booking status" class="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2 py-2 text-xs text-stone-800">
@@ -104,6 +102,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                   <button type="button" (click)="remove.emit(job)" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">Delete booking</button>
                 </div>
               </details>
+              </div>
             </div>
           </article>
         } @empty {
@@ -113,6 +112,37 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
 
       <app-pagination-bar [totalItems]="result().total" [currentPage]="result().page" [pageSize]="pageSize()" [pageSizeOptions]="[5, 10, 20, 50]" itemLabel="bookings" selectId="dispatch-bookings-page-size" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event); page.set(1)" />
     </section>
+
+    @if (activeJob(); as job) {
+      <div class="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-stone-950/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="booking-details-title" (click)="closeView()">
+        <section class="my-auto max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl" (click)="$event.stopPropagation()">
+          <header class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-stone-200 bg-white px-5 py-4">
+            <div><h2 id="booking-details-title" class="text-lg font-bold text-stone-900">Booking details</h2><p class="mt-1 font-mono text-sm text-stone-500">{{ job.bookingNumber || job.id }}</p></div>
+            <button type="button" (click)="closeView()" aria-label="Close booking details" class="rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">Close</button>
+          </header>
+          <dl class="grid gap-x-5 gap-y-4 p-5 text-sm sm:grid-cols-2">
+            <div><dt class="text-xs text-stone-500">Orchard</dt><dd class="mt-1 font-semibold text-stone-900">{{ job.farmName }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Grower</dt><dd class="mt-1 font-semibold text-stone-900">{{ job.clientName }}</dd><dd class="text-stone-600">{{ job.phone }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Village and area</dt><dd class="mt-1 text-stone-900">{{ job.villageName }} · {{ job.kanals }} kanals</dd></div>
+            <div><dt class="text-xs text-stone-500">Spray date and time</dt><dd class="mt-1 text-stone-900">{{ job.targetDate }} · {{ job.preferredTimeSlot }}</dd></div>
+            <div class="sm:col-span-2"><dt class="text-xs text-stone-500">Spray requested</dt><dd class="mt-1 text-stone-900">{{ job.treatmentType }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Apple variety</dt><dd class="mt-1 text-stone-900">{{ job.appleVariety }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Tree type and stage</dt><dd class="mt-1 text-stone-900">{{ job.appleTreeType }}</dd><dd class="text-stone-600">{{ job.appleStage }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Spray service</dt><dd class="mt-1 text-stone-900">{{ job.sprayServiceOption === 'operator_spray' ? 'G&M operator' : 'Grower sprays' }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Tankey and hose</dt><dd class="mt-1 text-stone-900">{{ job.tankeysRequired }} × {{ job.tankeySizeLiters }} L · {{ job.hosePipeLengthMeters }} m hose</dd></div>
+            <div class="sm:col-span-2"><dt class="text-xs text-stone-500">Chemical</dt><dd class="mt-1 text-stone-900">{{ job.chemicalProduct }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Estimated cost</dt><dd class="mt-1 font-semibold text-stone-900">{{ spray.formatInr(job.estimatedCost) }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Advance received</dt><dd class="mt-1 font-semibold text-stone-900">{{ spray.formatInr(job.advanceAmountPaid) }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Payment</dt><dd class="mt-1 text-stone-900">{{ job.paymentStatus }}</dd><dd class="text-stone-600">{{ job.paymentMethod || 'No method recorded' }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Driver</dt><dd class="mt-1 text-stone-900">{{ job.assignedDriverName || 'Not assigned' }}</dd><dd class="text-stone-600">{{ job.assignedDriverPhone }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Booking status</dt><dd class="mt-1 text-stone-900">{{ job.status }}</dd></div>
+            <div><dt class="text-xs text-stone-500">Review</dt><dd class="mt-1 text-stone-900">{{ job.isApproved ? 'Approved' : 'Approval pending' }} · {{ job.isVerified ? 'Details verified' : 'Details not verified' }}</dd></div>
+            @if (job.notes) { <div class="sm:col-span-2"><dt class="text-xs text-stone-500">Grower note</dt><dd class="mt-1 whitespace-pre-wrap text-stone-900">{{ job.notes }}</dd></div> }
+            @if (job.driverNotes) { <div class="sm:col-span-2"><dt class="text-xs text-stone-500">Driver note</dt><dd class="mt-1 whitespace-pre-wrap text-stone-900">{{ job.driverNotes }}</dd></div> }
+          </dl>
+        </section>
+      </div>
+    }
   `,
 })
 export class DispatchBookingsView {
@@ -128,6 +158,7 @@ export class DispatchBookingsView {
   page = signal(1);
   pageSize = signal(10);
   reloadKey = signal(0);
+  activeJob = signal<SprayJob | null>(null);
   query = computed(() => ({
     page: this.page(), pageSize: this.pageSize(), search: this.search(), status: this.filterStatus(),
     reloadKey: this.reloadKey(),
@@ -147,6 +178,14 @@ export class DispatchBookingsView {
   ), { initialValue: { rows: [] as SprayJob[], total: 0, page: 1, statusCounts: {} as Record<string, number> } });
 
   rows = computed(() => this.result().rows);
+
+  view(job: SprayJob): void {
+    this.activeJob.set(job);
+  }
+
+  closeView(): void {
+    this.activeJob.set(null);
+  }
 
   count(status: string): number {
     const counts = this.result().statusCounts;
