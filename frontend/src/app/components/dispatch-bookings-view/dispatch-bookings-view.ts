@@ -12,7 +12,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
   imports: [PaginationBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="mx-auto max-w-5xl space-y-5">
+    <section class="mx-auto w-full max-w-none space-y-5">
       <header class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-xl font-bold text-stone-900">Bookings</h2>
@@ -30,7 +30,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
         </select>
       </div>
 
-      <div class="space-y-4">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         @for (job of rows(); track job.id) {
           <article class="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-shadow hover:shadow-md">
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
@@ -42,12 +42,12 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                     <span class="h-1.5 w-1.5 rounded-full bg-amber-600"></span>New booking
                   </span>
                 }
-                <span class="w-full text-xs text-stone-500 sm:w-auto">Spray date: {{ job.targetDate }} · {{ job.preferredTimeSlot }}</span>
+                <span class="w-full text-xs text-stone-500">Spray date: {{ job.targetDate }} · {{ job.preferredTimeSlot }}</span>
               </div>
               <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-stone-700 ring-1 ring-stone-200">{{ job.status }}</span>
             </header>
 
-            <div class="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_170px] sm:p-5">
+            <div class="space-y-3 p-4 sm:p-5">
               <div class="min-w-0">
                 <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Orchard</p>
                 <h3 class="mt-1 truncate text-lg font-bold text-stone-900">{{ job.farmName }}</h3>
@@ -57,9 +57,9 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                 </div>
                 <p class="mt-3 line-clamp-2 text-sm text-stone-700" [title]="job.treatmentType">{{ job.treatmentType }}</p>
               </div>
-              <aside class="flex items-center justify-between gap-3 rounded-xl bg-emerald-50/70 px-4 py-3 sm:block sm:text-right">
+              <aside class="flex items-center justify-between gap-3 rounded-xl bg-emerald-50/70 px-4 py-3">
                 <div><p class="text-xs font-medium text-stone-500">Estimated cost</p><strong class="mt-0.5 block text-xl text-stone-900">{{ spray.formatInr(job.estimatedCost) }}</strong></div>
-                <p class="text-xs text-stone-600 sm:mt-2">Advance: {{ spray.formatInr(job.advanceAmountPaid) }}</p>
+                <p class="text-right text-xs text-stone-600">Advance received<br /><strong class="text-sm text-stone-800">{{ spray.formatInr(job.advanceAmountPaid) }}</strong></p>
               </aside>
             </div>
 
@@ -74,7 +74,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
               </button>
             </div>
 
-            <div class="flex flex-col gap-2 border-t border-stone-100 bg-stone-50/50 p-3 sm:flex-row sm:items-end sm:px-5">
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2 border-t border-stone-100 bg-stone-50/50 p-3 sm:px-5">
               <label class="min-w-0 flex-1 text-xs font-medium text-stone-600">Driver
                 <select [value]="job.assignedDriverId || ''" (change)="assignDriver(job, $event)" class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-800">
                   <option value="">{{ job.assignedDriverName || 'Assign a driver' }}</option>
@@ -128,11 +128,15 @@ export class DispatchBookingsView {
   page = signal(1);
   pageSize = signal(10);
   reloadKey = signal(0);
-  query = computed(() => ({ page: this.page(), pageSize: this.pageSize(), search: this.search(), status: this.filterStatus(), reloadKey: this.reloadKey() }));
+  query = computed(() => ({
+    page: this.page(), pageSize: this.pageSize(), search: this.search(), status: this.filterStatus(),
+    reloadKey: this.reloadKey(),
+    jobRevision: this.spray.jobs().map((job) => `${job.id}:${job.status}:${job.assignedDriverId || ''}:${job.isApproved}:${job.isVerified}`).join('|'),
+  }));
 
   result = toSignal(toObservable(this.query).pipe(
     debounceTime(200),
-    switchMap(({ reloadKey: _reloadKey, ...query }) => this.api.getBookings('ADMIN', undefined, undefined, query)),
+    switchMap(({ reloadKey: _reloadKey, jobRevision: _jobRevision, ...query }) => this.api.getBookings('ADMIN', undefined, undefined, query)),
     map(response => ({
       rows: response.bookings.map(job => this.spray.mapBackendBooking(job)),
       total: response.pagination?.total ?? response.bookings.length,
