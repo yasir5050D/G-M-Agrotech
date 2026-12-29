@@ -1786,6 +1786,8 @@ export class SprayData {
     return {
       id: String(booking['id'] || ''),
       bookingNumber: String(booking['bookingNumber'] || booking['id'] || ''),
+      isVerified: Boolean(booking['isVerified']),
+      isApproved: Boolean(booking['isApproved']),
       orchardId: String(booking['orchardId'] || '') || undefined,
       clientName: String(booking['growerName'] || ''),
       farmName: String(booking['farmName'] || ''),
@@ -2268,24 +2270,24 @@ export class SprayData {
     this.rateCard.set({ ...DEFAULT_RATE_CARD, ...response.rateCard });
   }
 
-  assignDriverToJob(jobId: string, driverId: string): void {
-    const driver = this.availableDrivers().find(d => d.id === driverId);
-    if (!driver) return;
+  async assignDriverToJob(jobId: string, driverId: string): Promise<SprayJob> {
+    const response = await firstValueFrom(this.api.assignDriver(jobId, driverId));
+    const updated = this.mapBackendBooking(response.booking);
+    this.jobs.update((jobs) => jobs.map((job) => job.id === jobId ? updated : job));
+    const notification = this.mapBackendNotification(response.notification);
+    this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
+    return updated;
+  }
 
-    this.jobs.update(list => list.map(job => {
-      if (job.id === jobId) {
-        return {
-          ...job,
-          assignedDriverId: driver.id,
-          assignedDriverName: driver.name,
-          assignedDriverPhone: driver.phone,
-          tractorModel: driver.tractorModel,
-          trolleyNumber: driver.trolleyNumber
-        };
-      }
-      return job;
-    }));
-    this.persistAll();
+  async updateBookingReview(jobId: string, patch: { isVerified?: boolean; isApproved?: boolean }): Promise<SprayJob> {
+    const response = await firstValueFrom(this.api.updateBookingReview(jobId, patch));
+    const updated = this.mapBackendBooking(response.booking);
+    this.jobs.update((jobs) => jobs.map((job) => job.id === jobId ? updated : job));
+    if (response.notification) {
+      const notification = this.mapBackendNotification(response.notification);
+      this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
+    }
+    return updated;
   }
 
   async updateJobStatusByDriver(jobId: string, status: JobStatus, notes?: string): Promise<void> {
@@ -2307,6 +2309,8 @@ export class SprayData {
     ));
     const updated = this.mapBackendBooking(response.booking);
     this.jobs.update((jobs) => jobs.map((job) => job.id === jobId ? updated : job));
+    const notification = this.mapBackendNotification(response.notification);
+    this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
   }
 
   async submitDriverLog(log: Omit<DriverSprayLog, 'id' | 'loggedAt'>): Promise<void> {
@@ -2923,6 +2927,21 @@ export class SprayData {
     } catch (error) {
       console.warn('Could not update notifications', error);
     }
+  }
+
+  async refreshNotifications(): Promise<void> {
+    if (!this.isLoggedIn()) return;
+    try {
+      const response = await firstValueFrom(this.api.getNotifications(undefined, { pageSize: 100 }));
+      this.notifications.set(response.notifications.map((item) => this.mapBackendNotification(item)));
+    } catch (error) {
+      console.warn('Could not refresh notifications', error);
+    }
+  }
+
+  receiveRealtimeNotification(value: unknown): void {
+    const notification = this.mapBackendNotification(value);
+    this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
   }
 
   openNotificationModal(notif: GrowerNotification): void {

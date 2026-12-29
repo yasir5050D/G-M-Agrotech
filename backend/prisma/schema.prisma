@@ -189,6 +189,8 @@ model Booking {
   preferredTimeSlot    String             @default("Early Morning (06:00 - 09:00)")
   slotNumber           Int? // 1 to 4 daily capacity
   status               JobStatus          @default(BOOKING_REQUESTED_AND_CONFIRMED)
+  isVerified           Boolean            @default(false)
+  isApproved           Boolean            @default(false)
 
   currency             String        @default("INR")
   estimatedCostInr     Float
@@ -238,6 +240,7 @@ model DriverSprayLog {
 
 model Notification {
   id          String   @id @default(cuid())
+  recipientUserId String?
   bookingId   String?
   booking     Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
   recipient   String
@@ -252,6 +255,7 @@ model Notification {
   createdAt   DateTime @default(now())
 
   @@index([phone])
+  @@index([recipientUserId])
   @@index([targetDate])
 }
 

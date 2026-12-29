@@ -2,6 +2,23 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { pageMeta, readListQuery } from '../lib/list-query.js';
+import { subscribeToNotifications } from '../lib/notification-stream.js';
+
+export function streamNotifications(req: AuthenticatedRequest, res: Response) {
+  res.status(200).set({
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.flushHeaders();
+  const unsubscribe = subscribeToNotifications(req.auth!.sub, res);
+  const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 20_000);
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    unsubscribe();
+  });
+}
 
 export async function getNotifications(req: AuthenticatedRequest, res: Response) {
   try {
@@ -32,6 +49,7 @@ export async function getNotifications(req: AuthenticatedRequest, res: Response)
     const user = await prisma.user.findUnique({ where: { id: req.auth!.sub }, select: { phone: true } });
     const ownershipWhere = {
         OR: [
+          { recipientUserId: req.auth!.sub },
           { booking: { growerUserId: req.auth!.sub } },
           ...(user?.phone ? [{ phone: user.phone }] : []),
         ],
@@ -62,7 +80,7 @@ export async function markNotificationRead(req: AuthenticatedRequest, res: Respo
 
     if (req.auth!.role.toUpperCase() !== 'ADMIN') {
       const user = await prisma.user.findUnique({ where: { id: req.auth!.sub }, select: { phone: true } });
-      const ownsBooking = notification.booking?.growerUserId === req.auth!.sub;
+      const ownsBooking = notification.recipientUserId === req.auth!.sub || notification.booking?.growerUserId === req.auth!.sub;
       if (!ownsBooking && (!user?.phone || notification.phone !== user.phone)) {
         return res.status(403).json({ error: 'You may only update your own notifications' });
       }
@@ -82,6 +100,7 @@ export async function markAllNotificationsRead(req: AuthenticatedRequest, res: R
     const user = isAdmin ? null : await prisma.user.findUnique({ where: { id: req.auth!.sub }, select: { phone: true } });
     const where = isAdmin ? {} : {
       OR: [
+        { recipientUserId: req.auth!.sub },
         { booking: { growerUserId: req.auth!.sub } },
         ...(user?.phone ? [{ phone: user.phone }] : []),
       ],

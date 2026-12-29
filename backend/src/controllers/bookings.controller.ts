@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { pageMeta, readListQuery } from '../lib/list-query.js';
+import { publishNotification } from '../lib/notification-stream.js';
 
 export const createBookingSchema = z.object({
   growerName: z.string().trim().min(2).max(120), farmName: z.string().trim().min(2).max(160),
@@ -23,6 +24,8 @@ export const createBookingSchema = z.object({
 });
 
 export const statusUpdateSchema = z.object({ status: z.nativeEnum(JobStatus), driverNotes: z.string().trim().max(500).optional() });
+const bookingReviewSchema = z.object({ isVerified: z.boolean().optional(), isApproved: z.boolean().optional() })
+  .refine((value) => value.isVerified !== undefined || value.isApproved !== undefined, { message: 'A review status is required' });
 
 function mapTreeType(raw?: string): AppleTreeType {
   const s = (raw || '').toLowerCase();
@@ -200,11 +203,10 @@ export async function createBooking(req: AuthenticatedRequest, res: Response) {
     const mobFee = data.distanceKm > rateCard.freeZoneRadiusKm ? (data.distanceKm - rateCard.freeZoneRadiusKm) * rateCard.mobilizationPerKmBeyond4Km : 0;
     const estimatedCostInr = Math.round(tankeysRequired * tankeyRate + hoseFee + mobFee);
     const advanceAmountPaidInr = Math.max(0, Number(data.advancePaid) || 0);
-    const openDriver = isAvailable ? await prisma.driverProfile.findFirst({ where: { status: 'AVAILABLE' } }) : null;
     const bookingDatePrefix = data.targetDate.split('-').reverse().join('-');
     const receiptNumber = `ADV-INR-${Math.floor(10000 + Math.random() * 89999)}`;
     const paymentStatus = advanceAmountPaidInr >= estimatedCostInr ? PaymentStatus.FULLY_PAID_100_PERCENT : advanceAmountPaidInr > 0 ? PaymentStatus.ADVANCE_DEPOSIT_30_PERCENT : PaymentStatus.UNPAID;
-    const status = isAvailable ? advanceAmountPaidInr > 0 ? JobStatus.ADVANCE_PAID_AND_SCHEDULED : JobStatus.BOOKING_REQUESTED_AND_CONFIRMED : JobStatus.WAITLIST_CAPACITY_FULL;
+    const status = isAvailable ? advanceAmountPaidInr > 0 ? JobStatus.ADVANCE_PAID_AND_SCHEDULED : JobStatus.QUOTE_PENDING : JobStatus.WAITLIST_CAPACITY_FULL;
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
@@ -221,19 +223,21 @@ export async function createBooking(req: AuthenticatedRequest, res: Response) {
             tankeysRequired, sprayServiceOption: isOperator ? SprayServiceOption.OPERATOR_SPRAY : SprayServiceOption.SELF_SPRAY,
             hosePipeLengthMeters: data.hosePipeLengthMeters, treatmentType: data.treatmentType, targetDate: data.targetDate,
             preferredTimeSlot: data.preferredTimeSlot, slotNumber, status, currency: 'INR', estimatedCostInr,
+            isApproved: advanceAmountPaidInr > 0,
             advanceAmountPaidInr, paymentStatus, paymentMethod: data.paymentMethod || 'UPI / Instant Bank Pay', receiptNumber: advanceAmountPaidInr > 0 ? receiptNumber : null,
-            assignedDriverId: openDriver?.id, chemicalProduct: data.chemicalProduct, growerRemarks: data.growerRemarks,
+            chemicalProduct: data.chemicalProduct, growerRemarks: data.growerRemarks,
           } });
           const notification = await tx.notification.create({ data: {
-            bookingId: booking.id, recipient: data.growerName, phone: data.phone, targetDate: data.targetDate, slotNumber,
-            isAvailable, title: isAvailable ? 'Booking Confirmed' : 'Date Full - Standby',
+            bookingId: booking.id, recipientUserId: req.auth!.sub, recipient: data.growerName, phone: data.phone, targetDate: data.targetDate, slotNumber,
+            isAvailable, title: isAvailable ? 'Booking request received' : 'Date Full - Standby',
             message: isAvailable
-              ? `Spray slot #${slotNumber} of ${maxCapacity} confirmed for ${data.targetDate} (${data.preferredTimeSlot}).${advanceAmountPaidInr > 0 ? ` Advance receipt: ${receiptNumber}.` : ''}`
+              ? `Your spray request for ${data.targetDate} (${data.preferredTimeSlot}) was received. The admin will review and confirm it.${advanceAmountPaidInr > 0 ? ` Advance receipt: ${receiptNumber}.` : ''}`
               : `Date ${data.targetDate} has reached daily capacity (${maxCapacity}/${maxCapacity}). Added to priority waitlist.`,
             status: isAvailable ? 'Confirmed Available' : 'Waitlist (Date Full)',
           } });
           return { booking, notification };
         });
+        publishNotification([req.auth!.sub], result.notification);
         return res.status(201).json({ success: true, ...result, isAvailable });
       } catch (err) {
         const code = (err as { code?: string }).code;
@@ -252,16 +256,88 @@ export async function assignDriver(req: AuthenticatedRequest, res: Response) {
   if (!parsed.success) return res.status(400).json({ error: 'driverId is required' });
   const bookingId = String(req.params['id'] || '');
   try {
+    const existing = await prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!existing) return res.status(404).json({ error: 'Booking not found' });
     const driver = await prisma.driverProfile.findUnique({ where: { id: parsed.data.driverId } });
     if (!driver) return res.status(404).json({ error: 'Driver profile not found' });
-    const updated = await prisma.booking.update({
-      where: { id: bookingId }, data: { assignedDriverId: driver.id },
-      include: { assignedDriver: { include: { user: { select: { fullName: true, phone: true } } } } },
+    const driverUser = await prisma.user.findUnique({ where: { id: driver.userId }, select: { fullName: true, phone: true } });
+    const result = await prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.update({
+        where: { id: bookingId }, data: { assignedDriverId: driver.id },
+        include: { assignedDriver: { include: { user: { select: { fullName: true, phone: true } } } } },
+      });
+      const growerNotification = await tx.notification.create({ data: {
+        bookingId, recipientUserId: existing.growerUserId, recipient: existing.growerName, phone: existing.phone, targetDate: existing.targetDate,
+        slotNumber: existing.slotNumber, isAvailable: existing.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+        title: 'Driver assigned', status: 'Driver assigned',
+        message: `${driverUser?.fullName || 'A driver'} has been assigned to your spray booking for ${existing.targetDate}.`,
+      } });
+      const driverNotification = await tx.notification.create({ data: {
+        bookingId, recipientUserId: driver.userId, recipient: driverUser?.fullName || 'Driver', phone: driverUser?.phone || '', targetDate: existing.targetDate,
+        slotNumber: existing.slotNumber, isAvailable: existing.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+        title: 'New spray job assigned', status: 'Assigned',
+        message: `You are assigned to booking ${existing.bookingNumber} for ${existing.farmName}, ${existing.villageName} on ${existing.targetDate}.`,
+      } });
+      return { booking, growerNotification, driverNotification };
     });
-    return res.json({ success: true, booking: updated });
+    publishNotification([existing.growerUserId], result.growerNotification);
+    publishNotification([driver.userId], result.driverNotification);
+    return res.json({ success: true, booking: result.booking, notification: result.growerNotification });
   } catch (err) {
     console.error('Assign driver failed:', err);
-    return res.status(404).json({ error: 'Booking not found' });
+    return res.status(500).json({ error: 'Could not assign driver' });
+  }
+}
+
+export async function updateBookingReview(req: AuthenticatedRequest, res: Response) {
+  const parsed = bookingReviewSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Choose a review status to update' });
+  const bookingId = String(req.params['id'] || '');
+  try {
+    const existing = await prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!existing) return res.status(404).json({ error: 'Booking not found' });
+    const reviewData = {
+      ...parsed.data,
+      ...(parsed.data.isApproved !== undefined && existing.status !== JobStatus.WAITLIST_CAPACITY_FULL
+        ? { status: parsed.data.isApproved
+          ? (existing.advanceAmountPaidInr > 0 ? JobStatus.ADVANCE_PAID_AND_SCHEDULED : JobStatus.BOOKING_REQUESTED_AND_CONFIRMED)
+          : JobStatus.QUOTE_PENDING }
+        : {}),
+    };
+    const changedApproval = parsed.data.isApproved !== undefined && parsed.data.isApproved !== existing.isApproved;
+    const changedVerification = parsed.data.isVerified !== undefined && parsed.data.isVerified !== existing.isVerified;
+    const result = await prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.update({ where: { id: bookingId }, data: reviewData });
+      const notifications = [];
+      if (changedApproval || changedVerification) {
+        const title = changedApproval
+          ? (booking.isApproved ? 'Spray booking approved' : 'Spray booking approval updated')
+          : (booking.isVerified ? 'Booking details verified' : 'Booking verification updated');
+        const message = changedApproval
+          ? (booking.isApproved ? `Your spray booking for ${booking.targetDate} has been approved.` : `The approval status for your spray booking on ${booking.targetDate} has changed.`)
+          : (booking.isVerified ? `Your orchard and booking details for ${booking.targetDate} have been verified.` : `The verification status for your booking on ${booking.targetDate} has changed.`);
+        notifications.push(await tx.notification.create({ data: {
+          bookingId, recipientUserId: booking.growerUserId, recipient: booking.growerName, phone: booking.phone, targetDate: booking.targetDate,
+          slotNumber: booking.slotNumber, isAvailable: booking.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+          title, status: booking.status, message,
+        } }));
+        if (existing.assignedDriverId) {
+          const driver = await tx.driverProfile.findUnique({ where: { id: existing.assignedDriverId }, select: { userId: true } });
+          if (driver) notifications.push(await tx.notification.create({ data: {
+            bookingId, recipientUserId: driver.userId, recipient: `Driver for ${booking.farmName}`, phone: '', targetDate: booking.targetDate,
+            slotNumber: booking.slotNumber, isAvailable: booking.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+            title: 'Assigned booking updated', status: booking.status,
+            message: `Booking ${booking.bookingNumber} for ${booking.farmName} was updated by admin.`,
+          } }));
+        }
+      }
+      return { booking, notifications };
+    });
+    for (const notification of result.notifications) publishNotification([notification.recipientUserId], notification);
+    return res.json({ success: true, booking: result.booking, notification: result.notifications[0] ?? null });
+  } catch (err) {
+    console.error('Update booking review failed:', err);
+    return res.status(500).json({ error: 'Could not update booking review' });
   }
 }
 
@@ -274,15 +350,36 @@ export async function updateBookingStatus(req: AuthenticatedRequest, res: Respon
     if (!existing) return res.status(404).json({ error: 'Booking not found' });
     if (req.auth!.role === 'DRIVER' && existing.assignedDriverId !== req.auth!.driverId) return res.status(403).json({ error: 'Drivers may only update bookings assigned to them' });
     const isComplete = parsed.data.status === JobStatus.COMPLETED;
-    const updated = await prisma.booking.update({
-      where: { id: bookingId },
-      data: {
-        status: parsed.data.status,
-        driverNotes: parsed.data.driverNotes ?? existing.driverNotes,
-        ...(isComplete ? { paymentStatus: PaymentStatus.FULLY_PAID_100_PERCENT, advanceAmountPaidInr: existing.estimatedCostInr } : {}),
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.update({
+        where: { id: bookingId },
+        data: {
+          status: parsed.data.status,
+          driverNotes: parsed.data.driverNotes ?? existing.driverNotes,
+          ...(isComplete ? { paymentStatus: PaymentStatus.FULLY_PAID_100_PERCENT, advanceAmountPaidInr: existing.estimatedCostInr } : {}),
+        },
+      });
+      const growerNotification = await tx.notification.create({ data: {
+        bookingId, recipientUserId: existing.growerUserId, recipient: existing.growerName, phone: existing.phone, targetDate: existing.targetDate,
+        slotNumber: existing.slotNumber, isAvailable: parsed.data.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+        title: 'Spray booking update', status: parsed.data.status,
+        message: `Your spray booking for ${existing.targetDate} is now: ${parsed.data.status.replaceAll('_', ' ').toLowerCase()}.`,
+      } });
+      let driverNotification = null;
+      if (existing.assignedDriverId) {
+        const driver = await tx.driverProfile.findUnique({ where: { id: existing.assignedDriverId }, select: { userId: true } });
+        if (driver) driverNotification = await tx.notification.create({ data: {
+          bookingId, recipientUserId: driver.userId, recipient: `Driver for ${existing.farmName}`, phone: '', targetDate: existing.targetDate,
+          slotNumber: existing.slotNumber, isAvailable: parsed.data.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+          title: 'Assigned booking update', status: parsed.data.status,
+          message: `Booking ${existing.bookingNumber} for ${existing.farmName} is now: ${parsed.data.status.replaceAll('_', ' ').toLowerCase()}.`,
+        } });
+      }
+      return { booking, growerNotification, driverNotification };
     });
-    return res.json({ success: true, booking: updated });
+    publishNotification([existing.growerUserId], result.growerNotification);
+    if (result.driverNotification) publishNotification([result.driverNotification.recipientUserId], result.driverNotification);
+    return res.json({ success: true, booking: result.booking, notification: result.growerNotification });
   } catch (err) {
     console.error('Update booking status failed:', err);
     return res.status(500).json({ error: 'Failed to update booking status' });
@@ -327,9 +424,25 @@ export async function cancelGrowerBooking(req: AuthenticatedRequest, res: Respon
         where: { bookingId },
         data: { title: 'Booking Cancelled', status: 'Cancelled', message: `Booking ${booking.bookingNumber} for ${booking.targetDate} was cancelled by the grower.` },
       });
-      return cancelled;
+      const notification = await tx.notification.create({ data: {
+        bookingId, recipientUserId: booking.growerUserId, recipient: booking.growerName, phone: booking.phone, targetDate: booking.targetDate,
+        slotNumber: booking.slotNumber, isAvailable: false, title: 'Booking cancelled', status: 'Cancelled',
+        message: `Your spray booking for ${booking.targetDate} has been cancelled.`,
+      } });
+      let driverNotification = null;
+      if (booking.assignedDriverId) {
+        const driver = await tx.driverProfile.findUnique({ where: { id: booking.assignedDriverId }, select: { userId: true } });
+        if (driver) driverNotification = await tx.notification.create({ data: {
+          bookingId, recipientUserId: driver.userId, recipient: `Driver for ${booking.farmName}`, phone: '', targetDate: booking.targetDate,
+          slotNumber: booking.slotNumber, isAvailable: false, title: 'Assigned booking cancelled', status: 'Cancelled',
+          message: `Booking ${booking.bookingNumber} for ${booking.farmName} on ${booking.targetDate} was cancelled.`,
+        } });
+      }
+      return { booking: cancelled, notification, driverNotification };
     });
-    return res.json({ success: true, booking: updated });
+    publishNotification([booking.growerUserId], updated.notification);
+    if (updated.driverNotification) publishNotification([updated.driverNotification.recipientUserId], updated.driverNotification);
+    return res.json({ success: true, booking: updated.booking });
   } catch (err) {
     console.error('Cancel grower booking failed:', err);
     return res.status(500).json({ error: 'Failed to cancel booking' });

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { distinctUntilChanged, EMPTY, filter, interval, switchMap } from 'rxjs';
 import { Header } from './components/header/header';
 import { HomeView } from './components/home-view/home-view';
 import { AboutView } from './components/about-view/about-view';
@@ -108,6 +108,16 @@ export class App {
       const tab = this.router.url.split('?')[0].replace(/^\//, '') || 'home';
       this.sprayService.activeTab.set(tab);
     });
+    interval(30_000).pipe(
+      filter(() => this.sprayService.isLoggedIn()),
+      switchMap(() => this.sprayService.refreshNotifications()),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe();
+    toObservable(this.sprayService.isLoggedIn).pipe(
+      distinctUntilChanged(),
+      switchMap((loggedIn) => loggedIn ? this.sprayService.api.streamNotifications() : EMPTY),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe((notification) => this.sprayService.receiveRealtimeNotification(notification));
   }
 
   toggleSideNav(): void {

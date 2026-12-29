@@ -262,11 +262,17 @@ export class ApiService {
     );
   }
 
-  assignDriver(bookingId: string, driverId: string, role = 'ADMIN'): Observable<{ success: boolean; booking: SprayJob }> {
-    return this.http.patch<{ success: boolean; booking: SprayJob }>(
+  assignDriver(bookingId: string, driverId: string, role = 'ADMIN'): Observable<{ success: boolean; booking: SprayJob; notification: GrowerNotification }> {
+    return this.http.patch<{ success: boolean; booking: SprayJob; notification: GrowerNotification }>(
       `${this.apiBaseUrl()}/bookings/${bookingId}/assign-driver`,
       { driverId },
       { headers: this.getHeaders(role) }
+    );
+  }
+
+  updateBookingReview(bookingId: string, update: { isVerified?: boolean; isApproved?: boolean }): Observable<{ success: boolean; booking: SprayJob; notification: GrowerNotification | null }> {
+    return this.http.patch<{ success: boolean; booking: SprayJob; notification: GrowerNotification | null }>(
+      `${this.apiBaseUrl()}/bookings/${bookingId}/review`, update, { headers: this.getHeaders('ADMIN') }
     );
   }
 
@@ -285,8 +291,8 @@ export class ApiService {
     );
   }
 
-  updateBookingStatus(bookingId: string, status: string, driverNotes?: string, role = 'DRIVER'): Observable<{ success: boolean; booking: SprayJob }> {
-    return this.http.patch<{ success: boolean; booking: SprayJob }>(
+  updateBookingStatus(bookingId: string, status: string, driverNotes?: string, role = 'DRIVER'): Observable<{ success: boolean; booking: SprayJob; notification: GrowerNotification }> {
+    return this.http.patch<{ success: boolean; booking: SprayJob; notification: GrowerNotification }>(
       `${this.apiBaseUrl()}/bookings/${bookingId}/status`,
       { status, driverNotes },
       { headers: this.getHeaders(role) }
@@ -374,6 +380,52 @@ export class ApiService {
     if (phone) params = params.set('phone', phone);
     return this.http.get<{ success: boolean; notifications: GrowerNotification[]; pagination?: ServerPageMeta; unreadCount?: number }>(`${this.apiBaseUrl()}/notifications`, {
       headers: this.getHeaders(), params
+    });
+  }
+
+  streamNotifications(): Observable<unknown> {
+    return new Observable<unknown>((subscriber) => {
+      if (!isPlatformBrowser(this.platformId)) {
+        subscriber.complete();
+        return;
+      }
+      let stopped = false;
+      let controller: AbortController | undefined;
+      const connect = async () => {
+        while (!stopped) {
+          controller = new AbortController();
+          try {
+            const response = await fetch(`${this.apiBaseUrl()}/notifications/stream`, {
+              headers: { Authorization: this.getHeaders().get('Authorization') || '' },
+              signal: controller.signal,
+            });
+            if (!response.ok || !response.body) throw new Error(`Notification stream returned ${response.status}`);
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (!stopped) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const events = buffer.split(/\r?\n\r?\n/);
+              buffer = events.pop() || '';
+              for (const event of events) {
+                const data = event.split(/\r?\n/).find((line) => line.startsWith('data:'))?.slice(5).trim();
+                if (!data || data === '{}') continue;
+                try { subscriber.next(JSON.parse(data) as unknown); } catch { /* Ignore malformed stream frames. */ }
+              }
+            }
+          } catch (error) {
+            if (stopped || (error instanceof DOMException && error.name === 'AbortError')) break;
+          }
+          if (!stopped) await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+      };
+      void connect();
+      return () => {
+        stopped = true;
+        controller?.abort();
+      };
     });
   }
 
