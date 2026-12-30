@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { SprayJob } from '../../models/spray.models';
@@ -22,7 +22,7 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
       </header>
 
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button type="button" (click)="filterStatus.set('ACTIVE'); page.set(1)" [class]="filterStatus() === 'ACTIVE' ? 'rounded-full bg-stone-950 px-4 py-2 text-xs font-semibold text-white' : 'rounded-full border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50'">
             Upcoming ({{ count('ACTIVE') }})
           </button>
@@ -32,8 +32,18 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
           <button type="button" (click)="filterStatus.set('COMPLETED'); page.set(1)" [class]="filterStatus() === 'COMPLETED' ? 'rounded-full bg-stone-950 px-4 py-2 text-xs font-semibold text-white' : 'rounded-full border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50'">
             Completed ({{ count('COMPLETED') }})
           </button>
+          <span class="mx-1 hidden h-4 w-px bg-stone-200 sm:inline-block" aria-hidden="true"></span>
+          <button type="button" (click)="paymentFilter.set('ALL'); page.set(1)" [class]="paymentFilter() === 'ALL' ? 'rounded-full bg-stone-800 px-3.5 py-2 text-xs font-semibold text-white' : 'rounded-full border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50'">
+            All Payments
+          </button>
+          <button type="button" (click)="paymentFilter.set('PAID'); page.set(1)" [class]="paymentFilter() === 'PAID' ? 'rounded-full bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white' : 'rounded-full border border-emerald-200 bg-emerald-50/60 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100'">
+            Paid
+          </button>
+          <button type="button" (click)="paymentFilter.set('UNPAID'); page.set(1)" [class]="paymentFilter() === 'UNPAID' ? 'rounded-full bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white' : 'rounded-full border border-rose-200 bg-rose-50/60 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100'">
+            Unpaid
+          </button>
         </div>
-        <input type="search" [value]="search()" (input)="search.set($any($event.target).value); page.set(1)" placeholder="Search grower, orchard, or village..." aria-label="Search bookings" class="w-full sm:w-72 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        <input type="search" [value]="search()" (input)="search.set($any($event.target).value); page.set(1)" placeholder="Search grower, orchard, or village..." aria-label="Search bookings" class="w-full sm:w-64 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
       </div>
 
       <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -280,15 +290,27 @@ export class DispatchBookingsView {
   readonly remove = output<SprayJob>();
   readonly voucher = output<SprayJob>();
 
-  filterStatus = signal('ACTIVE');
+  filterStatus = signal<'All' | 'ACTIVE' | 'COMPLETED'>('ACTIVE');
+  paymentFilter = signal<'ALL' | 'PAID' | 'UNPAID'>('ALL');
   search = signal('');
   page = signal(1);
   pageSize = signal(10);
   reloadKey = signal(0);
   activeJob = signal<SprayJob | null>(null);
   cardTabs = signal<Record<string, 'overview' | 'dispatch'>>({});
+
+  constructor() {
+    effect(() => {
+      const preset = this.spray.adminBookingFilter();
+      this.filterStatus.set(preset.status);
+      this.paymentFilter.set(preset.paymentStatus);
+      this.page.set(1);
+    });
+  }
+
   query = computed(() => ({
     page: this.page(), pageSize: this.pageSize(), search: this.search(), status: this.filterStatus(),
+    paymentStatus: this.paymentFilter() === 'ALL' ? undefined : this.paymentFilter(),
     reloadKey: this.reloadKey(),
     jobRevision: this.spray.jobs().map((job) => `${job.id}:${job.status}:${job.paymentStatus}:${job.advanceAmountPaid}:${job.assignedDriverId || ''}:${job.isApproved}:${job.isVerified}`).join('|'),
   }));
@@ -345,6 +367,17 @@ export class DispatchBookingsView {
 
   async togglePayment(job: SprayJob): Promise<void> {
     const nextPaid = !this.isPaid(job);
+    const ok = await this.alert.confirm({
+      title: nextPaid ? `Mark ${job.farmName} as Paid?` : `Mark ${job.farmName} as Unpaid?`,
+      text: nextPaid
+        ? `Confirm full payment of ${this.spray.formatInr(job.estimatedCost)} for booking #${job.bookingNumber || job.id}.`
+        : `Reset payment status for booking #${job.bookingNumber || job.id} to Unpaid?`,
+      confirmText: nextPaid ? 'Mark Paid' : 'Mark Unpaid',
+      cancelText: 'Cancel',
+      danger: !nextPaid,
+    });
+    if (!ok) return;
+
     try {
       await this.spray.updateBookingPayment(job.id, {
         paid: nextPaid,
@@ -360,8 +393,21 @@ export class DispatchBookingsView {
   }
 
   async setReview(job: SprayJob, key: 'isVerified' | 'isApproved'): Promise<void> {
+    const nextValue = key === 'isApproved' ? !job.isApproved : !job.isVerified;
+    const ok = await this.alert.confirm({
+      title: key === 'isApproved'
+        ? (nextValue ? `Approve ${job.farmName}?` : `Remove approval for ${job.farmName}?`)
+        : (nextValue ? `Verify details for ${job.farmName}?` : `Remove verification for ${job.farmName}?`),
+      text: key === 'isApproved'
+        ? `Grower ${job.clientName} will be notified in the app.`
+        : `Update orchard and booking verification for #${job.bookingNumber || job.id}?`,
+      confirmText: nextValue ? (key === 'isApproved' ? 'Approve' : 'Verify') : 'Update',
+      cancelText: 'Cancel',
+    });
+    if (!ok) return;
+
     try {
-      const patch = key === 'isApproved' ? { isApproved: !job.isApproved } : { isVerified: !job.isVerified };
+      const patch = key === 'isApproved' ? { isApproved: nextValue } : { isVerified: nextValue };
       await this.spray.updateBookingReview(job.id, patch);
       this.reloadKey.update((value) => value + 1);
       await this.spray.refreshNotifications();
@@ -372,14 +418,28 @@ export class DispatchBookingsView {
   }
 
   async assignDriver(job: SprayJob, event: Event): Promise<void> {
-    const driverId = (event.target as HTMLSelectElement).value;
+    const selectEl = event.target as HTMLSelectElement;
+    const driverId = selectEl.value;
     if (!driverId || driverId === job.assignedDriverId) return;
+    const driver = this.spray.availableDrivers().find((d) => d.id === driverId);
+    const ok = await this.alert.confirm({
+      title: `Assign ${driver?.name || 'driver'}?`,
+      text: `Assign ${driver?.name || 'this driver'} to ${job.farmName} (${job.villageName}) on ${job.targetDate}?`,
+      confirmText: 'Assign Driver',
+      cancelText: 'Cancel',
+    });
+    if (!ok) {
+      selectEl.value = job.assignedDriverId || '';
+      return;
+    }
+
     try {
       await this.spray.assignDriverToJob(job.id, driverId);
       this.reloadKey.update((value) => value + 1);
       await this.spray.refreshNotifications();
       void this.alert.toast('Driver assigned. Grower notified in the app.', 'success');
     } catch (error) {
+      selectEl.value = job.assignedDriverId || '';
       void this.alert.error('Could not assign driver', error instanceof Error ? error.message : 'Please try again.');
     }
   }

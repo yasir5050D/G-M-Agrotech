@@ -55,33 +55,24 @@ export class App {
   sideNavGroups = computed<SideNavGroup[]>(() => {
     const role = this.sprayService.currentUserRole();
     if (role === 'GROWER') return [
-      { id: 'orchard', label: 'Orchards', items: [
-        { label: 'Overview', route: 'grower-bookings', icon: 'dashboard' },
+      { id: 'orchard', label: 'My Farm', items: [
+        { label: 'Home', route: 'grower-bookings', icon: 'dashboard' },
         { label: 'My Orchards', route: 'grower-orchards', icon: 'yard' },
-        { label: 'Spray Bookings', route: 'grower-spray-bookings', icon: 'event_note' },
-        { label: 'Treatment Summary', route: 'grower-treatment-summary', icon: 'science' },
-        { label: 'Orchard Map', route: 'orchard-map', icon: 'map' }
-      ] },
-      { id: 'operations', label: 'Tools & Services', items: [
-        { label: 'Tankey Calculator', route: 'calculator', icon: 'calculate' },
-        { label: 'Season Pass', route: 'subscription', icon: 'card_membership' },
-        { label: 'Rates', route: 'rates', icon: 'payments' }
+        { label: 'My Bookings', route: 'grower-spray-bookings', icon: 'event_note' },
+        { label: 'Spray Rates', route: 'rates', icon: 'payments' }
       ] }
     ];
     if (role === 'DRIVER') return [
       { id: 'management', label: 'My Work', items: [
-        { label: 'Assigned Runs', route: 'driver-bookings', icon: 'assignment' },
-        { label: 'Spray Logs', route: 'driver', icon: 'fact_check' }
-      ] },
-      { id: 'operations', label: 'Tools', items: [
-        { label: 'Tankey Calculator', route: 'calculator', icon: 'calculate' }
+        { label: 'My Spray Runs', route: 'driver-bookings', icon: 'assignment' },
+        { label: 'Completed Logs', route: 'driver', icon: 'fact_check' }
       ] }
     ];
     if (role === 'ADMIN' || role === 'SUPERVISOR') return [
       { id: 'management', label: 'Operations', items: [
-        { label: 'Operations Overview', route: 'dispatch', icon: 'dashboard' },
-        { label: 'Booking Records', route: 'dispatch-bookings', icon: 'table_view' },
-        { label: 'Fleet Rigs', route: 'driver', icon: 'local_shipping' },
+        { label: 'Dashboard', route: 'dispatch', icon: 'dashboard' },
+        { label: 'Bookings', route: 'dispatch-bookings', icon: 'table_view' },
+        { label: 'Drivers & Runs', route: 'driver', icon: 'local_shipping' },
         { label: 'Orchard Ledgers', route: 'subscription', icon: 'receipt_long' }
       ] },
       ...(role === 'ADMIN' ? [{ id: 'admin', label: 'System Admin', items: [

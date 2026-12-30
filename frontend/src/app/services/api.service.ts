@@ -23,11 +23,21 @@ export interface ServerListQuery {
   search?: string;
   role?: string;
   status?: string;
+  paymentStatus?: string;
   village?: string;
   treatment?: string;
   sort?: string;
   driverId?: string;
   read?: boolean;
+}
+
+export interface RevenueSummary {
+  totalRevenueInr: number;
+  totalPaidInr: number;
+  totalUnpaidInr: number;
+  totalBookings: number;
+  paidCount: number;
+  unpaidCount: number;
 }
 
 export interface ServerPageMeta { page: number; pageSize: number; total: number; totalPages: number; }
@@ -235,8 +245,8 @@ export class ApiService {
   }
 
   // Bookings APIs
-  getBookings(role?: string, driverId?: string, growerId?: string, query: ServerListQuery = {}): Observable<{ success: boolean; bookings: SprayJob[]; role: string; pagination?: ServerPageMeta; statusCounts?: Record<string, number>; filters?: { villages: string[]; treatments: string[] } }> {
-    return this.http.get<{ success: boolean; bookings: SprayJob[]; role: string }>(
+  getBookings(role?: string, driverId?: string, growerId?: string, query: ServerListQuery = {}): Observable<{ success: boolean; bookings: SprayJob[]; role: string; pagination?: ServerPageMeta; statusCounts?: Record<string, number>; revenueSummary?: RevenueSummary; filters?: { villages: string[]; treatments: string[] } }> {
+    return this.http.get<{ success: boolean; bookings: SprayJob[]; role: string; pagination?: ServerPageMeta; statusCounts?: Record<string, number>; revenueSummary?: RevenueSummary; filters?: { villages: string[]; treatments: string[] } }>(
       `${this.apiBaseUrl()}/bookings`,
       { headers: this.getHeaders(role, driverId, growerId), params: queryParams(query) }
     );

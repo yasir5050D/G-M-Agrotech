@@ -106,11 +106,14 @@ export async function listBookings(req: AuthenticatedRequest, res: Response) {
       { chemicalProduct: { contains: query.search, mode: 'insensitive' as const } },
     ] } : {};
     const requestedStatus = typeof req.query['status'] === 'string' ? req.query['status'] : '';
+    const requestedPayment = typeof req.query['paymentStatus'] === 'string' ? req.query['paymentStatus'].toUpperCase() : '';
     const where = {
       ...scope,
       ...(requestedStatus === 'ACTIVE' ? { status: { notIn: [JobStatus.COMPLETED, JobStatus.INVOICED_AND_FULLY_PAID, JobStatus.CANCELLED] } } : {}),
       ...(requestedStatus === 'COMPLETED' ? { status: { in: [JobStatus.COMPLETED, JobStatus.INVOICED_AND_FULLY_PAID] } } : {}),
       ...(requestedStatus && requestedStatus !== 'All' && statusMap[requestedStatus] ? { status: statusMap[requestedStatus] } : {}),
+      ...(requestedPayment === 'PAID' ? { paymentStatus: PaymentStatus.FULLY_PAID_100_PERCENT } : {}),
+      ...(requestedPayment === 'UNPAID' ? { paymentStatus: { not: PaymentStatus.FULLY_PAID_100_PERCENT }, status: { not: JobStatus.CANCELLED } } : {}),
       ...(role !== 'DRIVER' && typeof req.query['driverId'] === 'string' && req.query['driverId'] !== 'ALL' ? { assignedDriverId: req.query['driverId'] } : {}),
       ...(typeof req.query['village'] === 'string' && req.query['village'] !== 'All' ? { villageName: req.query['village'] } : {}),
       ...(typeof req.query['treatment'] === 'string' && req.query['treatment'] !== 'All' ? { treatmentType: req.query['treatment'] } : {}),
@@ -133,13 +136,41 @@ export async function listBookings(req: AuthenticatedRequest, res: Response) {
     })));
     const values = await prisma.booking.groupBy({ by: ['status'], _count: { _all: true }, where: scope });
     const statuses = Object.fromEntries(values.map((item) => [item.status, item._count._all]));
+    const activeScope = { ...scope, status: { not: JobStatus.CANCELLED } };
+    const [revenueAgg, paidCount, unpaidCount] = await Promise.all([
+      prisma.booking.aggregate({
+        where: activeScope,
+        _sum: { estimatedCostInr: true, advanceAmountPaidInr: true },
+        _count: { _all: true },
+      }),
+      prisma.booking.count({ where: { ...activeScope, paymentStatus: PaymentStatus.FULLY_PAID_100_PERCENT } }),
+      prisma.booking.count({ where: { ...activeScope, paymentStatus: { not: PaymentStatus.FULLY_PAID_100_PERCENT } } }),
+    ]);
+    const totalRevenueInr = Math.round(revenueAgg._sum.estimatedCostInr || 0);
+    const totalPaidInr = Math.round(revenueAgg._sum.advanceAmountPaidInr || 0);
+    const totalUnpaidInr = Math.max(0, totalRevenueInr - totalPaidInr);
     const [villages, treatments] = role === 'ADMIN' || role === 'SUPERVISOR'
       ? await Promise.all([
         prisma.booking.findMany({ distinct: ['villageName'], select: { villageName: true }, orderBy: { villageName: 'asc' } }),
         prisma.booking.findMany({ distinct: ['treatmentType'], select: { treatmentType: true }, orderBy: { treatmentType: 'asc' } }),
       ])
       : [[], []];
-    return res.json({ success: true, bookings: bookingsWithReadableNumbers, role, pagination: pageMeta(query.page, query.pageSize, total), statusCounts: statuses, filters: { villages: villages.map((item) => item.villageName), treatments: treatments.map((item) => item.treatmentType) } });
+    return res.json({
+      success: true,
+      bookings: bookingsWithReadableNumbers,
+      role,
+      pagination: pageMeta(query.page, query.pageSize, total),
+      statusCounts: statuses,
+      revenueSummary: {
+        totalRevenueInr,
+        totalPaidInr,
+        totalUnpaidInr,
+        totalBookings: revenueAgg._count._all,
+        paidCount,
+        unpaidCount,
+      },
+      filters: { villages: villages.map((item) => item.villageName), treatments: treatments.map((item) => item.treatmentType) },
+    });
   } catch (err) {
     console.error('Failed to list bookings:', err);
     return res.status(500).json({ error: 'Failed to load bookings' });

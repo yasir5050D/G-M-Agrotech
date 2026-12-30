@@ -2014,12 +2014,30 @@ export class SprayData {
     ).length;
   });
 
+  adminBookingFilter = signal<{ status: 'All' | 'ACTIVE' | 'COMPLETED'; paymentStatus: 'ALL' | 'PAID' | 'UNPAID' }>({
+    status: 'ACTIVE',
+    paymentStatus: 'ALL',
+  });
+
+  openAdminBookingsWithFilter(status: 'All' | 'ACTIVE' | 'COMPLETED', paymentStatus: 'ALL' | 'PAID' | 'UNPAID' = 'ALL'): void {
+    this.adminBookingFilter.set({ status, paymentStatus });
+    this.activeTab.set('dispatch-bookings');
+  }
+
   advancePaidTotalAmount = computed(() => {
-    return this.jobs().reduce((acc, job) => acc + (job.advanceAmountPaid || 0), 0);
+    return this.jobs()
+      .filter((job) => job.status !== 'Cancelled')
+      .reduce((acc, job) => acc + (job.advanceAmountPaid || 0), 0);
   });
 
   totalRevenueInr = computed(() => {
-    return this.jobs().reduce((acc, job) => acc + (job.estimatedCost || 0), 0);
+    return this.jobs()
+      .filter((job) => job.status !== 'Cancelled')
+      .reduce((acc, job) => acc + (job.estimatedCost || 0), 0);
+  });
+
+  totalUnpaidInr = computed(() => {
+    return Math.max(0, this.totalRevenueInr() - this.advancePaidTotalAmount());
   });
 
   averageRating = computed(() => {
