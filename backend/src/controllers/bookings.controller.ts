@@ -26,6 +26,16 @@ export const createBookingSchema = z.object({
 export const statusUpdateSchema = z.object({ status: z.nativeEnum(JobStatus), driverNotes: z.string().trim().max(500).optional() });
 const bookingReviewSchema = z.object({ isVerified: z.boolean().optional(), isApproved: z.boolean().optional() })
   .refine((value) => value.isVerified !== undefined || value.isApproved !== undefined, { message: 'A review status is required' });
+const bookingPaymentSchema = z.object({
+  paid: z.boolean(),
+  amountPaid: z.number().min(0).max(1000000).optional(),
+  paymentMethod: z.string().trim().max(80).optional(),
+  receiptNumber: z.string().trim().max(80).optional(),
+});
+const growerUpiSchema = z.object({
+  utrNumber: z.string().trim().min(6).max(60),
+  amountPaid: z.number().positive().max(1000000).optional(),
+});
 
 function mapTreeType(raw?: string): AppleTreeType {
   const s = (raw || '').toLowerCase();
@@ -119,7 +129,7 @@ export async function listBookings(req: AuthenticatedRequest, res: Response) {
     });
     const bookingsWithReadableNumbers = await Promise.all(bookings.map(async (booking) => ({
       ...booking,
-      bookingNumber: await readableBookingNumber(booking),
+      bookingNumber: booking.bookingNumber || await readableBookingNumber(booking),
     })));
     const values = await prisma.booking.groupBy({ by: ['status'], _count: { _all: true }, where: scope });
     const statuses = Object.fromEntries(values.map((item) => [item.status, item._count._all]));
@@ -349,14 +359,12 @@ export async function updateBookingStatus(req: AuthenticatedRequest, res: Respon
     const existing = await prisma.booking.findUnique({ where: { id: bookingId } });
     if (!existing) return res.status(404).json({ error: 'Booking not found' });
     if (req.auth!.role === 'DRIVER' && existing.assignedDriverId !== req.auth!.driverId) return res.status(403).json({ error: 'Drivers may only update bookings assigned to them' });
-    const isComplete = parsed.data.status === JobStatus.COMPLETED;
     const result = await prisma.$transaction(async (tx) => {
       const booking = await tx.booking.update({
         where: { id: bookingId },
         data: {
           status: parsed.data.status,
           driverNotes: parsed.data.driverNotes ?? existing.driverNotes,
-          ...(isComplete ? { paymentStatus: PaymentStatus.FULLY_PAID_100_PERCENT, advanceAmountPaidInr: existing.estimatedCostInr } : {}),
         },
       });
       const growerNotification = await tx.notification.create({ data: {
@@ -446,5 +454,114 @@ export async function cancelGrowerBooking(req: AuthenticatedRequest, res: Respon
   } catch (err) {
     console.error('Cancel grower booking failed:', err);
     return res.status(500).json({ error: 'Failed to cancel booking' });
+  }
+}
+
+export async function updateBookingPayment(req: AuthenticatedRequest, res: Response) {
+  const parsed = bookingPaymentSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Valid payment status payload is required', details: parsed.error.flatten() });
+  const bookingId = String(req.params['id'] || '');
+  try {
+    const existing = await prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!existing) return res.status(404).json({ error: 'Booking not found' });
+
+    const { paid, amountPaid, paymentMethod, receiptNumber } = parsed.data;
+    const nextAmount = paid ? Math.max(0, amountPaid ?? existing.estimatedCostInr) : 0;
+    const nextPaymentStatus = !paid
+      ? PaymentStatus.UNPAID
+      : nextAmount >= existing.estimatedCostInr
+        ? PaymentStatus.FULLY_PAID_100_PERCENT
+        : PaymentStatus.ADVANCE_DEPOSIT_30_PERCENT;
+    const nextReceipt = paid
+      ? (receiptNumber || existing.receiptNumber || `UPI-GM-${Math.floor(100000 + Math.random() * 899999)}`)
+      : null;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.update({
+        where: { id: bookingId },
+        data: {
+          paymentStatus: nextPaymentStatus,
+          advanceAmountPaidInr: nextAmount,
+          paymentMethod: paid ? (paymentMethod || existing.paymentMethod || 'UPI / Instant Bank Pay') : null,
+          receiptNumber: nextReceipt,
+          ...(paid && existing.status === JobStatus.COMPLETED ? { status: JobStatus.INVOICED_AND_FULLY_PAID } : {}),
+        },
+        include: { assignedDriver: { include: { user: { select: { fullName: true, phone: true } } } } },
+      });
+      const notification = await tx.notification.create({
+        data: {
+          bookingId,
+          recipientUserId: existing.growerUserId,
+          recipient: existing.growerName,
+          phone: existing.phone,
+          targetDate: existing.targetDate,
+          slotNumber: existing.slotNumber,
+          isAvailable: existing.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+          title: paid ? 'Payment confirmed' : 'Payment marked unpaid',
+          status: nextPaymentStatus,
+          message: paid
+            ? `Payment of ₹${Math.round(nextAmount)} for booking ${existing.bookingNumber} (${existing.farmName}) is marked Paid. Receipt: ${nextReceipt}.`
+            : `Payment status for booking ${existing.bookingNumber} (${existing.farmName}) was updated to Unpaid.`,
+        },
+      });
+      return { booking, notification };
+    });
+
+    publishNotification([existing.growerUserId], result.notification);
+    return res.json({ success: true, booking: result.booking, notification: result.notification });
+  } catch (err) {
+    console.error('Update booking payment failed:', err);
+    return res.status(500).json({ error: 'Failed to update payment status' });
+  }
+}
+
+export async function submitGrowerUpiPayment(req: AuthenticatedRequest, res: Response) {
+  const parsed = growerUpiSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Enter a valid UPI transaction reference (UTR)', details: parsed.error.flatten() });
+  const bookingId = String(req.params['id'] || '');
+  try {
+    const existing = await prisma.booking.findFirst({
+      where: { id: bookingId, growerUserId: req.auth!.sub },
+    });
+    if (!existing) return res.status(404).json({ error: 'Booking not found' });
+    if (existing.status === JobStatus.CANCELLED) return res.status(409).json({ error: 'Cannot pay for a cancelled booking' });
+
+    const amountPaid = Math.max(0, parsed.data.amountPaid ?? existing.estimatedCostInr);
+    const nextPaymentStatus = amountPaid >= existing.estimatedCostInr
+      ? PaymentStatus.FULLY_PAID_100_PERCENT
+      : PaymentStatus.ADVANCE_DEPOSIT_30_PERCENT;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.update({
+        where: { id: bookingId },
+        data: {
+          paymentMethod: 'UPI (Zero-Fee Direct)',
+          receiptNumber: `UTR-${parsed.data.utrNumber.toUpperCase()}`,
+          advanceAmountPaidInr: amountPaid,
+          paymentStatus: nextPaymentStatus,
+        },
+      });
+      const notification = await tx.notification.create({
+        data: {
+          bookingId,
+          recipientUserId: existing.growerUserId,
+          recipient: existing.growerName,
+          phone: existing.phone,
+          targetDate: existing.targetDate,
+          slotNumber: existing.slotNumber,
+          isAvailable: existing.status !== JobStatus.WAITLIST_CAPACITY_FULL,
+          title: 'UPI payment reference submitted',
+          status: nextPaymentStatus,
+          message: `UPI reference ${parsed.data.utrNumber.toUpperCase()} recorded for ₹${Math.round(amountPaid)} on booking ${existing.bookingNumber}.`,
+        },
+      });
+      return { booking, notification };
+    });
+
+    publishNotification([existing.growerUserId], result.notification);
+    return res.json({ success: true, booking: result.booking, notification: result.notification });
+  } catch (err) {
+    console.error('Submit grower UPI payment failed:', err);
+    return res.status(500).json({ error: 'Failed to record UPI payment' });
   }
 }

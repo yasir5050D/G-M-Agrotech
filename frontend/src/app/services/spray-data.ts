@@ -2290,6 +2290,44 @@ export class SprayData {
     return updated;
   }
 
+  readonly companyUpiId = 'gmagrotech@upi';
+  readonly companyUpiName = 'G&M Agrotech Solutions';
+
+  buildUpiPayUrl(job: SprayJob, amountInr?: number): string {
+    const due = Math.max(1, Math.round(amountInr ?? (job.estimatedCost - job.advanceAmountPaid || job.estimatedCost)));
+    const note = `Spray ${job.bookingNumber || job.id} ${job.farmName}`.slice(0, 50);
+    const params = new URLSearchParams({
+      pa: this.companyUpiId,
+      pn: this.companyUpiName,
+      am: String(due),
+      cu: 'INR',
+      tn: note,
+    });
+    return `upi://pay?${params.toString()}`;
+  }
+
+  async updateBookingPayment(jobId: string, patch: { paid: boolean; amountPaid?: number; paymentMethod?: string; receiptNumber?: string }): Promise<SprayJob> {
+    const response = await firstValueFrom(this.api.updateBookingPayment(jobId, patch));
+    const updated = this.mapBackendBooking(response.booking);
+    this.jobs.update((jobs) => jobs.map((job) => job.id === jobId ? updated : job));
+    if (response.notification) {
+      const notification = this.mapBackendNotification(response.notification);
+      this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
+    }
+    return updated;
+  }
+
+  async submitGrowerUpiPayment(jobId: string, payload: { utrNumber: string; amountPaid?: number }): Promise<SprayJob> {
+    const response = await firstValueFrom(this.api.submitGrowerUpiPayment(jobId, payload));
+    const updated = this.mapBackendBooking(response.booking);
+    this.jobs.update((jobs) => jobs.map((job) => job.id === jobId ? updated : job));
+    if (response.notification) {
+      const notification = this.mapBackendNotification(response.notification);
+      this.notifications.update((items) => [notification, ...items.filter((item) => item.id !== notification.id)]);
+    }
+    return updated;
+  }
+
   async updateJobStatusByDriver(jobId: string, status: JobStatus, notes?: string): Promise<void> {
     const backendStatuses: Record<JobStatus, string> = {
       'Quote Pending': 'QUOTE_PENDING',

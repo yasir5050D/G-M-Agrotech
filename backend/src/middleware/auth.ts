@@ -98,3 +98,30 @@ export function requireRole(...allowedRoles: string[]) {
     next();
   };
 }
+
+export function createRateLimiter(maxRequests = 25, windowMs = 15 * 60 * 1000) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const record = hits.get(key);
+    if (!record || record.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      if (hits.size > 5000) {
+        for (const [k, v] of hits.entries()) {
+          if (v.resetAt <= now) hits.delete(k);
+        }
+      }
+      next();
+      return;
+    }
+    if (record.count >= maxRequests) {
+      const retryAfter = Math.ceil((record.resetAt - now) / 1000);
+      res.setHeader('Retry-After', String(retryAfter));
+      res.status(429).json({ error: 'Too many requests. Please wait a few minutes and try again.' });
+      return;
+    }
+    record.count += 1;
+    next();
+  };
+}

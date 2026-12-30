@@ -16,18 +16,24 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
       <header class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-xl font-bold text-stone-900">Bookings</h2>
-          <p class="text-sm text-stone-500">Review new requests and manage spray runs.</p>
+          <p class="text-sm text-stone-500">Review upcoming spray requests, update status, and mark payments.</p>
         </div>
         <span class="rounded-full bg-stone-100 px-3 py-1 text-sm font-medium text-stone-600">{{ result().total }} bookings</span>
       </header>
 
-      <div class="flex flex-col gap-2 sm:flex-row">
-        <input type="search" [value]="search()" (input)="search.set($any($event.target).value); page.set(1)" placeholder="Search grower or orchard" aria-label="Search bookings" class="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
-        <select [value]="filterStatus()" (change)="filterStatus.set($any($event.target).value); page.set(1)" aria-label="Filter bookings" class="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm">
-          <option value="All">All bookings ({{ count('All') }})</option>
-          <option value="ACTIVE">Upcoming ({{ count('ACTIVE') }})</option>
-          <option value="COMPLETED">Completed ({{ count('COMPLETED') }})</option>
-        </select>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" (click)="filterStatus.set('ACTIVE'); page.set(1)" [class]="filterStatus() === 'ACTIVE' ? 'rounded-full bg-stone-950 px-4 py-2 text-xs font-semibold text-white' : 'rounded-full border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50'">
+            Upcoming ({{ count('ACTIVE') }})
+          </button>
+          <button type="button" (click)="filterStatus.set('All'); page.set(1)" [class]="filterStatus() === 'All' ? 'rounded-full bg-stone-950 px-4 py-2 text-xs font-semibold text-white' : 'rounded-full border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50'">
+            All ({{ count('All') }})
+          </button>
+          <button type="button" (click)="filterStatus.set('COMPLETED'); page.set(1)" [class]="filterStatus() === 'COMPLETED' ? 'rounded-full bg-stone-950 px-4 py-2 text-xs font-semibold text-white' : 'rounded-full border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50'">
+            Completed ({{ count('COMPLETED') }})
+          </button>
+        </div>
+        <input type="search" [value]="search()" (input)="search.set($any($event.target).value); page.set(1)" placeholder="Search grower, orchard, or village..." aria-label="Search bookings" class="w-full sm:w-72 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
       </div>
 
       <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -126,14 +132,30 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                     <dd class="font-semibold text-stone-900">{{ spray.formatInr(job.estimatedCost) }}</dd>
                   </div>
                   <div class="flex items-center justify-between gap-3 py-3">
-                    <dt class="text-stone-500">Advance received</dt>
-                    <dd class="font-semibold text-stone-900">{{ spray.formatInr(job.advanceAmountPaid) }}</dd>
+                    <dt class="text-stone-500">Payment</dt>
+                    <dd class="flex items-center gap-2 font-semibold">
+                      <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="isPaid(job) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'">
+                        {{ isPaid(job) ? 'Paid' : 'Unpaid' }}
+                      </span>
+                      @if (job.advanceAmountPaid > 0) {
+                        <span class="text-stone-900">{{ spray.formatInr(job.advanceAmountPaid) }}</span>
+                      }
+                    </dd>
                   </div>
                 </dl>
               } @else {
                 <!-- Dispatch & Admin Controls -->
                 <div class="mt-4 space-y-3">
                   <div class="grid grid-cols-2 gap-2">
+                    <button type="button" role="switch" [attr.aria-checked]="isPaid(job)" [attr.aria-label]="isPaid(job) ? 'Mark booking unpaid' : 'Mark booking paid'" (click)="togglePayment(job)" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 text-left transition-colors hover:bg-stone-50" [class.border-emerald-200]="isPaid(job)" [class.bg-emerald-50/40]="isPaid(job)" [class.border-stone-200]="!isPaid(job)">
+                      <span class="min-w-0">
+                        <span class="block text-[11px] text-stone-500">Payment</span>
+                        <span class="block truncate text-xs font-semibold" [class.text-emerald-800]="isPaid(job)" [class.text-rose-700]="!isPaid(job)">{{ isPaid(job) ? 'Paid' : 'Unpaid' }}</span>
+                      </span>
+                      <span class="relative h-5 w-9 shrink-0 rounded-full bg-stone-300 transition-colors" [class.bg-emerald-700]="isPaid(job)">
+                        <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" [class.translate-x-4]="isPaid(job)"></span>
+                      </span>
+                    </button>
                     <button type="button" role="switch" [attr.aria-checked]="job.isApproved" [attr.aria-label]="job.isApproved ? 'Booking approved' : 'Approve booking'" (click)="setReview(job, 'isApproved')" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-stone-200 px-3 text-left transition-colors hover:bg-stone-50">
                       <span class="min-w-0">
                         <span class="block text-[11px] text-stone-500">Approval</span>
@@ -141,15 +163,6 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                       </span>
                       <span class="relative h-5 w-9 shrink-0 rounded-full bg-stone-300 transition-colors" [class.bg-emerald-700]="job.isApproved">
                         <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" [class.translate-x-4]="job.isApproved"></span>
-                      </span>
-                    </button>
-                    <button type="button" role="switch" [attr.aria-checked]="job.isVerified" [attr.aria-label]="job.isVerified ? 'Booking details verified' : 'Verify booking details'" (click)="setReview(job, 'isVerified')" class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-stone-200 px-3 text-left transition-colors hover:bg-stone-50">
-                      <span class="min-w-0">
-                        <span class="block text-[11px] text-stone-500">Details</span>
-                        <span class="block truncate text-xs font-semibold" [class.text-emerald-800]="job.isVerified" [class.text-stone-500]="!job.isVerified">{{ job.isVerified ? 'Verified' : 'Check' }}</span>
-                      </span>
-                      <span class="relative h-5 w-9 shrink-0 rounded-full bg-stone-300 transition-colors" [class.bg-emerald-700]="job.isVerified">
-                        <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" [class.translate-x-4]="job.isVerified"></span>
                       </span>
                     </button>
                   </div>
@@ -179,9 +192,12 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
 
                   <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-semibold">
                     <div class="flex items-center gap-3">
-                      <button type="button" (click)="voucher.emit(job)" class="text-stone-700 hover:text-emerald-700">View record</button>
+                      <button type="button" (click)="setReview(job, 'isVerified')" class="transition-colors" [class]="job.isVerified ? 'text-emerald-700' : 'text-stone-600 hover:text-emerald-700'">
+                        {{ job.isVerified ? '✓ Verified' : 'Verify details' }}
+                      </button>
+                      <button type="button" (click)="voucher.emit(job)" class="text-stone-700 hover:text-emerald-700">Record</button>
                       @if (job.assignedDriverPhone) {
-                        <a [href]="driverWhatsappLink(job)" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline">Message driver</a>
+                        <a [href]="driverWhatsappLink(job)" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline">Driver WA</a>
                       }
                     </div>
                     <button type="button" (click)="remove.emit(job)" class="text-red-600 hover:text-red-700">Delete</button>
@@ -264,7 +280,7 @@ export class DispatchBookingsView {
   readonly remove = output<SprayJob>();
   readonly voucher = output<SprayJob>();
 
-  filterStatus = signal('All');
+  filterStatus = signal('ACTIVE');
   search = signal('');
   page = signal(1);
   pageSize = signal(10);
@@ -274,7 +290,7 @@ export class DispatchBookingsView {
   query = computed(() => ({
     page: this.page(), pageSize: this.pageSize(), search: this.search(), status: this.filterStatus(),
     reloadKey: this.reloadKey(),
-    jobRevision: this.spray.jobs().map((job) => `${job.id}:${job.status}:${job.assignedDriverId || ''}:${job.isApproved}:${job.isVerified}`).join('|'),
+    jobRevision: this.spray.jobs().map((job) => `${job.id}:${job.status}:${job.paymentStatus}:${job.advanceAmountPaid}:${job.assignedDriverId || ''}:${job.isApproved}:${job.isVerified}`).join('|'),
   }));
 
   result = toSignal(toObservable(this.query).pipe(
@@ -321,6 +337,26 @@ export class DispatchBookingsView {
     return Object.entries(counts)
       .filter(([key]) => !['COMPLETED', 'INVOICED_AND_FULLY_PAID', 'CANCELLED'].includes(key))
       .reduce((sum, [, value]) => sum + value, 0);
+  }
+
+  isPaid(job: SprayJob): boolean {
+    return job.paymentStatus === 'Fully Paid in Advance (100%)' || job.advanceAmountPaid >= job.estimatedCost;
+  }
+
+  async togglePayment(job: SprayJob): Promise<void> {
+    const nextPaid = !this.isPaid(job);
+    try {
+      await this.spray.updateBookingPayment(job.id, {
+        paid: nextPaid,
+        amountPaid: nextPaid ? job.estimatedCost : 0,
+        paymentMethod: nextPaid ? (job.paymentMethod || 'UPI / Instant Bank Pay') : undefined,
+      });
+      this.reloadKey.update((value) => value + 1);
+      await this.spray.refreshNotifications();
+      void this.alert.toast(nextPaid ? 'Booking marked as Paid.' : 'Booking marked as Unpaid.', 'success');
+    } catch (error) {
+      void this.alert.error('Could not update payment', error instanceof Error ? error.message : 'Please try again.');
+    }
   }
 
   async setReview(job: SprayJob, key: 'isVerified' | 'isApproved'): Promise<void> {

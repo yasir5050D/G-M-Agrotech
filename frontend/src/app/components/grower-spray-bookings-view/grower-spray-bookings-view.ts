@@ -10,31 +10,320 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
 import { ApiService } from '../../services/api.service';
 
 @Component({
-  selector: 'app-grower-spray-bookings-view', imports: [CommonModule, MatIconModule, PaginationBar], changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-grower-spray-bookings-view',
+  imports: [CommonModule, MatIconModule, PaginationBar],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-4">
-      <header class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-xl font-bold text-stone-900">Spray Bookings</h1><p class="text-sm text-stone-500">Check dates, status, and payment for your spray runs.</p></div><button type="button" (click)="spray.openBookingModal()" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Book a spray</button></header>
-      <div class="flex flex-wrap gap-2"><button type="button" (click)="filter.set('ALL'); page.set(1)" [class]="filter() === 'ALL' ? activeClass : inactiveClass">All ({{ result().counts.total }})</button><button type="button" (click)="filter.set('ACTIVE'); page.set(1)" [class]="filter() === 'ACTIVE' ? activeClass : inactiveClass">Upcoming ({{ result().counts.upcoming }})</button><button type="button" (click)="filter.set('COMPLETED'); page.set(1)" [class]="filter() === 'COMPLETED' ? activeClass : inactiveClass">Completed ({{ result().counts.completed }})</button></div>
-      <input type="search" [value]="search()" (input)="search.set($any($event.target).value); page.set(1)" placeholder="Search by orchard, date, or spray type" class="w-full max-w-xl rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      <div class="overflow-x-auto rounded-xl border border-stone-200 bg-white"><table class="w-full min-w-[750px] text-left text-sm"><thead class="bg-stone-50 text-xs text-stone-500"><tr><th class="px-4 py-3">Date</th><th class="px-4 py-3">Orchard and spray</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Cost / paid</th><th class="px-4 py-3 text-right">Action</th></tr></thead><tbody class="divide-y divide-stone-100">@for (job of rows(); track job.id) { <tr><td class="px-4 py-3"><strong class="block">{{ job.targetDate }}</strong><span class="text-xs text-stone-500">{{ job.preferredTimeSlot }}</span></td><td class="px-4 py-3"><strong class="block text-stone-900">{{ job.farmName }}</strong><span class="text-xs text-stone-500">{{ job.treatmentType }}</span></td><td class="px-4 py-3"><span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{{ job.status }}</span></td><td class="px-4 py-3">{{ spray.formatInr(job.estimatedCost) }}<span class="block text-xs text-stone-500">Paid {{ spray.formatInr(job.advanceAmountPaid) }}</span></td><td class="px-4 py-3 text-right"><button type="button" (click)="selectedJob.set(job)" class="rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50">Details</button>@if (canCancel(job)) { <button type="button" (click)="cancel(job)" class="ml-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">Cancel</button> }</td></tr> } @empty { <tr><td colspan="5" class="p-8 text-center text-stone-500">No matching spray bookings.</td></tr> }</tbody></table></div>
-      <app-pagination-bar [totalItems]="result().total" [currentPage]="result().page" [pageSize]="pageSize()" [pageSizeOptions]="[5, 10, 20]" itemLabel="bookings" selectId="grower-bookings-page-size" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event); page.set(1)" />
+    <section class="space-y-5">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-stone-900">Spray Bookings</h1>
+          <p class="text-sm text-stone-500">Track your spray schedule, status, and zero-fee UPI payments.</p>
+        </div>
+        <button type="button" (click)="spray.openBookingModal()" class="rounded-full bg-stone-950 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-800">
+          + Book a Spray
+        </button>
+      </header>
+
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" (click)="filter.set('ACTIVE'); page.set(1)" [class]="filter() === 'ACTIVE' ? activeClass : inactiveClass">Upcoming ({{ result().counts.upcoming }})</button>
+          <button type="button" (click)="filter.set('ALL'); page.set(1)" [class]="filter() === 'ALL' ? activeClass : inactiveClass">All ({{ result().counts.total }})</button>
+          <button type="button" (click)="filter.set('COMPLETED'); page.set(1)" [class]="filter() === 'COMPLETED' ? activeClass : inactiveClass">Completed ({{ result().counts.completed }})</button>
+        </div>
+        <input type="search" [value]="search()" (input)="search.set($any($event.target).value); page.set(1)" placeholder="Search orchard, date, or spray..." class="w-full sm:w-72 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        @for (job of rows(); track job.id) {
+          <article class="flex flex-col justify-between rounded-[28px] border border-stone-200/80 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+            <div>
+              <header class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <h3 class="truncate text-lg font-bold tracking-tight text-stone-900">{{ job.farmName }}</h3>
+                    <span class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="isPaid(job) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'">
+                      {{ isPaid(job) ? 'Paid' : 'Unpaid' }}
+                    </span>
+                  </div>
+                  <p class="mt-0.5 truncate text-sm text-stone-500">{{ job.villageName }} · {{ job.kanals }} kanals</p>
+                </div>
+                <span class="shrink-0 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-700">
+                  {{ job.isApproved ? 'Approved' : 'Pending' }}
+                </span>
+              </header>
+
+              <section class="mt-4 rounded-2xl bg-[#EEF6EE] p-4">
+                <div class="flex items-start justify-between gap-3">
+                  <p class="text-xs font-medium text-stone-600">Spray Date</p>
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true">
+                    <mat-icon class="text-[18px]">calendar_today</mat-icon>
+                  </span>
+                </div>
+                <p class="mt-1 text-xl font-bold tracking-tight text-stone-900">{{ job.targetDate }}</p>
+                <p class="mt-0.5 truncate text-sm font-medium text-emerald-700">{{ job.preferredTimeSlot || job.treatmentType }}</p>
+              </section>
+
+              <dl class="mt-2 divide-y divide-stone-100 text-sm">
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="text-stone-500">Treatment</dt>
+                  <dd class="max-w-[60%] truncate text-right font-medium text-stone-900">{{ job.treatmentType }}</dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="text-stone-500">Estimated cost</dt>
+                  <dd class="font-semibold text-stone-900">{{ spray.formatInr(job.estimatedCost) }}</dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="text-stone-500">Amount paid</dt>
+                  <dd class="font-semibold text-emerald-700">{{ spray.formatInr(job.advanceAmountPaid) }}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div>
+              <div class="mt-4 grid grid-cols-2 gap-2.5">
+                @if (!isPaid(job) && job.status !== 'Cancelled') {
+                  <button type="button" (click)="openPayModal(job)" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#EEF6EE] px-4 py-2.5 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-100">
+                    <span>Pay via UPI</span>
+                  </button>
+                } @else if (canCancel(job)) {
+                  <button type="button" (click)="cancel(job)" class="inline-flex items-center justify-center rounded-full bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100">
+                    Cancel
+                  </button>
+                } @else {
+                  <span class="inline-flex items-center justify-center rounded-full bg-stone-100 px-4 py-2.5 text-xs font-semibold text-stone-600">
+                    {{ job.paymentReceiptNumber || 'Settled' }}
+                  </span>
+                }
+                <button type="button" (click)="selectedJob.set(job)" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-stone-950 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-800">
+                  <span>Details →</span>
+                </button>
+              </div>
+              <footer class="mt-3 flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-stone-400">
+                <span class="truncate">Booking #{{ job.bookingNumber || job.id }} · {{ job.status }}</span>
+              </footer>
+            </div>
+          </article>
+        } @empty {
+          <div class="col-span-full rounded-3xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-500">
+            No matching spray bookings.
+          </div>
+        }
+      </div>
+
+      <app-pagination-bar [totalItems]="result().total" [currentPage]="result().page" [pageSize]="pageSize()" [pageSizeOptions]="[6, 12, 24]" itemLabel="bookings" selectId="grower-bookings-page-size" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event); page.set(1)" />
     </section>
-    @if (selectedJob(); as job) { <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4"><section class="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl"><header class="flex items-center justify-between"><div><h2 class="font-bold text-stone-900">Booking details</h2><p class="text-xs text-stone-500">{{ job.id }}</p></div><button type="button" (click)="selectedJob.set(null)" aria-label="Close details" class="rounded-lg p-2 text-stone-500 hover:bg-stone-100"><mat-icon>close</mat-icon></button></header><dl class="grid grid-cols-2 gap-3 rounded-xl bg-stone-50 p-4 text-sm"><dt class="text-stone-500">Orchard</dt><dd class="text-right font-medium">{{ job.farmName }}</dd><dt class="text-stone-500">Village</dt><dd class="text-right font-medium">{{ job.villageName }}</dd><dt class="text-stone-500">Date</dt><dd class="text-right font-medium">{{ job.targetDate }}</dd><dt class="text-stone-500">Estimated cost</dt><dd class="text-right font-medium">{{ spray.formatInr(job.estimatedCost) }}</dd><dt class="text-stone-500">Advance paid</dt><dd class="text-right font-medium">{{ spray.formatInr(job.advanceAmountPaid) }}</dd></dl><button type="button" (click)="selectedJob.set(null)" class="w-full rounded-xl bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-700">Close</button></section></div> }
+
+    <!-- Booking Details Modal -->
+    @if (selectedJob(); as job) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4" (click)="selectedJob.set(null)">
+        <section class="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl" (click)="$event.stopPropagation()">
+          <header class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-stone-900">Booking Details</h2>
+              <p class="font-mono text-xs text-stone-500">#{{ job.bookingNumber || job.id }}</p>
+            </div>
+            <button type="button" (click)="selectedJob.set(null)" aria-label="Close details" class="rounded-full p-2 text-stone-500 hover:bg-stone-100">
+              <mat-icon>close</mat-icon>
+            </button>
+          </header>
+          <dl class="divide-y divide-stone-100 rounded-2xl bg-stone-50 px-4 py-1 text-sm">
+            <div class="flex justify-between py-2.5"><dt class="text-stone-500">Orchard</dt><dd class="font-semibold text-stone-900">{{ job.farmName }}</dd></div>
+            <div class="flex justify-between py-2.5"><dt class="text-stone-500">Village</dt><dd class="font-medium text-stone-900">{{ job.villageName }}</dd></div>
+            <div class="flex justify-between py-2.5"><dt class="text-stone-500">Spray date</dt><dd class="font-medium text-stone-900">{{ job.targetDate }} · {{ job.preferredTimeSlot }}</dd></div>
+            <div class="flex justify-between py-2.5"><dt class="text-stone-500">Driver</dt><dd class="font-medium text-stone-900">{{ job.assignedDriverName || 'Not assigned yet' }}</dd></div>
+            <div class="flex justify-between py-2.5"><dt class="text-stone-500">Estimated cost</dt><dd class="font-bold text-stone-900">{{ spray.formatInr(job.estimatedCost) }}</dd></div>
+            <div class="flex justify-between py-2.5"><dt class="text-stone-500">Paid</dt><dd class="font-semibold text-emerald-700">{{ spray.formatInr(job.advanceAmountPaid) }}</dd></div>
+            @if (job.paymentReceiptNumber) {
+              <div class="flex justify-between py-2.5"><dt class="text-stone-500">Receipt / UTR</dt><dd class="font-mono text-xs font-semibold text-stone-900">{{ job.paymentReceiptNumber }}</dd></div>
+            }
+          </dl>
+          <div class="flex gap-2">
+            @if (canCancel(job)) {
+              <button type="button" (click)="cancel(job); selectedJob.set(null)" class="flex-1 rounded-full bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100">Cancel Booking</button>
+            }
+            <button type="button" (click)="selectedJob.set(null)" class="flex-1 rounded-full bg-stone-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-stone-800">Close</button>
+          </div>
+        </section>
+      </div>
+    }
+
+    <!-- Free UPI Payment Modal -->
+    @if (payJob(); as job) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4" (click)="closePayModal()">
+        <section class="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl" (click)="$event.stopPropagation()">
+          <header class="flex items-center justify-between">
+            <div>
+              <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Zero-Fee UPI Payment</span>
+              <h2 class="mt-1 text-lg font-bold text-stone-900">Pay for {{ job.farmName }}</h2>
+            </div>
+            <button type="button" (click)="closePayModal()" aria-label="Close payment modal" class="rounded-full p-2 text-stone-500 hover:bg-stone-100">
+              <mat-icon>close</mat-icon>
+            </button>
+          </header>
+
+          <div class="rounded-2xl bg-[#EEF6EE] p-4 text-center">
+            <p class="text-xs font-medium text-stone-600">Amount Due</p>
+            <p class="mt-0.5 text-3xl font-extrabold text-stone-900">{{ spray.formatInr(amountDue(job)) }}</p>
+            <div class="mt-3 flex justify-center">
+              <img
+                [src]="upiQrUrl(job)"
+                alt="UPI Payment QR Code"
+                class="h-44 w-44 rounded-2xl border border-emerald-200 bg-white p-2 shadow-xs"
+              />
+            </div>
+            <p class="mt-2 text-xs text-stone-600">Scan with GPay, PhonePe, Paytm, or BHIM</p>
+            <div class="mt-2 flex items-center justify-center gap-2">
+              <code class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-stone-800 border border-emerald-200">{{ spray.companyUpiId }}</code>
+              <button type="button" (click)="copyUpiId()" class="rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800">Copy</button>
+            </div>
+            <a [href]="spray.buildUpiPayUrl(job, amountDue(job))" class="mt-3 inline-flex w-full items-center justify-center rounded-full border border-emerald-700 bg-white px-4 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50">
+              Open UPI App on Phone →
+            </a>
+          </div>
+
+          <div class="space-y-2">
+            <label for="upi-utr-input" class="block text-xs font-semibold text-stone-700">Enter 12-digit UPI Reference / UTR Number *</label>
+            <input
+              id="upi-utr-input"
+              type="text"
+              [value]="utrInput()"
+              (input)="utrInput.set($any($event.target).value)"
+              placeholder="e.g. 436512894510"
+              class="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+          </div>
+
+          <div class="flex gap-2">
+            <button type="button" (click)="closePayModal()" class="flex-1 rounded-full border border-stone-200 px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50">Cancel</button>
+            <button type="button" [disabled]="submittingUpi() || utrInput().trim().length < 6" (click)="submitUpiPayment(job)" class="flex-1 rounded-full bg-stone-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-50">
+              {{ submittingUpi() ? 'Saving...' : 'Confirm Payment' }}
+            </button>
+          </div>
+        </section>
+      </div>
+    }
   `,
 })
 export class GrowerSprayBookingsView {
-  readonly spray = inject(SprayData); private alert = inject(Alert); private api = inject(ApiService);
-  activeClass = 'rounded-full bg-emerald-800 px-4 py-2 text-sm font-semibold text-white'; inactiveClass = 'rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-stone-700';
-  filter = signal<'ALL'|'ACTIVE'|'COMPLETED'>('ALL'); search = signal(''); page = signal(1); pageSize = signal(10); selectedJob = signal<SprayJob | null>(null);
-  query = computed(() => ({ page: this.page(), pageSize: this.pageSize(), search: this.search(), status: this.filter() }));
-  result = toSignal(toObservable(this.query).pipe(debounceTime(200), switchMap(query => this.api.getBookings('GROWER', undefined, undefined, query)), map(response => {
-    const statusCounts = response.statusCounts || {};
-    const completed = (statusCounts['COMPLETED'] || 0) + (statusCounts['INVOICED_AND_FULLY_PAID'] || 0);
-    const cancelled = statusCounts['CANCELLED'] || 0;
-    const total = Object.values(statusCounts).reduce((sum, value) => sum + value, 0);
-    return { rows: response.bookings.map(job => this.spray.mapBackendBooking(job)), total: response.pagination?.total ?? response.bookings.length, page: response.pagination?.page ?? this.page(), counts: { total, completed, upcoming: Math.max(0, total - completed - cancelled) } };
-  }), catchError(() => of({ rows: [] as SprayJob[], total: 0, page: 1, counts: { total: 0, completed: 0, upcoming: 0 } }))), { initialValue: { rows: [] as SprayJob[], total: 0, page: 1, counts: { total: 0, completed: 0, upcoming: 0 } } });
+  readonly spray = inject(SprayData);
+  private alert = inject(Alert);
+  private api = inject(ApiService);
+
+  activeClass = 'rounded-full bg-stone-950 px-4 py-2 text-xs font-semibold text-white';
+  inactiveClass = 'rounded-full border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50';
+
+  filter = signal<'ALL' | 'ACTIVE' | 'COMPLETED'>('ACTIVE');
+  search = signal('');
+  page = signal(1);
+  pageSize = signal(12);
+  reloadKey = signal(0);
+  selectedJob = signal<SprayJob | null>(null);
+  payJob = signal<SprayJob | null>(null);
+  utrInput = signal('');
+  submittingUpi = signal(false);
+
+  query = computed(() => ({
+    page: this.page(),
+    pageSize: this.pageSize(),
+    search: this.search(),
+    status: this.filter(),
+    reloadKey: this.reloadKey(),
+  }));
+
+  result = toSignal(
+    toObservable(this.query).pipe(
+      debounceTime(200),
+      switchMap(({ reloadKey: _rk, ...query }) => this.api.getBookings('GROWER', undefined, undefined, query)),
+      map((response) => {
+        const statusCounts = response.statusCounts || {};
+        const completed = (statusCounts['COMPLETED'] || 0) + (statusCounts['INVOICED_AND_FULLY_PAID'] || 0);
+        const cancelled = statusCounts['CANCELLED'] || 0;
+        const total = Object.values(statusCounts).reduce((sum, value) => sum + value, 0);
+        return {
+          rows: response.bookings.map((job) => this.spray.mapBackendBooking(job)),
+          total: response.pagination?.total ?? response.bookings.length,
+          page: response.pagination?.page ?? this.page(),
+          counts: { total, completed, upcoming: Math.max(0, total - completed - cancelled) },
+        };
+      }),
+      catchError(() => of({ rows: [] as SprayJob[], total: 0, page: 1, counts: { total: 0, completed: 0, upcoming: 0 } }))
+    ),
+    { initialValue: { rows: [] as SprayJob[], total: 0, page: 1, counts: { total: 0, completed: 0, upcoming: 0 } } }
+  );
+
   rows = computed(() => this.result().rows);
-  canCancel(job: SprayJob): boolean { return ['Quote Pending', 'Booking Requested & Confirmed', 'Advance Paid & Scheduled'].includes(job.status); }
-  async cancel(job: SprayJob): Promise<void> { const yes = await this.alert.confirm({ danger: true, title: 'Cancel this spray booking?', text: 'Contact the service team about any advance payment refund.', confirmText: 'Cancel booking', cancelText: 'Keep booking' }); if (!yes) return; try { await this.spray.cancelGrowerBooking(job.id); void this.alert.toast('Booking cancelled', 'info'); } catch (error) { void this.alert.error('Could not cancel booking', error instanceof Error ? error.message : 'Please try again.'); } }
+
+  isPaid(job: SprayJob): boolean {
+    return job.paymentStatus === 'Fully Paid in Advance (100%)' || job.advanceAmountPaid >= job.estimatedCost;
+  }
+
+  amountDue(job: SprayJob): number {
+    return Math.max(0, job.estimatedCost - job.advanceAmountPaid);
+  }
+
+  upiQrUrl(job: SprayJob): string {
+    const upiUrl = this.spray.buildUpiPayUrl(job, this.amountDue(job));
+    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+  }
+
+  openPayModal(job: SprayJob): void {
+    this.utrInput.set('');
+    this.payJob.set(job);
+  }
+
+  closePayModal(): void {
+    this.payJob.set(null);
+    this.utrInput.set('');
+  }
+
+  async copyUpiId(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.spray.companyUpiId);
+      void this.alert.toast('UPI ID copied', 'success');
+    } catch {
+      void this.alert.toast(`UPI ID: ${this.spray.companyUpiId}`, 'info');
+    }
+  }
+
+  async submitUpiPayment(job: SprayJob): Promise<void> {
+    const utr = this.utrInput().trim();
+    if (utr.length < 6) return;
+    this.submittingUpi.set(true);
+    try {
+      await this.spray.submitGrowerUpiPayment(job.id, {
+        utrNumber: utr,
+        amountPaid: job.estimatedCost,
+      });
+      this.reloadKey.update((v) => v + 1);
+      this.closePayModal();
+      void this.alert.toast('UPI payment recorded! Admin will verify shortly.', 'success');
+    } catch (error) {
+      void this.alert.error('Could not record UPI payment', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      this.submittingUpi.set(false);
+    }
+  }
+
+  canCancel(job: SprayJob): boolean {
+    return ['Quote Pending', 'Booking Requested & Confirmed', 'Advance Paid & Scheduled'].includes(job.status);
+  }
+
+  async cancel(job: SprayJob): Promise<void> {
+    const yes = await this.alert.confirm({
+      danger: true,
+      title: 'Cancel this spray booking?',
+      text: 'Contact the service team about any payment refund.',
+      confirmText: 'Cancel booking',
+      cancelText: 'Keep booking',
+    });
+    if (!yes) return;
+    try {
+      await this.spray.cancelGrowerBooking(job.id);
+      this.reloadKey.update((v) => v + 1);
+      void this.alert.toast('Booking cancelled', 'info');
+    } catch (error) {
+      void this.alert.error('Could not cancel booking', error instanceof Error ? error.message : 'Please try again.');
+    }
+  }
 }

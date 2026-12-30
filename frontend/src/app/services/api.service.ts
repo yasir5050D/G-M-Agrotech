@@ -276,6 +276,18 @@ export class ApiService {
     );
   }
 
+  updateBookingPayment(bookingId: string, update: { paid: boolean; amountPaid?: number; paymentMethod?: string; receiptNumber?: string }): Observable<{ success: boolean; booking: SprayJob; notification: GrowerNotification | null }> {
+    return this.http.patch<{ success: boolean; booking: SprayJob; notification: GrowerNotification | null }>(
+      `${this.apiBaseUrl()}/bookings/${bookingId}/payment`, update, { headers: this.getHeaders('ADMIN') }
+    );
+  }
+
+  submitGrowerUpiPayment(bookingId: string, payload: { utrNumber: string; amountPaid?: number }): Observable<{ success: boolean; booking: SprayJob; notification: GrowerNotification | null }> {
+    return this.http.patch<{ success: boolean; booking: SprayJob; notification: GrowerNotification | null }>(
+      `${this.apiBaseUrl()}/bookings/${bookingId}/pay-upi`, payload, { headers: this.getHeaders('GROWER') }
+    );
+  }
+
   deleteBooking(bookingId: string): Observable<{ success: boolean; deletedId: string }> {
     return this.http.delete<{ success: boolean; deletedId: string }>(
       `${this.apiBaseUrl()}/bookings/${bookingId}`,

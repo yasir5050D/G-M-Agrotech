@@ -11,21 +11,22 @@ import {
   login,
   register,
 } from '../controllers/auth.controller.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, createRateLimiter } from '../middleware/auth.js';
 
 export const authRouter = Router();
+const authRateLimiter = createRateLimiter(25, 15 * 60 * 1000);
 
 // GET /api/auth/admin-bootstrap-status
 authRouter.get('/admin-bootstrap-status', getAdminBootstrapStatus);
 
 // POST /api/auth/bootstrap-admin (One-time first-run admin claim)
-authRouter.post('/bootstrap-admin', bootstrapAdmin);
+authRouter.post('/bootstrap-admin', authRateLimiter, bootstrapAdmin);
 
 // POST /api/auth/login
-authRouter.post('/login', login);
+authRouter.post('/login', authRateLimiter, login);
 
 // POST /api/auth/register (Public registration strictly for GROWER)
-authRouter.post('/register', register);
+authRouter.post('/register', authRateLimiter, register);
 
 // GET /api/auth/me
 authRouter.get('/me', requireAuth, getMe);
