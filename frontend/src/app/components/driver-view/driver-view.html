@@ -154,10 +154,14 @@
                   <div class="pt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-stone-100">
                     <a
                       [href]="'tel:' + job.phone"
-                      class="py-2 px-4 rounded-full bg-[#EEF6EE] hover:bg-emerald-100 text-stone-900 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                      [attr.aria-label]="'Call ' + job.clientName"
+                      [title]="'Call ' + job.clientName"
+                      class="group py-2 px-3.5 rounded-full bg-[#EEF6EE] hover:bg-emerald-100 text-stone-900 font-semibold text-xs inline-flex items-center transition-all duration-200 cursor-pointer"
                     >
-                      <mat-icon class="text-sm">call</mat-icon>
-                      <span>Call {{ job.clientName }}</span>
+                      <mat-icon class="text-sm shrink-0">call</mat-icon>
+                      <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[140px] group-hover:opacity-100">
+                        Call {{ job.clientName }}
+                      </span>
                     </a>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -165,10 +169,14 @@
                         <button
                           type="button"
                           (click)="markEnRoute(job)"
-                          class="py-2 px-4 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-900 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                          aria-label="Start Trip"
+                          title="Start Trip"
+                          class="group py-2 px-3.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-900 font-semibold text-xs inline-flex items-center transition-all duration-200 cursor-pointer"
                         >
-                          <mat-icon class="text-sm">local_shipping</mat-icon>
-                          <span>Start Trip</span>
+                          <mat-icon class="text-sm shrink-0">local_shipping</mat-icon>
+                          <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[90px] group-hover:opacity-100">
+                            Start Trip
+                          </span>
                         </button>
                       }
 
@@ -176,10 +184,14 @@
                         <button
                           type="button"
                           (click)="openLogModal(job)"
-                          class="py-2 px-5 rounded-full bg-stone-950 hover:bg-stone-800 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                          aria-label="Mark Completed"
+                          title="Mark Completed"
+                          class="group py-2 px-4 rounded-full bg-stone-950 hover:bg-stone-800 text-white font-semibold text-xs inline-flex items-center transition-all duration-200 cursor-pointer"
                         >
-                          <mat-icon class="text-sm">task_alt</mat-icon>
-                          <span>Mark Completed</span>
+                          <mat-icon class="text-sm shrink-0">task_alt</mat-icon>
+                          <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[120px] group-hover:opacity-100">
+                            Mark Completed
+                          </span>
                         </button>
                       } @else {
                         <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-800 font-semibold text-xs">

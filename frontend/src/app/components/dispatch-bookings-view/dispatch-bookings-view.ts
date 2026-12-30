@@ -201,16 +201,71 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
                   </label>
 
                   <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-semibold">
-                    <div class="flex items-center gap-3">
-                      <button type="button" (click)="setReview(job, 'isVerified')" class="transition-colors" [class]="job.isVerified ? 'text-emerald-700' : 'text-stone-600 hover:text-emerald-700'">
-                        {{ job.isVerified ? '✓ Verified' : 'Verify details' }}
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        (click)="setReview(job, 'isVerified')"
+                        [attr.aria-label]="job.isVerified ? 'Verified details' : 'Verify details'"
+                        [title]="job.isVerified ? 'Verified details' : 'Verify details'"
+                        class="group inline-flex items-center rounded-full border px-2.5 py-1.5 transition-all duration-200 cursor-pointer"
+                        [class]="job.isVerified ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-stone-200 bg-stone-50 text-stone-600 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700'"
+                      >
+                        <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[90px] group-hover:opacity-100">
+                          {{ job.isVerified ? 'Verified' : 'Verify' }}
+                        </span>
                       </button>
-                      <button type="button" (click)="voucher.emit(job)" class="text-stone-700 hover:text-emerald-700">Record</button>
+
+                      <button
+                        type="button"
+                        (click)="voucher.emit(job)"
+                        aria-label="View record"
+                        title="View record"
+                        class="group inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-stone-700 transition-all duration-200 hover:border-stone-300 hover:bg-stone-100 cursor-pointer"
+                      >
+                        <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[70px] group-hover:opacity-100">
+                          Record
+                        </span>
+                      </button>
+
                       @if (job.assignedDriverPhone) {
-                        <a [href]="driverWhatsappLink(job)" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline">Driver WA</a>
+                        <a
+                          [href]="driverWhatsappLink(job)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Message driver on WhatsApp"
+                          title="Message driver on WhatsApp"
+                          class="group inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-emerald-700 transition-all duration-200 hover:bg-emerald-100"
+                        >
+                          <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                          </svg>
+                          <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[80px] group-hover:opacity-100">
+                            Driver
+                          </span>
+                        </a>
                       }
                     </div>
-                    <button type="button" (click)="remove.emit(job)" class="text-red-600 hover:text-red-700">Delete</button>
+
+                    <button
+                      type="button"
+                      (click)="remove.emit(job)"
+                      aria-label="Delete booking"
+                      title="Delete booking"
+                      class="group inline-flex items-center rounded-full border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-rose-600 transition-all duration-200 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
+                    >
+                      <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[70px] group-hover:opacity-100">
+                        Delete
+                      </span>
+                    </button>
                   </div>
                 </div>
               }
@@ -218,18 +273,36 @@ import { PaginationBar } from '../pagination-bar/pagination-bar';
 
             <div>
               <!-- Bottom Pill Actions -->
-              <div class="mt-5 grid grid-cols-2 gap-2.5">
-                <a [href]="whatsappLink(job)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-full bg-[#EEF6EE] px-4 py-2.5 text-sm font-semibold text-stone-900 transition-colors hover:bg-emerald-100">
-                  <span>Message</span>
-                  <svg class="h-4 w-4 text-stone-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <div class="mt-5 flex items-center justify-center gap-2.5">
+                <a
+                  [href]="whatsappLink(job)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Message grower on WhatsApp"
+                  title="Message grower on WhatsApp"
+                  class="group inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[#EEF6EE] px-4 text-sm font-semibold text-stone-900 transition-all duration-200 hover:bg-emerald-100"
+                >
+                  <svg class="h-4 w-4 shrink-0 text-emerald-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                   </svg>
+                  <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[100px] group-hover:opacity-100">
+                    Message
+                  </span>
                 </a>
-                <button type="button" (click)="view(job)" class="inline-flex items-center justify-center gap-2 rounded-full bg-stone-950 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-800">
-                  <span>View Details</span>
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                <button
+                  type="button"
+                  (click)="view(job)"
+                  aria-label="View booking details"
+                  title="View booking details"
+                  class="group inline-flex h-11 flex-1 items-center justify-center rounded-full bg-stone-950 px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-stone-800 cursor-pointer"
+                >
+                  <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                   </svg>
+                  <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[110px] group-hover:opacity-100">
+                    View Details
+                  </span>
                 </button>
               </div>
 

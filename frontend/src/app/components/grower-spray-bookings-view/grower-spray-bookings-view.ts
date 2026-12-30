@@ -81,22 +81,49 @@ import { ApiService } from '../../services/api.service';
             </div>
 
             <div>
-              <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <div class="mt-4 flex items-center justify-center gap-2.5">
                 @if (!isPaid(job) && job.status !== 'Cancelled') {
-                  <button type="button" (click)="openPayModal(job)" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#EEF6EE] px-4 py-2.5 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-100">
-                    <span>Pay via UPI</span>
+                  <button
+                    type="button"
+                    (click)="openPayModal(job)"
+                    aria-label="Pay via UPI"
+                    title="Pay via UPI"
+                    class="group inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[#EEF6EE] px-4 text-sm font-semibold text-emerald-900 transition-all duration-200 hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <mat-icon class="text-[18px] shrink-0">qr_code_2</mat-icon>
+                    <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[110px] group-hover:opacity-100">
+                      Pay via UPI
+                    </span>
                   </button>
                 } @else if (canCancel(job)) {
-                  <button type="button" (click)="cancel(job)" class="inline-flex items-center justify-center rounded-full bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100">
-                    Cancel
+                  <button
+                    type="button"
+                    (click)="cancel(job)"
+                    aria-label="Cancel booking"
+                    title="Cancel booking"
+                    class="group inline-flex h-11 flex-1 items-center justify-center rounded-full bg-rose-50 px-4 text-sm font-semibold text-rose-700 transition-all duration-200 hover:bg-rose-100 cursor-pointer"
+                  >
+                    <mat-icon class="text-[18px] shrink-0">cancel</mat-icon>
+                    <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[100px] group-hover:opacity-100">
+                      Cancel
+                    </span>
                   </button>
                 } @else {
-                  <span class="inline-flex items-center justify-center rounded-full bg-stone-100 px-4 py-2.5 text-xs font-semibold text-stone-600">
+                  <span class="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-stone-100 px-4 text-xs font-semibold text-stone-600">
                     {{ job.paymentReceiptNumber || 'Settled' }}
                   </span>
                 }
-                <button type="button" (click)="selectedJob.set(job)" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-stone-950 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-800">
-                  <span>Details →</span>
+                <button
+                  type="button"
+                  (click)="selectedJob.set(job)"
+                  aria-label="View booking details"
+                  title="View booking details"
+                  class="group inline-flex h-11 flex-1 items-center justify-center rounded-full bg-stone-950 px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-stone-800 cursor-pointer"
+                >
+                  <mat-icon class="text-[18px] shrink-0">visibility</mat-icon>
+                  <span class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-[100px] group-hover:opacity-100">
+                    Details
+                  </span>
                 </button>
               </div>
               <footer class="mt-3 flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-stone-400">
