@@ -298,6 +298,12 @@ export class ApiService {
     );
   }
 
+  initiatePayuPayment(bookingId: string): Observable<{ success: boolean; actionUrl: string; params: Record<string, string> }> {
+    return this.http.post<{ success: boolean; actionUrl: string; params: Record<string, string> }>(
+      `${this.apiBaseUrl()}/bookings/${bookingId}/payu/initiate`, {}, { headers: this.getHeaders('GROWER') }
+    );
+  }
+
   deleteBooking(bookingId: string): Observable<{ success: boolean; deletedId: string }> {
     return this.http.delete<{ success: boolean; deletedId: string }>(
       `${this.apiBaseUrl()}/bookings/${bookingId}`,

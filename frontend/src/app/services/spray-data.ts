@@ -2346,6 +2346,10 @@ export class SprayData {
     return updated;
   }
 
+  initiatePayuPayment(jobId: string): Promise<{ success: boolean; actionUrl: string; params: Record<string, string> }> {
+    return firstValueFrom(this.api.initiatePayuPayment(jobId));
+  }
+
   async updateJobStatusByDriver(jobId: string, status: JobStatus, notes?: string): Promise<void> {
     const backendStatuses: Record<JobStatus, string> = {
       'Quote Pending': 'QUOTE_PENDING',

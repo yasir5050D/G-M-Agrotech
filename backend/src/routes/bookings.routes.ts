@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { assignDriver, cancelGrowerBooking, createBooking, deleteBooking, getAvailability, listBookings, listGrowerTreatmentSummary, submitGrowerUpiPayment, updateBookingPayment, updateBookingReview, updateBookingStatus } from '../controllers/bookings.controller.js';
+import { handlePayuCallback, initiatePayuPayment } from '../controllers/payu.controller.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 export const bookingsRouter = Router();
@@ -8,11 +9,17 @@ export const bookingsRouter = Router();
 bookingsRouter.get('/availability', getAvailability);
 bookingsRouter.get('/treatment-summary', requireAuth, requireRole('GROWER'), listGrowerTreatmentSummary);
 
+// POST /api/bookings/payu/callback (PayU Hosted Checkout callback — verified via SHA-512 hash)
+bookingsRouter.post('/payu/callback', handlePayuCallback);
+
 // GET /api/bookings (Authenticated & RBAC scoped)
 bookingsRouter.get('/', requireAuth, listBookings);
 
 // POST /api/bookings (Authenticated Grower / Admin)
 bookingsRouter.post('/', requireAuth, createBooking);
+
+// POST /api/bookings/:id/payu/initiate (GROWER initiates PayU checkout)
+bookingsRouter.post('/:id/payu/initiate', requireAuth, requireRole('GROWER'), initiatePayuPayment);
 
 // PATCH /api/bookings/:id/assign-driver (ADMIN / SUPERVISOR)
 bookingsRouter.patch('/:id/assign-driver', requireAuth, requireRole('ADMIN', 'SUPERVISOR'), assignDriver);
